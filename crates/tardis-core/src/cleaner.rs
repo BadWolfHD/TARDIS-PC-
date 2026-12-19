@@ -259,6 +259,10 @@ mod tests {
         assert!(!is_safe_root(Path::new("relativo/path")));
         assert!(!is_safe_root(Path::new("/home/utente/Documents")));
         assert!(!is_safe_root(Path::new(r"C:\Users\x\Desktop")));
+        // Una cartella temporanea profonda e non personale è accettabile (percorso assoluto nel formato del sistema).
+        #[cfg(windows)]
+        assert!(is_safe_root(Path::new(r"C:\Users\utente\AppData\Local\Temp")));
+        #[cfg(not(windows))]
         assert!(is_safe_root(Path::new("/home/utente/.cache/tmp")));
         let d = tempfile::tempdir().unwrap();
         let c = clean(Path::new("/"), Duration::from_secs(0), Duration::from_secs(1));
