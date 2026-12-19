@@ -1,16 +1,18 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Badge, Bar, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Notice, PageHeader, Stat, StatusBadge, CLASS_LABEL, type Kind } from "../components/ui";
-import { QuickAction } from "../components/ActionCard";
+import { ApplyButton } from "../components/ActionCard";
+import { CrashModal } from "../components/CrashModal";
+import { TuningModal } from "../components/TuningCard";
 import { ScoreRing, Sparkline } from "../components/charts";
 import { learnEntry } from "../learn/content";
 import { ago, bytes, DASH, freePct, mb, num, pct, temp } from "../lib/format";
 import { DEFAULT_DASH, useAction, useApp, useCall, useLive } from "../lib/store";
 import { call } from "../lib/api";
-import type { Check, HealthResponse, InventoryResponse, ProcInfo, ScanOutput } from "../lib/types";
+import type { Check, CleanScan, HealthResponse, InventoryResponse, ProcInfo, ScanOutput, TuneItem } from "../lib/types";
 
 const SECTIONS: { id: string; title: string; text: string; local: boolean }[] = [
   { id: "live", title: "Prestazioni in tempo reale", text: "CPU, RAM, scheda video e temperatura con mini-grafico.", local: true },
-  { id: "improve", title: "Miglioramenti rapidi", text: "Le modifiche sicure che puoi applicare con un clic.", local: true },
+  { id: "improve", title: "Consigli e pulizia in «Cosa fare ora»", text: "Miglioramenti sicuri, spazio recuperabile e impostazioni da controllare, insieme ai problemi.", local: true },
   { id: "disks", title: "Spazio sui dischi", text: "Quanto spazio libero hanno i dischi.", local: false },
   { id: "procs", title: "Processi più attivi", text: "I programmi che usano più CPU e RAM adesso.", local: true },
   { id: "unavail", title: "Misure non disponibili", text: "Cosa l'app non ha potuto misurare (non sono problemi).", local: false },
@@ -24,6 +26,8 @@ export default function Dashboard() {
   const inv = useCall<InventoryResponse>("inventory_get", { device_id: deviceId }, { every: isLocal ? 10000 : undefined });
   const procs = useCall<ProcInfo[]>(isLocal && show("procs") ? "top_processes" : null, {}, { every: 4000 });
   const scan = useCall<ScanOutput>(isLocal && show("improve") ? "optimizer_scan" : null, {});
+  const clean = useCall<CleanScan>(isLocal && show("improve") && info?.is_windows ? "clean_scan" : null, { cached: true });
+  const tune = useCall<TuneItem[]>(isLocal && show("improve") && info?.is_windows ? "tuning_scan" : null, {});
   const { busy, run } = useAction();
   const [open, setOpen] = useState<Check | null>(null);
   const [showWhy, setShowWhy] = useState(false);
@@ -31,6 +35,9 @@ export default function Dashboard() {
   const [showCustom, setShowCustom] = useState(false);
   const [showUnavail, setShowUnavail] = useState(false);
   const [allAtt, setAllAtt] = useState(false);
+  const [showCats, setShowCats] = useState(false);
+  const [crash, setCrash] = useState(false);
+  const [tuneOpen, setTune] = useState<TuneItem | null>(null);
 
   const report = health.data?.report ?? null;
   const inventory = inv.data?.inventory ?? null;
@@ -41,13 +48,25 @@ export default function Dashboard() {
   const unavailable = checks.filter((c) => c.status === "unavailable");
   const hist = (f: (s: (typeof buf)[number]) => number | null) => buf.slice(-90).map(f);
   const gpu = live?.gpus[0];
-  const attention = [...problems, ...possible, ...infos];
-  const attShown = allAtt ? attention : attention.slice(0, 4);
-  const factorOf = (id: string) => report?.factors.find((f) => f.check_id === id);
   const applicable = (scan.data?.actions ?? []).filter((a) => a.state === "applicable");
   const quick = applicable.filter((a) => a.tier === "A" || a.tier === "B").sort((x, y) => x.tier.localeCompare(y.tier));
-  const advanced = applicable.length - quick.length;
-  const alreadyOk = (scan.data?.actions ?? []).filter((a) => a.state === "already_applied").length;
+  const sugg = (tune.data ?? []).filter((t) => t.state === "suggest");
+  const cleanBytes = (clean.data?.entries ?? []).filter((e) => e.selected && e.available && !(e.needs_admin && !clean.data?.is_admin)).reduce((n, e) => n + (e.bytes ?? 0), 0);
+  const GB = 1073741824;
+
+  // Un'unica lista, in ordine di importanza. Ogni riga dice cosa succede e ha UN solo pulsante.
+  type Todo = { key: string; tone: "crit" | "warn" | "info"; title: string; text: ReactNode; action: ReactNode };
+  const todos: Todo[] = [];
+  for (const c of problems) todos.push({ key: c.id, tone: c.status === "critical" ? "crit" : "warn", title: c.title, text: c.summary, action: <Btn small onClick={() => setOpen(c)}>Dettagli</Btn> });
+  if (isLocal && show("improve")) {
+    if (cleanBytes >= 0.5 * GB) todos.push({ key: "clean", tone: "info", title: `Puoi liberare circa ${bytes(cleanBytes)}`, text: "File temporanei, rapporti di errore e cache che Windows può rigenerare.", action: <a className="btn primary sm" href="#/storage/clean">Pulisci…</a> });
+    for (const t of sugg) todos.push({ key: t.id, tone: "info", title: t.title, text: t.summary, action: <Btn small onClick={() => setTune(t)}>Come fare</Btn> });
+    for (const a of quick.slice(0, 2)) todos.push({ key: `q:${a.id}:${a.target ?? ""}`, tone: "info", title: a.title, text: a.problem, action: <ApplyButton a={a} onDone={() => { void scan.reload(); void health.reload(); }} /> });
+  }
+  for (const c of possible) todos.push({ key: c.id, tone: "warn", title: c.title, text: c.summary, action: <Btn small onClick={() => setOpen(c)}>Dettagli</Btn> });
+  for (const c of infos) todos.push({ key: c.id, tone: "info", title: c.title, text: c.summary, action: <Btn small onClick={() => setOpen(c)}>Dettagli</Btn> });
+  const todoShown = allAtt ? todos : todos.slice(0, 5);
+  const verdict = !report ? "" : report.total == null ? "Servono più misure per dare un voto: i dati mancanti non contano come problemi." : problems.length === 0 && possible.length === 0 ? "Il PC sta bene: nessun problema misurato." : `${problems.length > 0 ? `${problems.length} ${problems.length === 1 ? "problema misurato" : "problemi misurati"}` : "Nessun problema misurato"}${possible.length > 0 ? `, ${possible.length} ${possible.length === 1 ? "cosa da tenere d'occhio" : "cose da tenere d'occhio"}` : ""}.`;
 
   const saveAnalysis = () =>
     run("save", async () => {
@@ -85,59 +104,57 @@ export default function Dashboard() {
       />
       {!isLocal && <Notice kind="info" title="PC importato (sola lettura)">Stai vedendo l'ultima analisi salvata nel pacchetto, non dati in tempo reale.</Notice>}
 
-      <div className="grid">
-        <Card title="Salute generale" hint="health_score" actions={report && <Badge kind={report.coverage_pct >= 50 ? "ok" : "warn"} title="Quota di controlli realmente misurabili">copertura {report.coverage_pct}%</Badge>}>
+      <div className="dash-hero">
+        <Card title="Salute del PC" hint="health_score" actions={report && report.coverage_pct < 50 && <Badge kind="warn" title="Meno della metà dei controlli era misurabile">dati parziali</Badge>}>
           {!report ? (
             health.loading ? <Loading /> : <Empty title="Nessuna analisi disponibile">{isLocal ? "L'inventario del PC è ancora in raccolta." : "Il pacchetto non contiene un'analisi."}</Empty>
           ) : (
-            <div className="score-hero">
-              <div className="row" style={{ gap: 20, flexWrap: "nowrap" }}>
-                <ScoreRing value={report.total} label={report.label.replace(" (dati parziali)", "")} size={150} />
-                <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
-                  {report.total == null ? <p className="dim">Servono più misure per calcolare un punteggio.</p> : <p className="dim sm" style={{ margin: 0 }}>Calcolato su {report.coverage_pct}% dei controlli: quelli non misurabili non tolgono punti.</p>}
-                  {report.coverage_pct < 50 && <span><Badge kind="warn" title="Meno della metà dei controlli era misurabile">dati parziali</Badge></span>}
-                  <button className="chip" style={{ justifySelf: "start" }} onClick={() => setShowWhy(true)}>Come viene calcolato</button>
+            <div className="hero-score">
+              <ScoreRing value={report.total} label={report.label.replace(" (dati parziali)", "")} size={150} />
+              <p className="verdict">{verdict}</p>
+              <div className="row" style={{ justifyContent: "center" }}>
+                <button className="chip" onClick={() => setShowCats(!showCats)} aria-expanded={showCats}>{showCats ? "Nascondi dettagli" : "Dettagli per categoria"}</button>
+                <button className="chip" onClick={() => setShowWhy(true)}>Come viene calcolato</button>
+              </div>
+              {showCats && (
+                <div style={{ width: "100%" }}>
+                  {report.categories.map((c) => (
+                    <div key={c.id} className="cat-row" onClick={() => setOpenCat(openCat === c.id ? null : c.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setOpenCat(openCat === c.id ? null : c.id)}>
+                      <span>{c.name}</span>
+                      <Bar value={c.score} kind={c.score == null ? "na" : c.score >= 90 ? "ok" : c.score >= 75 ? "accent" : c.score >= 55 ? "warn" : "crit"} />
+                      <span className="n" title={c.score == null ? c.note ?? "Nessun controllo misurabile" : `${c.checks_available} controlli su ${c.checks_total}`}>{c.score ?? "—"}</span>
+                    </div>
+                  ))}
+                  {openCat && (
+                    <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
+                      {report.categories.find((c) => c.id === openCat)?.checks.map((c) => (
+                        <button key={c.id} className="check" onClick={() => setOpen(c)}>
+                          <div className="top"><strong>{c.title}</strong><StatusBadge status={c.status} cls={c.class} /></div>
+                          <span className="dim sm">{c.summary}</span>
+                        </button>
+                      ))}
+                      {report.categories.find((c) => c.id === openCat)?.note && <p className="dim sm">{report.categories.find((c) => c.id === openCat)?.note}</p>}
+                    </div>
+                  )}
                 </div>
-              </div>
-              <div>
-                {report.categories.map((c) => (
-                  <div key={c.id} className="cat-row" onClick={() => setOpenCat(openCat === c.id ? null : c.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setOpenCat(openCat === c.id ? null : c.id)}>
-                    <span>{c.name}</span>
-                    <Bar value={c.score} kind={c.score == null ? "na" : c.score >= 90 ? "ok" : c.score >= 75 ? "accent" : c.score >= 55 ? "warn" : "crit"} />
-                    <span className="n" title={c.score == null ? c.note ?? "Nessun controllo misurabile" : `${c.checks_available} controlli su ${c.checks_total}`}>{c.score ?? "—"}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-          {report && openCat && (
-            <div style={{ display: "grid", gap: 6, marginTop: 14 }}>
-              {report.categories.find((c) => c.id === openCat)?.checks.map((c) => (
-                <button key={c.id} className="check" onClick={() => setOpen(c)}>
-                  <div className="top"><strong>{c.title}</strong><StatusBadge status={c.status} cls={c.class} /></div>
-                  <span className="dim sm">{c.summary}</span>
-                </button>
-              ))}
-              {report.categories.find((c) => c.id === openCat)?.note && <p className="dim sm">{report.categories.find((c) => c.id === openCat)?.note}</p>}
+              )}
             </div>
           )}
         </Card>
 
-        <Card title="Cosa richiede attenzione" subtitle="Prima i problemi misurati, poi gli indizi e i consigli.">
-          {!report ? <Loading /> : attention.length === 0 ? (
-            <Empty title="Tutto nella norma">{report.coverage_pct < 100 ? `Alcune misure non erano disponibili (${100 - report.coverage_pct}%): non contano come problemi.` : "Nessun problema e nessun consiglio da segnalare."}</Empty>
+        <Card title="Cosa fare ora" subtitle={todos.length === 0 ? undefined : "Dal più importante. Ogni riga ha un solo pulsante."} actions={isLocal && <a className="chip" href="#/optimizer">Tutti gli interventi</a>}>
+          {!report ? <Loading /> : todos.length === 0 ? (
+            <Empty title="Niente da fare">{report.coverage_pct < 100 ? `Alcune misure non erano disponibili (${100 - report.coverage_pct}%): non contano come problemi.` : "Nessun problema e nessun consiglio da segnalare."}</Empty>
           ) : (
-            <div className={`grid ${attShown.length > 1 ? "g2" : ""}`} style={{ gap: 8 }}>
-              {attShown.map((c) => {
-                const f = factorOf(c.id);
-                return (
-                  <button key={c.id} className="check" onClick={() => setOpen(c)}>
-                    <div className="top"><strong>{c.title}</strong><span className="row" style={{ gap: 6 }}><StatusBadge status={c.status} cls={c.class} />{f && <Badge kind={f.status === "critical" ? "crit" : "warn"} title="Punti tolti al punteggio">−{num(f.points_lost, 1)} pt</Badge>}</span></div>
-                    <span className="dim sm">{c.summary}</span>
-                  </button>
-                );
-              })}
-              {attention.length > 4 && <button className="chip" style={{ justifySelf: "start", gridColumn: "1 / -1" }} onClick={() => setAllAtt(!allAtt)}>{allAtt ? "Mostra meno" : `Mostra altri ${attention.length - 4}`}</button>}
+            <div className="todo-list">
+              {todoShown.map((t) => (
+                <div key={t.key} className={`todo ${t.tone}`}>
+                  <span className="dot" aria-hidden />
+                  <div className="todo-text"><strong>{t.title}</strong><span className="dim sm">{t.text}</span></div>
+                  <div className="todo-act">{t.action}</div>
+                </div>
+              ))}
+              {todos.length > 5 && <button className="chip" style={{ justifySelf: "start" }} onClick={() => setAllAtt(!allAtt)}>{allAtt ? "Mostra meno" : `Mostra altri ${todos.length - 5}`}</button>}
             </div>
           )}
         </Card>
@@ -145,33 +162,11 @@ export default function Dashboard() {
 
       {isLocal && show("live") && (
         <div className="grid g4">
-          <Card><Stat label="CPU" hint="cpu_usage" extra={learnEntry("cpu_usage")?.ctx?.({ inv: inventory, live })} value={pct(live?.cpu_pct, 0)} sub={`core più carico ${pct(live?.cpu_max_core_pct, 0)}`}><Sparkline values={hist((s) => s.cpu_pct)} max={100} /></Stat></Card>
+          <Card><Stat label="CPU" hint="cpu_usage" value={pct(live?.cpu_pct, 0)} sub={`core più carico ${pct(live?.cpu_max_core_pct, 0)}`}><Sparkline values={hist((s) => s.cpu_pct)} max={100} /></Stat></Card>
           <Card><Stat label="RAM" hint="ram_usage" value={live ? pct((live.mem_used_mb / live.mem_total_mb) * 100, 0) : DASH} sub={live ? `${mb(live.mem_used_mb)} / ${mb(live.mem_total_mb)}` : undefined}><Sparkline values={hist((s) => (s.mem_used_mb / s.mem_total_mb) * 100)} max={100} /></Stat></Card>
           <Card><Stat label="Scheda video" hint="gpu_usage" value={gpu?.util_pct != null ? pct(gpu.util_pct, 0) : DASH} sub={gpu ? `${gpu.name}${gpu.temp_c != null ? ` · ${temp(gpu.temp_c)}` : ""}` : "Nessun dato dalla GPU"}><Sparkline values={hist((s) => s.gpus[0]?.util_pct ?? null)} max={100} color="var(--accent-2)" /></Stat></Card>
-          <Card><Stat label="Temperatura CPU" hint="cpu_temp" extra={learnEntry("cpu_temp")?.ctx?.({ inv: inventory, live })} value={live?.cpu_temp_c.value != null ? temp(live.cpu_temp_c.value) : <span className="na-big">Non disponibile</span>} sub={live?.cpu_temp_c.value == null ? "Sensore non rilevato: non è un guasto" : live.cpu_temp_c.confidence === "low" ? "Stima a bassa affidabilità" : `Fonte: ${live.cpu_temp_c.source ?? "?"}`}><Sparkline values={hist((s) => s.cpu_temp_c.value)} max={100} color="var(--warn)" /></Stat></Card>
+          <Card><Stat label="Temperatura CPU" hint="cpu_temp" value={live?.cpu_temp_c.value != null ? temp(live.cpu_temp_c.value) : <span className="na-big">Non disponibile</span>} sub={live?.cpu_temp_c.value == null ? "Sensore non rilevato: non è un guasto" : live.cpu_temp_c.confidence === "low" ? "Stima a bassa affidabilità" : `Fonte: ${live.cpu_temp_c.source ?? "?"}`}><Sparkline values={hist((s) => s.cpu_temp_c.value)} max={100} color="var(--warn)" /></Stat></Card>
         </div>
-      )}
-
-      {isLocal && show("improve") && (
-        <Card title="Miglioramenti rapidi" subtitle="Solo modifiche sicure e annullabili: prima vedi cosa cambia e l'app salva lo stato attuale." actions={<a className="chip" href="#/optimizer">Tutti in PC Optimizer</a>}>
-          {!scan.data ? (
-            scan.error ? <p className="dim sm">Non disponibili: {scan.error}</p> : <Loading />
-          ) : quick.length === 0 ? (
-            <div style={{ display: "grid", gap: 4 }}>
-              <p className="dim" style={{ margin: 0 }}>Nessun miglioramento sicuro da applicare ora{alreadyOk > 0 ? `: ${alreadyOk} impostazioni ottimali sono già a posto` : ""}.</p>
-              {alreadyOk === 0 && scan.data.notes[0] && <p className="faint sm" style={{ margin: 0 }}>{scan.data.notes[0]}</p>}
-            </div>
-          ) : (
-            <div className="quick-list">
-              {quick.slice(0, 4).map((a) => <QuickAction key={`${a.id}:${a.target ?? ""}`} a={a} onDone={() => { void scan.reload(); void health.reload(); }} />)}
-            </div>
-          )}
-          {scan.data && (quick.length > 4 || advanced > 0) && (
-            <p className="faint sm" style={{ marginBottom: 0 }}>
-              {quick.length > 4 ? `Altri ${quick.length - 4} miglioramenti sicuri` : ""}{quick.length > 4 && advanced > 0 ? " e " : ""}{advanced > 0 ? `${advanced} ${advanced === 1 ? "azione avanzata" : "azioni avanzate"} (livello C/D)` : ""} in PC Optimizer.
-            </p>
-          )}
-        </Card>
       )}
 
       {(show("disks") || (isLocal && show("procs"))) && (
@@ -219,7 +214,9 @@ export default function Dashboard() {
       )}
       {report && <p className="faint sm">Analisi calcolata {ago(report.generated_ms)}.</p>}
 
-      {open && <CheckModal check={open} onClose={() => setOpen(null)} />}
+      {open && <CheckModal check={open} onClose={() => setOpen(null)} onCrash={isLocal && info?.is_windows && open.id === "hw_crashes" ? () => { setOpen(null); setCrash(true); } : undefined} />}
+      {crash && <CrashModal onClose={() => setCrash(false)} />}
+      {tuneOpen && <TuningModal item={tuneOpen} onClose={() => setTune(null)} />}
       {showCustom && (
         <Modal title="Personalizza la Dashboard" onClose={() => setShowCustom(false)} footer={<>
           <Btn onClick={() => setDashSections(DEFAULT_DASH)}>Ripristina predefiniti</Btn>
@@ -255,11 +252,11 @@ export default function Dashboard() {
   );
 }
 
-export function CheckModal({ check, onClose }: { check: Check; onClose: () => void }) {
+export function CheckModal({ check, onClose, onCrash }: { check: Check; onClose: () => void; onCrash?: () => void }) {
   const e = learnEntry(check.learn_id);
   const kind: Kind = check.status === "critical" ? "crit" : check.status === "warning" ? "warn" : check.status === "ok" ? "ok" : "na";
   return (
-    <Modal title={check.title} onClose={onClose} footer={e ? <Btn onClick={() => { window.location.hash = `#/learn/${e.id}`; onClose(); }}>Approfondisci in Learn Mode</Btn> : undefined}>
+    <Modal title={check.title} onClose={onClose} footer={<>{onCrash && <Btn variant="primary" onClick={onCrash}>Vedi cosa è successo</Btn>}{e && <Btn onClick={() => { window.location.hash = `#/learn/${e.id}`; onClose(); }}>Approfondisci in Learn Mode</Btn>}</>}>
       <div className="row"><StatusBadge status={check.status} cls={check.class} /><Badge kind={kind === "na" ? "na" : "accent"}>{CLASS_LABEL[check.class]}</Badge>{check.penalty > 0 && <Badge kind="warn">−{num(check.penalty, 1)} punti</Badge>}</div>
       <p>{check.summary}</p>
       {check.evidence.length > 0 && <div><strong>Prove misurate</strong><ul className="mini-list">{check.evidence.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}

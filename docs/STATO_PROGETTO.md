@@ -9,7 +9,7 @@ Va aggiornato a ogni sessione. Se una funzione non è elencata come «verificata
 
 | Area | Esito | Come |
 |---|---|---|
-| Nucleo Rust `cobalto-core` | **91 test superati, 0 falliti** | `cargo test -p cobalto-core --lib` su Linux |
+| Nucleo Rust `cobalto-core` | **123 test superati, 0 falliti** (19-12-2026, dopo le nuove funzioni) | `cargo test -p cobalto-core --lib` su Linux |
 | Interfaccia React/TypeScript | tipi corretti, **9 test superati**, build di produzione riuscita | `npm run typecheck`, `npm test`, `npm run build` |
 | Interfaccia a schermo | 11 sezioni + tema chiaro del Dashboard osservate in un vero browser, nessun errore in console | Playwright + Chrome, collegato al nucleo reale tramite `examples/devbridge.rs` |
 | Compilazione su Windows (GitHub Actions, 2026-12-19) | **riuscita**: 91 test del nucleo superati su Windows, sintassi di tutti gli script PowerShell corretta, guscio Tauri compilato, sensori C# compilati (0 errori), PresentMon 2.3.1 scaricato, installer NSIS e MSI prodotti | workflow `build-windows` (un test usava un percorso Linux ed è stato corretto) |
@@ -21,6 +21,11 @@ Prestazioni e Archiviazione; il resto non viene inventato né sottratto dal punt
 Modalità ibrida (19-12-2026): scelta della cartella dati accanto all'eseguibile, ripiego su AppData, creazione di tutte le
 cartelle al primo avvio, estrazione dei componenti incorporati e generatore di `build.rs` sono coperti da test automatici su
 Linux (99 test del nucleo + 1 del generatore). Il comportamento reale dell'exe su Windows va ancora provato (vedi §2).
+
+Nuove funzioni del 19-12-2026 (pulizia profonda, giochi dell'utente, punto di ripristino, dettaglio arresti anomali, controlli
+RAM e schermo, rapporto di diagnostica, nuova Dashboard): logica coperta da test automatici su Linux (percorsi sicuri, elenco
+nero, età dei file, nessun tocco a cookie/password/salvataggi, validazione dei giochi inseriti, parsing e testi dei controlli,
+oscuramento dei nomi nel rapporto) e interfaccia provata in un vero browser con risposte di Windows **simulate solo nel test**.
 
 ## 2. Cosa è scritto ma NON è mai stato eseguito (richiede un PC Windows)
 
@@ -50,6 +55,17 @@ Linux (99 test del nucleo + 1 del generatore). Il comportamento reale dell'exe s
 - **Sincronizzazione opzionale tra PC**: non implementata (esiste solo export/import manuale di un dispositivo,
   in sola lettura sul PC che importa).
 
+- **Script nuovi di questa sessione**, mai eseguiti su Windows: `act_clean.ps1` (Cestino, cache Ottimizzazione recapito,
+  `DISM /StartComponentCleanup`), `act_restorepoint.ps1` (richiede amministratore e Protezione sistema attiva; Windows
+  consente un punto ogni 24 ore), `crashes.ps1` (eventi 1001/41/4101 e minidump), `displays.ps1` (P/Invoke di
+  `EnumDisplaySettings`). Nomi di cartelle e processi dei launcher, dei browser e delle cache GPU sono scritti dalla
+  documentazione e dall'esperienza, non confrontati con un PC reale.
+- **Controllo RAM (XMP/EXPO)**: `Speed` e `ConfiguredClockSpeed` di WMI non sono coerenti su tutti i BIOS; il controllo
+  propone, non afferma. **Arresti anomali**: il codice dà la categoria del problema, non il driver colpevole (nessuna analisi
+  dei dump).
+- **Pulizia dei giochi**: le cartelle di log/cache cercate per nome (`Logs`, `Cache`, `ShaderCache`, `Crashes`…) e
+  `%LOCALAPPDATA%\<Gioco>\Saved\…` (stile Unreal) non sono state provate su giochi reali.
+
 ## 3. Cosa è implementato (codice presente e coperto da test dove possibile)
 
 Fase 1–2: architettura, design system (token scuro/chiaro, componenti, grafici SVG propri), 11 sezioni della barra
@@ -58,12 +74,13 @@ Fase 3: database SQLite, dispositivi con ID univoco / nome / PSU manuale / note 
 monitoraggio con finestre 5 min / 15 min / 1 h / sessione, punteggio di salute 0–100 con pesi e soglie
 configurabili, distinzione problema reale / possibile anomalia / dato non disponibile.
 Fase 4–5: Optimizer a livelli A/B/C/D (con backup prima della modifica, ripristino e rollback in caso di errore),
-pulizia sicura, processi con classificazione, Archiviazione, Driver & Windows Update, stabilità (WHEA, arresti
+pulizia profonda (Windows, browser, GPU, launcher, singoli giochi anche inseriti dall'utente), punto di ripristino, dettaglio arresti
+anomali, controlli RAM/schermo, rapporto di diagnostica copiabile, processi con classificazione, Archiviazione, Driver & Windows Update, stabilità (WHEA, arresti
 anomali), Gaming Center, registratore di sessioni, League of Legends (diagnosi con evidenze e assistente di
 riparazione progressivo), report di salute in HTML stampabile/PDF, registro di tutti i comandi eseguiti.
-Dashboard snella (19-12-2026): punteggio + categorie, «Cosa richiede attenzione» (un solo elenco), prestazioni in tempo reale,
-«Miglioramenti rapidi» (azioni sicure A/B con la stessa conferma e lo stesso backup del PC Optimizer), dischi; sezioni
-facoltative scelte dall'utente in «Personalizza» e ricordate. Finestre di conferma e suggerimenti «?» sono disegnati sul
+Dashboard semplificata (19-12-2026): un voto grande con una frase, categorie dietro «Dettagli», un'unica lista «Cosa fare ora»
+(problemi, spazio recuperabile, impostazioni da controllare, miglioramenti sicuri; una riga = un pulsante), quattro riquadri in
+tempo reale e dischi; sezioni facoltative scelte in «Personalizza» e ricordate. Finestre di conferma e suggerimenti «?» sono disegnati sul
 <body> (prima potevano finire sotto le schede vicine). Verificati in un browser reale con dati simulati SOLO per la prova di
 impaginazione; l'esito reale su Windows va ancora controllato.
 Rinomina in Cobalto con logo nuovo e originale (cristallo blu cobalto con linea di battito); eseguibile unico ibrido
@@ -87,5 +104,5 @@ Secure Boot, Windows Update). Dettagli in `SICUREZZA.md`.
    Impostazioni → Privacy e trasparenza mostra l'esito di ognuno).
 3. Compilare il sidecar sensori e verificare le temperature con un altro strumento (es. HWiNFO).
 4. Registrare una sessione di gioco con PresentMon e verificare i tempi dei frame.
-5. Fissare l'impronta SHA-256 di PresentMon in `scripts/presentmon.expected.sha256`.
+5. (Fatto) L'impronta SHA-256 di PresentMon 2.3.1 è fissata in `scripts/presentmon.expected.sha256`; va aggiornata a ogni cambio di versione.
 6. Firma del codice dell'installer (senza firma Windows SmartScreen mostrerà un avviso).

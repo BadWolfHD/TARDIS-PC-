@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { DiagnosticReportCard } from "../components/DiagnosticReport";
 import { Badge, Btn, Card, Empty, ErrorBox, Kv, Loading, Na, Notice, PageHeader, Tabs } from "../components/ui";
 import { call } from "../lib/api";
 import { ago, bytes, dateTime } from "../lib/format";
@@ -181,6 +182,7 @@ function Privacy() {
         </ul>
         <label className="switch" style={{ marginTop: 12 }}><input type="checkbox" checked={steamOptIn} onChange={(e) => setSteamOptIn(e.target.checked)} /><span>Consenti la ricerca dei requisiti di un gioco su Steam<br /><span className="dim sm">Invia a Steam soltanto il numero dell'app del gioco scelto, solo quando premi «Requisiti». Disattivato di default.</span></span></label>
       </Card>
+      <DiagnosticReportCard />
       <Card title="Registro delle operazioni" subtitle="Tutto ciò che l'app ha eseguito, dal più recente." actions={<select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Filtro"><option value="">Tutto</option><option value="comando">Comandi di sistema</option><option value="azione">Modifiche</option><option value="sistema">Sistema</option></select>} flush>
         {!log.data ? <div className="card-body"><Loading /></div> : log.data.length === 0 ? <div className="card-body"><Empty title="Registro vuoto" /></div> : (
           <div className="scroll-x" style={{ maxHeight: 420, overflowY: "auto" }}><table className="t"><thead><tr><th>Quando</th><th>Tipo</th><th>Cosa</th></tr></thead>

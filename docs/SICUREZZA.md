@@ -12,7 +12,16 @@
 - Le modifiche passano solo dall'Optimizer, da un elenco chiuso di azioni. Ognuna: spiega problema, motivo, cosa cambia,
   rischi e come ripristinare; richiede conferma; crea un backup prima; viene annullata se fallisce.
 - Livello D e azioni non reversibili richiedono una seconda conferma («ho capito»).
-- La pulizia agisce solo su cartelle temporanee note; non tocca documenti, account, salvataggi o impostazioni di gioco.
+- La pulizia profonda agisce solo su un catalogo chiuso di cartelle temporanee e cache note (Windows, cache dei browser,
+  cache delle schede video, launcher) e, per i giochi, solo su log, rapporti di crash e cache dentro la cartella del gioco.
+  Non tocca documenti, password, cookie, cronologia, account, salvataggi, configurazioni, mod o screenshot dei giochi
+  (elenco nero di nomi di cartella, controllato a ogni livello). Non segue collegamenti, salta i file in uso, non pulisce
+  un gioco aperto, e chiede sempre conferma mostrando le dimensioni reali. Sono preselezionate solo le voci a rischio
+  nullo; le altre (cache che si rigenerano, Cestino, archivio componenti) le sceglie l'utente leggendo l'avvertenza.
+  I file eliminati NON passano dal Cestino: l'app lo dice prima. Una pulizia non è annullabile; per questo si può
+  chiedere prima un punto di ripristino di Windows (che però ripristina il sistema, non i file eliminati).
+- Il rapporto di diagnostica resta sul PC: lo copia l'utente. Nome utente e nome del PC sono oscurati anche dentro
+  percorsi e messaggi di errore. Non c'è invio automatico.
 - I processi vengono terminati solo su richiesta esplicita dell'utente e mai se classificati come di sistema, di
   sicurezza o driver.
 - Nessun aggiornamento automatico del BIOS; nessun driver scaricato o installato dall'app; per i driver si rimanda al

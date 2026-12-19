@@ -132,3 +132,16 @@ export interface SensorsStatusResp { status: { probe_running: boolean; nvidia_sm
 export interface ThermalProfile { tmax: number; bands: { warm: number; high: number; critical: number }; confidence: Confidence; source: string; verify_url: string }
 export interface LogEntry { id: number; ts: number; level: string; kind: string; message: string; details: string }
 export interface ScriptInfo { name: string; description: string; body: string; modifies_system: boolean }
+
+// ───────── pulizia profonda, punto di ripristino, arresti anomali, controlli ─────────
+export interface CleanEntry { id: string; group: string; label: string; note: string; caution: string | null; needs_admin: boolean; tier: string; selected: boolean; available: boolean; reason: string; bytes: number | null; files: number; truncated: boolean; paths: string[]; long_running: boolean }
+export interface CleanScan { entries: CleanEntry[]; is_admin: boolean; scanned_ms: number; from_cache: boolean }
+export interface CleanItemResult { id: string; label: string; ok: boolean; freed_bytes: number; deleted_files: number; skipped_files: number; message: string; details: string[] }
+export interface RestoreStatus { readable: boolean; last_ms: number | null; last_desc: string; count: number | null; error: string | null }
+export interface RestoreOutcome { created: boolean; already_recent: boolean; last_ms: number | null; message: string }
+export interface CleanRun { results: CleanItemResult[]; freed_bytes: number; failed: number; restore?: RestoreOutcome | null }
+export interface CleanGame { id: string; name: string; install_dir: string; launcher: string; custom: boolean; usable: boolean; running: boolean }
+export interface CleanGameScan { game: { id: string; name: string; install_dir: string }; entries: CleanEntry[]; running: string | null }
+export interface Bugcheck { ms: number | null; code: string; params: string[]; name: string; meaning: string; area: string; dump: string }
+export interface CrashReport { scanned_ms: number; days: number; bugchecks: Bugcheck[]; power_losses: number[]; display_resets: number[]; minidumps: { name: string; size: number; ms: number | null }[]; summary: string; note: string; errors: [string, string][] }
+export interface TuneItem { id: string; title: string; state: "ok" | "suggest" | "info" | "unavailable"; summary: string; evidence: string[]; steps: string[]; setting: string | null }

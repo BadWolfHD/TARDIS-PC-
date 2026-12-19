@@ -3,6 +3,7 @@ import { call } from "../lib/api";
 import { bytes } from "../lib/format";
 import { useAction, useApp } from "../lib/store";
 import type { ActionInfo, ApplyOutcome } from "../lib/types";
+import { RestoreOption } from "./RestorePoint";
 import { Badge, Btn, Card, Hint, Modal, Notice, type Kind } from "./ui";
 
 const TIER: Record<string, { label: string; kind: Kind }> = {
@@ -23,6 +24,7 @@ function useApply(a: ActionInfo, onDone: () => void) {
   const { info } = useApp();
   const [confirm, setConfirm] = useState(false);
   const [understood, setUnderstood] = useState(false);
+  const [restore, setRestore] = useState(false);
   const [result, setResult] = useState<ApplyOutcome | null>(null);
   const { busy, run } = useAction();
   const t = TIER[a.tier] ?? TIER.B;
@@ -30,7 +32,7 @@ function useApply(a: ActionInfo, onDone: () => void) {
   const strong = a.tier === "C" || a.tier === "D" || !a.reversible;
 
   const apply = async () => {
-    const r = await run("apply", () => call<ApplyOutcome>("optimizer_apply", { action_id: a.id, target: a.target, confirmed: true }));
+    const r = await run("apply", () => call<ApplyOutcome>("optimizer_apply", { action_id: a.id, target: a.target, confirmed: true, restore_point: restore }));
     if (r) {
       setConfirm(false);
       setResult(r);
@@ -52,6 +54,7 @@ function useApply(a: ActionInfo, onDone: () => void) {
         </>}>
           <Notice kind={strong ? "warn" : "info"} title={`Livello ${a.tier} · ${t.label}`}>Prima di modificare, l'app salva lo stato attuale{a.reversible ? " così potrai ripristinarlo dalla Cronologia" : ""}. Nulla viene toccato finché non confermi.</Notice>
           <Details a={a} />
+          <RestoreOption checked={restore} onChange={setRestore} />
           {needsAdmin && <Notice kind="warn" title="Serve il permesso di amministratore">Questa operazione modifica impostazioni di sistema. Riavvia l'app come amministratore: Windows mostrerà la sua richiesta di conferma.</Notice>}
           {strong && !needsAdmin && <label className="switch"><input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} /><span>Ho letto rischi e ripristino{!a.reversible ? " e so che questa operazione non si può annullare" : ""}.</span></label>}
         </Modal>
@@ -98,6 +101,17 @@ export function ActionCard({ a, onDone }: { a: ActionInfo; onDone: () => void })
       {open && <Details a={a} />}
       {modals}
     </Card>
+  );
+}
+
+/** Solo il pulsante «Applica…» (con conferma e ripristino): per le righe della Dashboard. */
+export function ApplyButton({ a, onDone }: { a: ActionInfo; onDone: () => void }) {
+  const { start, modals } = useApply(a, onDone);
+  return (
+    <>
+      <Btn variant="primary" small onClick={start}>Applica…</Btn>
+      {modals}
+    </>
   );
 }
 

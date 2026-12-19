@@ -57,6 +57,13 @@ cargo run -p cobalto-core --example devbridge   # nucleo reale via HTTP, per pro
 Nel browser (senza Tauri) l'interfaccia parla con `devbridge` sulla porta 1421; su Linux le sezioni specifiche di
 Windows risultano «non disponibile».
 
+## Cosa sa fare (in breve)
+- **Dashboard**: un voto, una frase e una lista «Cosa fare ora» (problemi misurati, spazio recuperabile, RAM e schermo non sfruttati, miglioramenti sicuri).
+- **Archiviazione → Pulizia profonda**: file temporanei, rapporti di errore, cache di Windows Update, browser (solo cache), schede video e launcher, con le dimensioni reali e conferma prima di eliminare.
+- **Archiviazione → Giochi**: log, rapporti di crash e cache dei giochi rilevati **o aggiunti da te** (nome + cartella); salvataggi e configurazioni non vengono mai toccati.
+- **Punto di ripristino** di Windows prima delle modifiche (serve l'amministratore), dettaglio degli **arresti anomali**, controllo della **velocità RAM (XMP/EXPO)** e della **frequenza dello schermo**.
+- **Impostazioni → Privacy e trasparenza → Rapporto di diagnostica**: testo da copiare se qualcosa non funziona (senza nome utente né nome del PC).
+
 ## Documentazione
 - `docs/STATO_PROGETTO.md` – cosa è fatto, cosa è verificato, cosa no, prossimi passi
 - `docs/ARCHITETTURA.md` – struttura e decisioni

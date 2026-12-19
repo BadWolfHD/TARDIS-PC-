@@ -10,7 +10,6 @@
 //! * la pulizia dei file è l'unica azione non reversibile e lo dichiara prima.
 
 use crate::backup::BackupStore;
-use crate::cleaner::{self, CleanTarget};
 use crate::db::{now_ms, Db};
 use crate::lists::{self, ServiceInfo, StartupEntry};
 use crate::model::Inventory;
@@ -87,7 +86,6 @@ pub struct Optimizer {
     log: Arc<OpLog>,
     device_id: String,
     is_admin: bool,
-    clean_targets: Vec<CleanTarget>,
     known_plans: Mutex<Vec<String>>,
 }
 
@@ -136,13 +134,12 @@ fn mode_to_sc(previous_mode: &str, delayed: bool) -> &'static str {
 
 impl Optimizer {
     pub fn new(runner: Arc<dyn Runner>, db: Arc<Db>, backups: Arc<BackupStore>, log: Arc<OpLog>, device_id: String, is_admin: bool) -> Optimizer {
-        Optimizer { runner, db, backups, log, device_id, is_admin, clean_targets: cleaner::targets(), known_plans: Mutex::new(Vec::new()) }
+        Optimizer { runner, db, backups, log, device_id, is_admin, known_plans: Mutex::new(Vec::new()) }
     }
 
-    #[cfg(test)]
-    fn with_clean_targets(mut self, t: Vec<CleanTarget>) -> Self {
-        self.clean_targets = t;
-        self
+    /// Registra nella cronologia un'operazione eseguita da un altro modulo (es. la pulizia profonda).
+    pub fn record_external(&self, action_id: &str, title: &str, status: &str, details: &str) {
+        self.record(action_id, title, status, None, details);
     }
 
     fn record(&self, action_id: &str, title: &str, status: &str, backup_id: Option<&str>, details: &str) {
@@ -178,7 +175,6 @@ impl Optimizer {
         self.scan_power(inv, &mut out);
         self.scan_startup(&mut out);
         self.scan_services(&mut out);
-        self.scan_clean(&mut out);
         self.scan_group(&mut out);
         let order = |t: &str| match t {
             "A" => 0,
@@ -394,45 +390,6 @@ impl Optimizer {
         }
     }
 
-    fn scan_clean(&self, out: &mut ScanOutput) {
-        for t in &self.clean_targets {
-            let age = Self::clean_age(t);
-            let r = cleaner::scan(&t.path, age, Duration::from_secs(6));
-            let mut a = ActionInfo {
-                id: "clean".into(),
-                target: Some(t.id.into()),
-                title: format!("Pulisci: {}", t.label),
-                tier: t.tier.into(),
-                category: "Pulizia".into(),
-                problem: format!("{} contiene file vecchi che non servono più.", t.label),
-                why: t.note.into(),
-                changes: format!("Elimina i file più vecchi di {} ore in {}. Non segue collegamenti e non tocca cartelle personali.", age.as_secs() / 3600, t.path.display()),
-                benefits: "Libera spazio su disco.".into(),
-                risks: "I file eliminati non vanno nel Cestino e non si possono ripristinare. I file in uso vengono saltati.".into(),
-                restore: "Non reversibile: i programmi ricreano da soli ciò che serve.".into(),
-                reversible: false,
-                requires_admin: t.needs_admin,
-                estimated_bytes: Some(r.bytes),
-                evidence: vec![format!("{} file, {}{}", r.files, human(r.bytes), if r.truncated { " (stima parziale)" } else { "" })],
-                ..Default::default()
-            };
-            if t.needs_admin && !self.is_admin {
-                a.state = "unavailable".into();
-                a.state_reason = "Serve avviare Cobalto come amministratore.".into();
-            } else if r.bytes == 0 {
-                a.state = "already_applied".into();
-                a.state_reason = "Niente da pulire.".into();
-            } else {
-                a.state = "applicable".into();
-            }
-            out.actions.push(a);
-        }
-    }
-
-    fn clean_age(t: &CleanTarget) -> Duration {
-        Duration::from_secs(if t.tier == "B" { 3600 } else { 86_400 })
-    }
-
     fn scan_group(&self, out: &mut ScanOutput) {
         if !self.runner.available() {
             return;
@@ -468,7 +425,7 @@ impl Optimizer {
         if !confirmed {
             bail!("Serve la conferma esplicita dell'utente per applicare una modifica.");
         }
-        if !self.runner.available() && action_id != "clean" {
+        if !self.runner.available() {
             bail!("Questa modifica è disponibile solo su Windows.");
         }
         let res = match action_id {
@@ -476,7 +433,6 @@ impl Optimizer {
             "power_plan" => self.apply_power(target.ok_or_else(|| anyhow!("piano mancante"))?),
             "startup_disable" => self.apply_startup(target.ok_or_else(|| anyhow!("voce mancante"))?),
             "service_manual" => self.apply_service(target.ok_or_else(|| anyhow!("servizio mancante"))?),
-            "clean" => self.apply_clean(target.ok_or_else(|| anyhow!("cartella mancante"))?),
             "perf_group" => self.apply_group(),
             other => bail!("Azione sconosciuta o non modificabile da Cobalto: {other}"),
         };
@@ -671,24 +627,6 @@ impl Optimizer {
             || if was { Ok(()) } else { self.runner.run_json(&scripts::ACT_GROUP, Some(&json!({ "mode": "remove" })), T).map(|_| ()) },
         )?;
         Ok(ApplyOutcome { ok: true, action_id: "perf_group".into(), title: title.into(), message: "Fatto. Per rendere effettiva la modifica esci da Windows e rientra (o riavvia).".into(), backup_id: Some(id), requires_restart: true, ..Default::default() })
-    }
-
-    fn apply_clean(&self, target: &str) -> Result<ApplyOutcome> {
-        let t = self.clean_targets.iter().find(|t| t.id == target).ok_or_else(|| anyhow!("Cartella di pulizia non riconosciuta."))?;
-        if t.needs_admin {
-            self.require_admin("Questa pulizia")?;
-        }
-        let r = cleaner::clean(&t.path, Self::clean_age(t), Duration::from_secs(120));
-        let title = format!("Pulizia: {}", t.label);
-        let mut details = vec![format!("{} file eliminati, {} saltati (in uso o protetti)", r.deleted_files, r.skipped_files)];
-        if r.truncated {
-            details.push("Pulizia interrotta per tempo massimo: puoi rilanciarla.".into());
-        }
-        details.extend(r.errors.iter().take(5).cloned());
-        if r.deleted_files == 0 && !r.errors.is_empty() {
-            bail!("Nessun file eliminato: {}", r.errors[0]);
-        }
-        Ok(ApplyOutcome { ok: true, action_id: "clean".into(), title, message: format!("Liberati {}.", human(r.freed_bytes)), freed_bytes: Some(r.freed_bytes), details, ..Default::default() })
     }
 
     // ───────────────────────────── Ripristino ─────────────────────────────
@@ -917,7 +855,7 @@ mod tests {
         let log = Arc::new(OpLog::new(db.clone(), dir.path().join("log.txt")));
         let backups = Arc::new(BackupStore::new(db.clone(), dir.path().join("backup")));
         let fake = Arc::new(Fake(Mutex::new(State { power: POWER_SAVER.into(), ..Default::default() })));
-        let o = Optimizer::new(fake.clone(), db, backups, log, "dev1".into(), admin).with_clean_targets(vec![]);
+        let o = Optimizer::new(fake.clone(), db, backups, log, "dev1".into(), admin);
         (o, fake, dir)
     }
 
@@ -1035,26 +973,6 @@ mod tests {
         for a in &s.actions {
             assert!(!a.problem.is_empty() && !a.why.is_empty() && !a.changes.is_empty() && !a.risks.is_empty() && !a.restore.is_empty(), "{} incompleta", a.id);
         }
-    }
-
-    #[test]
-    fn cleanup_reports_estimate_and_frees_space() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().join("a").join("b").join("Temp");
-        std::fs::create_dir_all(&root).unwrap();
-        let f = root.join("vecchio.tmp");
-        std::fs::write(&f, vec![0u8; 4096]).unwrap();
-        std::fs::File::options().write(true).open(&f).unwrap().set_modified(std::time::SystemTime::now() - Duration::from_secs(5 * 86_400)).unwrap();
-        let (o, _fk, _d) = setup(true);
-        let o = o.with_clean_targets(vec![CleanTarget { id: "user_temp", label: "Temp di prova", path: root.clone(), needs_admin: false, tier: "A", note: "nota" }]);
-        let s = o.scan(&Inventory::default());
-        let a = s.actions.iter().find(|a| a.id == "clean").unwrap();
-        assert_eq!(a.estimated_bytes, Some(4096));
-        assert!(!a.reversible && a.risks.contains("non vanno nel Cestino"));
-        assert!(o.apply("clean", Some("../etc"), true).is_err());
-        let out = o.apply("clean", Some("user_temp"), true).unwrap();
-        assert_eq!(out.freed_bytes, Some(4096));
-        assert!(!f.exists());
     }
 
     #[test]

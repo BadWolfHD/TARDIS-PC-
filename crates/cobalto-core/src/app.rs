@@ -2,6 +2,9 @@
 //! L'interfaccia (Tauri o il ponte di sviluppo) chiama solo `Core::dispatch(comando, argomenti)`.
 
 use crate::backup::BackupStore;
+use crate::crashes::CrashReport;
+use crate::deepclean::{self, GameProfile, UserGame};
+use crate::diagnostics;
 use crate::db::{now_ms, Db};
 use crate::devices::Devices;
 use crate::diagnose::{self, BgProc, DiagInput};
@@ -17,6 +20,8 @@ use crate::optimizer::Optimizer;
 use crate::oplog::OpLog;
 use crate::paths::Paths;
 use crate::processes;
+use crate::restore;
+use crate::tuning;
 use crate::ps::{self, scripts, Ps, Runner};
 use crate::report::{self, ReportData};
 use crate::sensors::SensorHub;
@@ -40,6 +45,8 @@ struct State {
     drivers: Option<DriverScan>,
     updates: Option<UpdateScan>,
     lol: Option<LolReport>,
+    crashes: Option<CrashReport>,
+    clean_cache: Option<(i64, Vec<deepclean::Entry>)>,
     scan_state: BTreeMap<String, String>,
 }
 
@@ -330,6 +337,70 @@ impl Core {
         Ok(serde_json::to_value(d)?)
     }
 
+    fn clean_env(&self) -> deepclean::Env {
+        deepclean::Env::from_system(self.is_admin, games::steam_libraries(&Roots::from_env(self.volume_roots())))
+    }
+
+    fn user_games(&self) -> Vec<UserGame> {
+        self.db.setting_get("user_games").ok().flatten().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    }
+
+    fn save_user_games(&self, v: &[UserGame]) -> Result<()> {
+        self.db.setting_set("user_games", &serde_json::to_string(v)?)
+    }
+
+    /// Giochi su cui si può lavorare: quelli rilevati dai launcher e quelli inseriti dall'utente.
+    fn game_profiles(&self) -> Vec<GameProfile> {
+        let mut v: Vec<GameProfile> = games::detect(&Roots::from_env(self.volume_roots())).iter().map(GameProfile::from_detected).collect();
+        for u in self.user_games() {
+            if !v.iter().any(|g| g.id == u.id) {
+                v.push(GameProfile::from_user(&u));
+            }
+        }
+        v
+    }
+
+    fn game_running(&self, g: &GameProfile) -> Option<String> {
+        g.process_names.iter().find(|n| self.monitor.is_running(n)).cloned()
+    }
+
+    /// Crea un punto di ripristino di Windows prima di una modifica, se l'utente lo ha chiesto.
+    /// Se non riesce, l'operazione NON parte (l'utente può ripetere senza la spunta).
+    fn restore_point_if(&self, a: &Value, reason: &str) -> Result<Option<restore::RestoreOutcome>> {
+        if !flag(a, "restore_point") {
+            return Ok(None);
+        }
+        let o = restore::create(&self.ps, self.is_admin, reason)?;
+        self.log.info("azione", &format!("Punto di ripristino prima di «{reason}»: {}", o.message));
+        Ok(Some(o))
+    }
+
+    fn clean_ids(a: &Value) -> Result<Vec<String>> {
+        let mut ids: Vec<String> = a["ids"].as_array().map(|x| x.iter().filter_map(|i| i.as_str().map(String::from)).collect()).unwrap_or_default();
+        ids.dedup();
+        if ids.is_empty() || ids.len() > 80 {
+            bail!("Seleziona almeno una voce da pulire.");
+        }
+        Ok(ids)
+    }
+
+    /// Esegue le voci scelte (solo identificatori che il catalogo conosce) e registra tutto nella cronologia.
+    fn run_clean(&self, env: &deepclean::Env, items: &[deepclean::Item], ids: &[String], title: &str) -> Result<Value> {
+        let mut chosen: Vec<&deepclean::Item> = Vec::new();
+        for id in ids {
+            chosen.push(items.iter().find(|i| &i.id == id).ok_or_else(|| anyhow!("Voce di pulizia non riconosciuta: {id}"))?);
+        }
+        // I comandi lunghi (archivio componenti) vanno per ultimi.
+        chosen.sort_by_key(|i| i.cmd.is_some());
+        let results: Vec<deepclean::ItemResult> = chosen.iter().map(|i| deepclean::run_item(env, i, &self.ps)).collect();
+        let freed: u64 = results.iter().map(|r| r.freed_bytes).sum();
+        let failed = results.iter().filter(|r| !r.ok).count();
+        let details: Vec<String> = results.iter().map(|r| format!("{}: {}{}", r.label, if r.ok { "ok" } else { "non riuscita" }, if r.freed_bytes > 0 { format!(" ({} byte)", r.freed_bytes) } else { String::new() })).collect();
+        self.optimizer.record_external("clean_deep", title, if failed == results.len() { "fallita" } else { "applicata" }, &details.join("; "));
+        self.st().clean_cache = None;
+        Ok(json!({ "results": results, "freed_bytes": freed, "failed": failed }))
+    }
+
     pub fn dispatch(&self, cmd: &str, a: &Value) -> Result<Value> {
         let now = now_ms();
         match cmd {
@@ -466,7 +537,15 @@ impl Core {
             }
             "optimizer_apply" => {
                 self.require_local(a)?;
-                Ok(serde_json::to_value(self.optimizer.apply(s(a, "action_id")?, a["target"].as_str(), flag(a, "confirmed"))?)?)
+                if !flag(a, "confirmed") {
+                    bail!("Serve la conferma esplicita dell'utente per applicare una modifica.");
+                }
+                let rp = self.restore_point_if(a, "prima di una ottimizzazione")?;
+                let mut out = self.optimizer.apply(s(a, "action_id")?, a["target"].as_str(), true)?;
+                if let Some(r) = rp {
+                    out.details.insert(0, format!("Punto di ripristino: {}", r.message));
+                }
+                Ok(serde_json::to_value(out)?)
             }
             "optimizer_restore" => {
                 self.require_local(a)?;
@@ -581,6 +660,201 @@ impl Core {
                 self.log.info("azione", "Aperto il Riot Client");
                 Ok(json!(true))
             }
+            // ───────── pulizia profonda ─────────
+            "clean_scan" => {
+                self.require_local(a)?;
+                if flag(a, "cached") {
+                    if let Some((ts, e)) = &self.st().clean_cache {
+                        if now - *ts < 300_000 {
+                            return Ok(json!({ "entries": e, "is_admin": self.is_admin, "scanned_ms": ts, "from_cache": true }));
+                        }
+                    }
+                }
+                let env = self.clean_env();
+                let entries = deepclean::scan(&env, &deepclean::catalog(&env), &self.ps);
+                self.st().clean_cache = Some((now, entries.clone()));
+                Ok(json!({ "entries": entries, "is_admin": self.is_admin, "scanned_ms": now, "from_cache": false }))
+            }
+            "clean_run" => {
+                self.require_local(a)?;
+                if !flag(a, "confirmed") {
+                    bail!("Serve la conferma esplicita.");
+                }
+                let ids = Self::clean_ids(a)?;
+                let env = self.clean_env();
+                let items = deepclean::catalog(&env);
+                let rp = self.restore_point_if(a, "prima di una pulizia profonda")?;
+                let mut out = self.run_clean(&env, &items, &ids, "Pulizia profonda")?;
+                out["restore"] = serde_json::to_value(rp)?;
+                Ok(out)
+            }
+            "clean_games_list" => {
+                self.require_local(a)?;
+                let env = self.clean_env();
+                let list: Vec<Value> = self
+                    .game_profiles()
+                    .iter()
+                    .map(|g| json!({ "id": g.id, "name": g.name, "install_dir": g.install_dir, "launcher": g.launcher, "custom": g.custom, "usable": deepclean::is_safe_game_root(&g.install_dir, &env) && g.install_dir.is_dir(), "running": self.game_running(g).is_some() }))
+                    .collect();
+                Ok(json!(list))
+            }
+            "user_game_add" => {
+                self.require_local(a)?;
+                let name: String = s(a, "name")?.trim().chars().filter(|c| !c.is_control()).collect();
+                if name.is_empty() || name.chars().count() > 60 {
+                    bail!("Il nome del gioco deve avere da 1 a 60 caratteri.");
+                }
+                let folder = s(a, "folder")?.trim().trim_matches('"').to_string();
+                let path = PathBuf::from(&folder);
+                let env = self.clean_env();
+                if !path.is_absolute() {
+                    bail!("Indica il percorso completo della cartella del gioco (per esempio D:\\Giochi\\NomeGioco).");
+                }
+                if !deepclean::is_safe_game_root(&path, &env) {
+                    bail!("Questa cartella non è accettabile: Cobalto non lavora su cartelle di Windows, di sistema o personali.");
+                }
+                match std::fs::symlink_metadata(&path) {
+                    Ok(m) if m.is_dir() && !m.file_type().is_symlink() => {}
+                    _ => bail!("La cartella non esiste (o è un collegamento): controlla il percorso."),
+                }
+                let slug = deepclean::slug(&name);
+                if slug.is_empty() {
+                    bail!("Il nome deve contenere almeno una lettera o un numero.");
+                }
+                let id = format!("custom:{slug}");
+                let mut list = self.user_games();
+                if list.len() >= 50 {
+                    bail!("Hai raggiunto il massimo di 50 giochi inseriti.");
+                }
+                if list.iter().any(|g| g.id == id) || self.game_profiles().iter().any(|g| g.install_dir == path) {
+                    bail!("Questo gioco (o questa cartella) è già nell'elenco.");
+                }
+                list.push(UserGame { id: id.clone(), name, install_dir: folder });
+                self.save_user_games(&list)?;
+                self.log.info("sistema", &format!("Gioco aggiunto per la pulizia: {id}"));
+                Ok(json!({ "id": id }))
+            }
+            "user_game_remove" => {
+                self.require_local(a)?;
+                let id = s(a, "id")?;
+                let mut list = self.user_games();
+                let before = list.len();
+                list.retain(|g| g.id != id);
+                if list.len() == before {
+                    bail!("Gioco non trovato tra quelli inseriti da te.");
+                }
+                self.save_user_games(&list)?;
+                Ok(json!(true))
+            }
+            "clean_game_scan" => {
+                self.require_local(a)?;
+                let id = s(a, "game_id")?;
+                let g = self.game_profiles().into_iter().find(|g| g.id == id).ok_or_else(|| anyhow!("Gioco non trovato."))?;
+                let env = self.clean_env();
+                let items = deepclean::game_items(&env, &g);
+                if items.is_empty() {
+                    bail!("La cartella del gioco non esiste o non è accettabile per la pulizia.");
+                }
+                let entries = deepclean::scan(&env, &items, &self.ps);
+                Ok(json!({ "game": { "id": g.id, "name": g.name, "install_dir": g.install_dir }, "entries": entries, "running": self.game_running(&g) }))
+            }
+            "clean_game_run" => {
+                self.require_local(a)?;
+                if !flag(a, "confirmed") {
+                    bail!("Serve la conferma esplicita.");
+                }
+                let id = s(a, "game_id")?;
+                let g = self.game_profiles().into_iter().find(|g| g.id == id).ok_or_else(|| anyhow!("Gioco non trovato."))?;
+                if let Some(p) = self.game_running(&g) {
+                    bail!("Chiudi il gioco ({p}) prima di pulire: i file in uso non si possono eliminare e i log servono ancora.");
+                }
+                let ids = Self::clean_ids(a)?;
+                let env = self.clean_env();
+                let items = deepclean::game_items(&env, &g);
+                self.run_clean(&env, &items, &ids, &format!("Pulizia di {}", g.name))
+            }
+            // ───────── punto di ripristino, arresti anomali, controlli ─────────
+            "restore_status" => {
+                self.require_local(a)?;
+                Ok(serde_json::to_value(restore::status(&self.ps)?)?)
+            }
+            "restore_create" => {
+                self.require_local(a)?;
+                if !flag(a, "confirmed") {
+                    bail!("Serve la conferma esplicita.");
+                }
+                let o = restore::create(&self.ps, self.is_admin, a["reason"].as_str().unwrap_or("manuale"))?;
+                self.log.info("azione", &format!("Punto di ripristino: {}", o.message));
+                Ok(serde_json::to_value(o)?)
+            }
+            "crashes_scan" => {
+                self.require_local(a)?;
+                if !self.ps.available() {
+                    bail!("Il dettaglio degli arresti anomali è disponibile solo su Windows.");
+                }
+                let days = a["days"].as_u64().unwrap_or(90).clamp(1, 365);
+                let v = self.ps.run_json(&scripts::CRASHES, Some(&json!({ "days": days })), Duration::from_secs(120))?;
+                let r = CrashReport::from_json(&v, now);
+                self.st().crashes = Some(r.clone());
+                Ok(serde_json::to_value(r)?)
+            }
+            "crashes_get" => Ok(serde_json::to_value(self.st().crashes.clone())?),
+            "tuning_scan" => {
+                self.require_local(a)?;
+                let inv = self.inventory()?;
+                let disp = if self.ps.available() { self.ps.run_json(&scripts::DISPLAYS, None, Duration::from_secs(60)).map(|v| tuning::parse_displays(&v)).map_err(|e| format!("{e:#}")) } else { Ok(vec![]) };
+                Ok(json!([tuning::ram_item(&inv), tuning::display_item(&inv, disp)]))
+            }
+            "open_windows_setting" => {
+                if !cfg!(windows) {
+                    bail!("Disponibile solo su Windows.");
+                }
+                let mut c = match s(a, "id")? {
+                    "display" => ms_settings("ms-settings:display"),
+                    "display_advanced" => ms_settings("ms-settings:display-advanced"),
+                    "storage" => ms_settings("ms-settings:storagesense"),
+                    "windows_update" => ms_settings("ms-settings:windowsupdate"),
+                    "system_protection" => std::process::Command::new("SystemPropertiesProtection.exe"),
+                    _ => bail!("Pagina delle impostazioni non consentita."),
+                };
+                c.spawn().map_err(|e| anyhow!("Impossibile aprire le impostazioni: {e}"))?;
+                Ok(json!(true))
+            }
+            "diagnostic_report" => {
+                let inv = self.st().inv.clone();
+                let scan = self.st().scan_state.clone();
+                let (pm_ok, pm_note) = self.recorder.presentmon_status();
+                let sensors = self.hub.status();
+                let log = self.log.list(200, None)?;
+                let mut hide: Vec<String> = ["USERNAME", "USER", "COMPUTERNAME", "HOSTNAME"].iter().filter_map(|k| std::env::var(k).ok()).collect();
+                hide.extend(sysinfo::System::host_name());
+                hide.push(self.local.name.clone());
+                let text = diagnostics::build(&diagnostics::ReportInput {
+                    version: APP_VERSION,
+                    is_windows: cfg!(windows),
+                    is_admin: self.is_admin,
+                    powershell: self.ps.available(),
+                    portable: self.paths.portable,
+                    os: inv.as_ref().map(|i| format!("{} {} (build {})", i.os.caption, i.os.version, i.os.build)).unwrap_or_default(),
+                    cpu: inv.as_ref().map(|i| i.cpu.name.clone()).unwrap_or_default(),
+                    gpus: inv.as_ref().map(|i| i.gpus.iter().map(|g| g.name.clone()).collect()).unwrap_or_default(),
+                    ram_gb: inv.as_ref().filter(|i| i.memory.total_bytes > 0).map(|i| (i.memory.total_bytes as f64 / 1_073_741_824.0).round() as u64),
+                    scan_state: &scan,
+                    presentmon: format!("{} — {}", if pm_ok { "pronto" } else { "non disponibile" }, pm_note),
+                    sensors: format!("sensori avanzati {}, nvidia-smi {}, LibreHardwareMonitor {}", if sensors.sidecar_connected { "collegati" } else { "non collegati" }, if sensors.nvidia_smi { "ok" } else { "n.d." }, sensors.lhm_wmi.as_deref().unwrap_or("n.d.")),
+                    log: &log,
+                    hide,
+                    now_ms: now,
+                });
+                if flag(a, "save") {
+                    std::fs::create_dir_all(&self.paths.reports_dir)?;
+                    let path = self.paths.reports_dir.join(format!("Cobalto_diagnostica_{}.txt", report::fmt_ts(now, 0).replace([' ', ':'], "-")));
+                    std::fs::write(&path, &text)?;
+                    self.log.info("sistema", &format!("Rapporto di diagnostica salvato: {}", path.display()));
+                    return Ok(json!({ "text": text, "path": path }));
+                }
+                Ok(json!({ "text": text }))
+            }
             // ───────── report ─────────
             "report_build" | "report_export" => {
                 let tz = a["tz_offset_min"].as_i64().unwrap_or(0);
@@ -612,7 +886,8 @@ impl Core {
             "oplog_list" => Ok(serde_json::to_value(self.log.list(a["limit"].as_u64().unwrap_or(300) as usize, a["kind"].as_str())?)?),
             "scripts_list" => Ok(json!([
                 scripts::INVENTORY, scripts::PROBE, scripts::STABILITY, scripts::DRIVERS, scripts::WINUPDATE, scripts::STARTUP, scripts::APPS, scripts::SERVICES,
-                scripts::ACT_REGISTRY, scripts::ACT_STARTUP, scripts::ACT_SERVICE, scripts::ACT_POWER, scripts::ACT_GROUP, scripts::FILEVER, scripts::STEAMREQ
+                scripts::ACT_REGISTRY, scripts::ACT_STARTUP, scripts::ACT_SERVICE, scripts::ACT_POWER, scripts::ACT_GROUP, scripts::FILEVER, scripts::STEAMREQ,
+                scripts::ACT_CLEAN, scripts::ACT_RESTOREPOINT, scripts::CRASHES, scripts::DISPLAYS
             ]
             .iter()
             .map(|x| json!({ "name": x.name, "description": x.description, "body": x.body, "modifies_system": x.name.starts_with("act_") }))
@@ -657,6 +932,13 @@ fn open_in_browser(url: &str) -> Result<()> {
     Ok(())
 }
 
+/// Apre una pagina delle Impostazioni di Windows (solo indirizzi `ms-settings:` scelti dal programma).
+fn ms_settings(uri: &str) -> std::process::Command {
+    let mut c = std::process::Command::new("explorer.exe");
+    c.arg(uri);
+    c
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -687,6 +969,58 @@ mod tests {
         assert!(set("improve,improve,improve,improve,improve,improve,improve,improve,improve,improve").is_err());
         let s = core.dispatch("settings_get", &json!({})).unwrap();
         assert_eq!(s["dashboard_sections"], json!("none"));
+    }
+
+    #[test]
+    fn deep_clean_commands_validate_before_touching_anything() {
+        let d = tempfile::tempdir().unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        // senza conferma esplicita non parte nulla
+        assert!(core.dispatch("clean_run", &json!({"ids": ["win_user_temp"]})).is_err());
+        assert!(core.dispatch("clean_game_run", &json!({"game_id": "x", "ids": ["a"]})).is_err());
+        // identificatori che il catalogo non conosce (anche percorsi) vengono rifiutati
+        let e = core.dispatch("clean_run", &json!({"ids": ["C:\\Windows"], "confirmed": true})).unwrap_err();
+        assert!(format!("{e:#}").contains("non riconosciuta"), "{e:#}");
+        assert!(core.dispatch("clean_run", &json!({"ids": [], "confirmed": true})).is_err());
+        // un solo comando di sistema non lancia nulla fuori da Windows
+        assert!(core.dispatch("open_windows_setting", &json!({"id": "display"})).is_err() || cfg!(windows));
+        assert!(core.dispatch("open_windows_setting", &json!({"id": "cmd.exe"})).is_err());
+    }
+
+    #[test]
+    fn user_games_are_validated_stored_and_removable() {
+        let d = tempfile::tempdir().unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        let game = d.path().join("Giochi").join("MioGioco");
+        std::fs::create_dir_all(&game).unwrap();
+        let add = |n: &str, f: &str| core.dispatch("user_game_add", &json!({"name": n, "folder": f}));
+        assert!(add("", game.to_str().unwrap()).is_err(), "nome vuoto");
+        assert!(add("Gioco", "Giochi/MioGioco").is_err(), "percorso relativo");
+        assert!(add("Gioco", d.path().join("non-esiste").to_str().unwrap()).is_err(), "cartella inesistente");
+        assert!(add("Gioco", if cfg!(windows) { "C:\\Windows" } else { "/" }).is_err(), "radice o cartella di sistema");
+        let r = add("Mio Gioco", game.to_str().unwrap()).unwrap();
+        assert_eq!(r["id"], json!("custom:mio-gioco"));
+        assert!(add("Mio Gioco", game.to_str().unwrap()).is_err(), "duplicato");
+        let list = core.dispatch("clean_games_list", &json!({})).unwrap();
+        assert!(list.as_array().unwrap().iter().any(|g| g["id"] == json!("custom:mio-gioco") && g["custom"] == json!(true)));
+        assert!(core.dispatch("user_game_remove", &json!({"id": "custom:mio-gioco"})).is_ok());
+        assert!(core.dispatch("user_game_remove", &json!({"id": "custom:mio-gioco"})).is_err());
+    }
+
+    #[test]
+    fn diagnostic_report_contains_no_user_or_machine_name() {
+        let d = tempfile::tempdir().unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        let r = core.dispatch("diagnostic_report", &json!({})).unwrap();
+        let t = r["text"].as_str().unwrap();
+        assert!(t.starts_with("Cobalto "));
+        for k in ["USER", "USERNAME", "HOSTNAME", "COMPUTERNAME"] {
+            if let Ok(v) = std::env::var(k) {
+                if v.chars().count() >= 3 {
+                    assert!(!t.to_lowercase().contains(&v.to_lowercase()), "{k} non va nel rapporto");
+                }
+            }
+        }
     }
 
     #[test]

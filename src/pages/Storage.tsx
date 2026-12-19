@@ -1,27 +1,34 @@
 import { useState } from "react";
-import { ActionCard } from "../components/ActionCard";
 import { BarList } from "../components/charts";
-import { Badge, Bar, Btn, Card, ErrorBox, Hint, Loading, Na, Notice, PageHeader } from "../components/ui";
+import { RestorePointBar } from "../components/RestorePoint";
+import { Badge, Bar, Btn, Card, ErrorBox, Hint, Loading, Na, Notice, PageHeader, Tabs } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes, duration, freePct, pct, temp } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
-import type { InventoryResponse, ScanOutput, StorageScan } from "../lib/types";
+import type { InventoryResponse, StorageScan } from "../lib/types";
+import { DeepClean, GameClean } from "./Cleaner";
 
-export default function Storage() {
+type Tab = "overview" | "clean" | "games";
+
+export default function Storage({ param }: { param?: string }) {
   const { deviceId, isLocal } = useApp();
   const inv = useCall<InventoryResponse>("inventory_get", { device_id: deviceId });
-  const scan = useCall<ScanOutput>(isLocal ? "optimizer_scan" : null, {});
+  const [tab, setTab] = useState<Tab>(param === "clean" || param === "games" ? param : "overview");
   const { busy, run } = useAction();
   const [path, setPath] = useState("");
   const [res, setRes] = useState<StorageScan | null>(null);
   const i = inv.data?.inventory;
-  const clean = (scan.data?.actions ?? []).filter((a) => a.id === "clean");
 
   const analyze = (p: string) => run("scan", async () => { const r = await call<StorageScan>("storage_analyze", { path: p }); setRes(r); setPath(r.path); });
 
   return (
     <div className="page">
-      <PageHeader title="Archiviazione" subtitle="Stato dei dischi, spazio occupato e pulizia sicura. L'app non elimina mai file personali." />
+      <PageHeader title="Archiviazione" subtitle="Stato dei dischi, spazio occupato e pulizia profonda di Windows e dei giochi. L'app non elimina mai file personali." />
+      {isLocal && <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "overview", label: "Panoramica" }, { id: "clean", label: "Pulizia profonda" }, { id: "games", label: "Giochi" }]} />}
+      {isLocal && tab !== "overview" && <Card><RestorePointBar /></Card>}
+      {isLocal && tab === "clean" && <DeepClean />}
+      {isLocal && tab === "games" && <GameClean />}
+      {(tab === "overview" || !isLocal) && (<>
       <div className="grid g2">
         <Card title="Volumi" hint="disk_space">
           {!i ? (inv.error ? <ErrorBox error={inv.error} /> : <Loading />) : i.volumes.filter((v) => !v.removable).map((v) => {
@@ -49,12 +56,11 @@ export default function Storage() {
               </div>
             )}
           </Card>
-          <Card title="Pulizia sicura" subtitle="Solo file temporanei e cache, mai documenti, immagini o download. Questa è l'unica operazione dell'app che non si può annullare, e viene detto prima." hint="disk_space">
-            {!scan.data ? <Loading label="Calcolo dello spazio recuperabile…" /> : clean.length === 0 ? <Notice kind="info">Non c'è nulla da pulire che l'app consideri sicuro.</Notice> : <div style={{ display: "grid", gap: 12 }}>{clean.map((a) => <ActionCard key={a.target ?? a.id} a={a} onDone={() => { scan.reload(); inv.reload(); }} />)}</div>}
-          </Card>
+          <Notice kind="info" title="Vuoi liberare spazio?">Apri «Pulizia profonda» (Windows, browser, cache) o «Giochi» (log e cache dei singoli giochi): ogni voce mostra lo spazio reale e ti chiede conferma.</Notice>
         </>
       )}
       <p className="faint sm"><Hint id="hdd_ssd" /> Windows su SSD rende avvio e programmi molto più rapidi.</p>
+      </>)}
     </div>
   );
 }

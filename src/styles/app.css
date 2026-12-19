@@ -211,3 +211,18 @@ table.t td .mono { word-break: break-all; }
 a.chip { text-decoration: none; display: inline-block; }
 .score-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: center; }
 @media (max-width: 900px) { .score-hero { grid-template-columns: 1fr; } }
+
+/* Dashboard semplificata */
+.dash-hero { display: grid; grid-template-columns: minmax(280px, 360px) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 1000px) { .dash-hero { grid-template-columns: 1fr; } }
+.hero-score { display: grid; gap: 12px; justify-items: center; text-align: center; }
+.hero-score .verdict { margin: 0; font-size: 15.5px; line-height: 1.4; max-width: 30ch; }
+.todo-list { display: grid; gap: 8px; }
+.todo { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.todo .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--info); }
+.todo.warn .dot { background: var(--warn); }
+.todo.crit .dot { background: var(--crit); }
+.todo-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.todo-text .dim { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.todo-act { flex: none; display: flex; gap: 8px; align-items: center; }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; }

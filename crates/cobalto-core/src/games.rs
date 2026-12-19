@@ -95,7 +95,7 @@ fn candidate_exes(dir: &Path) -> Vec<String> {
     v
 }
 
-fn steam_libraries(roots: &Roots) -> Vec<PathBuf> {
+pub fn steam_libraries(roots: &Roots) -> Vec<PathBuf> {
     let mut steam_dirs: Vec<PathBuf> = Vec::new();
     if let Some(p) = &roots.program_files_x86 {
         steam_dirs.push(p.join("Steam"));

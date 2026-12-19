@@ -4,6 +4,7 @@ import { learnEntry } from "../learn/content";
 import { useApp } from "../lib/store";
 import type { CheckClass, CheckStatus, Confidence, Sensor } from "../lib/types";
 import { DASH } from "../lib/format";
+import { CopyReportButton } from "./DiagnosticReport";
 
 export type Kind = "ok" | "info" | "warn" | "crit" | "na" | "accent";
 
@@ -242,11 +243,14 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => vo
   return (
     <Notice kind="crit" title="Qualcosa non ha funzionato">
       <p>{error}</p>
-      {onRetry && (
-        <Btn small onClick={onRetry}>
-          Riprova
-        </Btn>
-      )}
+      <div className="row">
+        {onRetry && (
+          <Btn small onClick={onRetry}>
+            Riprova
+          </Btn>
+        )}
+        <CopyReportButton />
+      </div>
     </Notice>
   );
 }

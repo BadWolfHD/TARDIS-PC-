@@ -1,5 +1,6 @@
-//! Pulizia dei file temporanei. Regole di sicurezza:
+//! Motore di pulizia. Regole di sicurezza:
 //! * le cartelle da pulire sono decise dal programma (mai dall'interfaccia);
+//! * si può escludere per nome intere sottocartelle (salvataggi, configurazioni…);
 //! * si toccano solo file più vecchi di una soglia (default 24 ore);
 //! * link simbolici e punti di giunzione non vengono seguiti né eliminati;
 //! * non si eliminano mai cartelle personali (Documenti, Desktop, Download, radice del disco);
@@ -8,17 +9,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
-
-#[derive(Clone, Debug)]
-pub struct CleanTarget {
-    pub id: &'static str,
-    pub label: &'static str,
-    pub path: PathBuf,
-    pub needs_admin: bool,
-    /// "A" sicura, "B" consigliata, "C" avanzata
-    pub tier: &'static str,
-    pub note: &'static str,
-}
 
 #[derive(Clone, Debug, Default)]
 pub struct ScanResult {
@@ -36,24 +26,17 @@ pub struct CleanResult {
     pub truncated: bool,
 }
 
-fn env(name: &str) -> Option<PathBuf> {
-    std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
+/// Opzioni di una pulizia. `skip_dirs`: nomi di cartelle (minuscolo) in cui non si entra mai
+/// (es. salvataggi e configurazioni dei giochi).
+#[derive(Clone, Copy)]
+pub struct Opts<'a> {
+    pub min_age: Duration,
+    pub time_limit: Duration,
+    pub skip_dirs: &'a [&'a str],
 }
 
-pub fn targets() -> Vec<CleanTarget> {
-    let mut v = Vec::new();
-    v.push(CleanTarget { id: "user_temp", label: "File temporanei dell'utente", path: crate::paths::user_temp(), needs_admin: false, tier: "A", note: "Cartella %TEMP%: i programmi la usano per file di lavoro che possono ricreare." });
-    if let Some(local) = crate::paths::local_app_data() {
-        v.push(CleanTarget { id: "wer", label: "Rapporti di errore di Windows (utente)", path: local.join("Microsoft").join("Windows").join("WER"), needs_admin: false, tier: "A", note: "Rapporti di arresto anomalo già inviati o in coda." });
-        v.push(CleanTarget { id: "crash_dumps", label: "Dump di arresto anomalo dei programmi", path: local.join("CrashDumps"), needs_admin: false, tier: "A", note: "File .dmp lasciati da programmi andati in crash." });
-        v.push(CleanTarget { id: "d3d_cache", label: "Cache shader DirectX", path: local.join("D3DSCache"), needs_admin: false, tier: "B", note: "Windows la ricostruisce, ma il primo avvio dei giochi dopo la pulizia può avere piccoli rallentamenti." });
-        v.push(CleanTarget { id: "chrome_cache", label: "Cache di Google Chrome", path: local.join("Google").join("Chrome").join("User Data").join("Default").join("Cache"), needs_admin: false, tier: "B", note: "Solo cache: non tocca password, cookie o cronologia. Le pagine si ricaricheranno più lentamente la prima volta." });
-        v.push(CleanTarget { id: "edge_cache", label: "Cache di Microsoft Edge", path: local.join("Microsoft").join("Edge").join("User Data").join("Default").join("Cache"), needs_admin: false, tier: "B", note: "Solo cache: non tocca password, cookie o cronologia." });
-    }
-    if cfg!(windows) {
-        v.push(CleanTarget { id: "win_temp", label: "File temporanei di Windows", path: crate::paths::windir().join("Temp"), needs_admin: true, tier: "C", note: "Richiede amministratore." });
-    }
-    v
+fn env(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name).filter(|v| !v.is_empty()).map(PathBuf::from)
 }
 
 /// Una radice è accettabile solo se è profonda, assoluta e non è una cartella personale.
@@ -95,49 +78,13 @@ fn old_enough(meta: &fs::Metadata, min_age: Duration, now: SystemTime) -> bool {
     }
 }
 
-pub fn scan(root: &Path, min_age: Duration, time_limit: Duration) -> ScanResult {
-    let mut out = ScanResult::default();
-    if !is_safe_root(root) || !root.is_dir() {
-        return out;
-    }
-    let started = Instant::now();
-    let now = SystemTime::now();
-    let mut stack = vec![root.to_path_buf()];
-    while let Some(dir) = stack.pop() {
-        let rd = match fs::read_dir(&dir) {
-            Ok(r) => r,
-            Err(_) => continue,
-        };
-        for e in rd.flatten() {
-            if started.elapsed() > time_limit {
-                out.truncated = true;
-                return out;
-            }
-            let meta = match fs::symlink_metadata(e.path()) {
-                Ok(m) => m,
-                Err(_) => continue,
-            };
-            if meta.file_type().is_symlink() || is_reparse(&meta) {
-                continue;
-            }
-            if meta.is_dir() {
-                stack.push(e.path());
-            } else if meta.is_file() && old_enough(&meta, min_age, now) {
-                out.bytes += meta.len();
-                out.files += 1;
-            }
-        }
-    }
-    out
+fn skipped_dir(name: &std::ffi::OsStr, skip: &[&str]) -> bool {
+    let n = name.to_string_lossy().to_lowercase();
+    skip.iter().any(|s| *s == n)
 }
 
-pub fn clean(root: &Path, min_age: Duration, time_limit: Duration) -> CleanResult {
-    let mut out = CleanResult::default();
-    if !is_safe_root(root) || !root.is_dir() {
-        out.errors.push(format!("Cartella non pulibile in sicurezza: {}", root.display()));
-        return out;
-    }
-    let started = Instant::now();
+/// Percorre una radice. Con `delete` elimina i file abbastanza vecchi; altrimenti li conta soltanto.
+fn walk(root: &Path, o: &Opts, delete: bool, started: Instant, out: &mut CleanResult, counted: &mut ScanResult) {
     let now = SystemTime::now();
     let mut stack = vec![root.to_path_buf()];
     let mut dirs: Vec<PathBuf> = Vec::new();
@@ -145,15 +92,16 @@ pub fn clean(root: &Path, min_age: Duration, time_limit: Duration) -> CleanResul
         let rd = match fs::read_dir(&dir) {
             Ok(r) => r,
             Err(e) => {
-                if out.errors.len() < 20 {
+                if delete && out.errors.len() < 20 {
                     out.errors.push(format!("{}: {e}", dir.display()));
                 }
                 continue;
             }
         };
         for e in rd.flatten() {
-            if started.elapsed() > time_limit {
+            if started.elapsed() > o.time_limit {
                 out.truncated = true;
+                counted.truncated = true;
                 break;
             }
             let path = e.path();
@@ -165,40 +113,128 @@ pub fn clean(root: &Path, min_age: Duration, time_limit: Duration) -> CleanResul
                 continue;
             }
             if meta.is_dir() {
+                if skipped_dir(&e.file_name(), o.skip_dirs) {
+                    continue;
+                }
                 dirs.push(path.clone());
                 stack.push(path);
-            } else if meta.is_file() && old_enough(&meta, min_age, now) {
-                let len = meta.len();
-                let mut res = fs::remove_file(&path);
-                if res.is_err() {
-                    // File di sola lettura: toglie l'attributo e riprova una volta.
-                    if let Ok(m) = fs::metadata(&path) {
-                        let mut perm = m.permissions();
-                        #[allow(clippy::permissions_set_readonly_false)]
-                        perm.set_readonly(false);
-                        let _ = fs::set_permissions(&path, perm);
-                        res = fs::remove_file(&path);
-                    }
-                }
-                match res {
-                    Ok(_) => {
-                        out.freed_bytes += len;
-                        out.deleted_files += 1;
-                    }
-                    Err(_) => out.skipped_files += 1, // in uso o protetto: va bene così
+            } else if meta.is_file() && old_enough(&meta, o.min_age, now) {
+                if delete {
+                    remove_one(&path, meta.len(), out);
+                } else {
+                    counted.bytes += meta.len();
+                    counted.files += 1;
                 }
             }
         }
-        if out.truncated {
+        if out.truncated || counted.truncated {
             break;
         }
     }
-    // Rimuove le sottocartelle rimaste vuote (dalla più profonda); fallisce da sola se non vuote.
-    dirs.sort_by_key(|d| std::cmp::Reverse(d.components().count()));
-    for d in dirs {
-        let _ = fs::remove_dir(&d);
+    if delete {
+        // Rimuove le sottocartelle rimaste vuote (dalla più profonda); fallisce da sola se non vuote.
+        dirs.sort_by_key(|d| std::cmp::Reverse(d.components().count()));
+        for d in dirs {
+            let _ = fs::remove_dir(&d);
+        }
+    }
+}
+
+fn remove_one(path: &Path, len: u64, out: &mut CleanResult) {
+    let mut res = fs::remove_file(path);
+    if res.is_err() {
+        // File di sola lettura: toglie l'attributo e riprova una volta.
+        if let Ok(m) = fs::metadata(path) {
+            let mut perm = m.permissions();
+            #[allow(clippy::permissions_set_readonly_false)]
+            perm.set_readonly(false);
+            let _ = fs::set_permissions(path, perm);
+            res = fs::remove_file(path);
+        }
+    }
+    match res {
+        Ok(_) => {
+            out.freed_bytes += len;
+            out.deleted_files += 1;
+        }
+        Err(_) => out.skipped_files += 1, // in uso o protetto: va bene così
+    }
+}
+
+/// Conta (senza toccare nulla) i file eliminabili nelle radici indicate.
+pub fn scan_roots(roots: &[PathBuf], o: &Opts) -> ScanResult {
+    let started = Instant::now();
+    let mut counted = ScanResult::default();
+    let mut scratch = CleanResult::default();
+    for r in roots {
+        if is_safe_root(r) && r.is_dir() {
+            walk(r, o, false, started, &mut scratch, &mut counted);
+        }
+    }
+    counted
+}
+
+/// Elimina i file abbastanza vecchi nelle radici indicate. Le radici non sicure vengono rifiutate.
+pub fn clean_roots(roots: &[PathBuf], o: &Opts) -> CleanResult {
+    let started = Instant::now();
+    let mut out = CleanResult::default();
+    let mut scratch = ScanResult::default();
+    for r in roots {
+        if !is_safe_root(r) {
+            out.errors.push(format!("Cartella non pulibile in sicurezza: {}", r.display()));
+        } else if r.is_dir() {
+            walk(r, o, true, started, &mut out, &mut scratch);
+        }
     }
     out
+}
+
+fn file_ok(f: &Path) -> Option<fs::Metadata> {
+    let parent = f.parent()?;
+    if !is_safe_root(parent) {
+        return None;
+    }
+    let meta = fs::symlink_metadata(f).ok()?;
+    if meta.file_type().is_symlink() || is_reparse(&meta) || !meta.is_file() {
+        return None;
+    }
+    Some(meta)
+}
+
+/// Conta file singoli (es. MEMORY.DMP) abbastanza vecchi.
+pub fn scan_files(files: &[PathBuf], min_age: Duration) -> ScanResult {
+    let now = SystemTime::now();
+    let mut r = ScanResult::default();
+    for f in files {
+        if let Some(m) = file_ok(f) {
+            if old_enough(&m, min_age, now) {
+                r.bytes += m.len();
+                r.files += 1;
+            }
+        }
+    }
+    r
+}
+
+pub fn clean_files(files: &[PathBuf], min_age: Duration) -> CleanResult {
+    let now = SystemTime::now();
+    let mut out = CleanResult::default();
+    for f in files {
+        if let Some(m) = file_ok(f) {
+            if old_enough(&m, min_age, now) {
+                remove_one(f, m.len(), &mut out);
+            }
+        }
+    }
+    out
+}
+
+pub fn scan(root: &Path, min_age: Duration, time_limit: Duration) -> ScanResult {
+    scan_roots(&[root.to_path_buf()], &Opts { min_age, time_limit, skip_dirs: &[] })
+}
+
+pub fn clean(root: &Path, min_age: Duration, time_limit: Duration) -> CleanResult {
+    clean_roots(&[root.to_path_buf()], &Opts { min_age, time_limit, skip_dirs: &[] })
 }
 
 #[cfg(test)]
@@ -268,5 +304,37 @@ mod tests {
         let c = clean(Path::new("/"), Duration::from_secs(0), Duration::from_secs(1));
         assert!(c.deleted_files == 0 && !c.errors.is_empty());
         drop(d);
+    }
+
+    #[test]
+    fn skip_dirs_and_single_files_are_respected() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().join("a").join("b").join("Gioco");
+        let log = root.join("Logs").join("x.log");
+        let save = root.join("Logs").join("SaveGames").join("slot1.sav");
+        let cfg = root.join("Logs").join("Config").join("g.ini");
+        for (p, n) in [(&log, 100), (&save, 200), (&cfg, 300)] {
+            write(p, n);
+            set_old(p, 5 * 86_400);
+        }
+        let o = Opts { min_age: Duration::from_secs(3600), time_limit: Duration::from_secs(5), skip_dirs: &["savegames", "config"] };
+        let r = scan_roots(&[root.join("Logs")], &o);
+        assert_eq!((r.files, r.bytes), (1, 100), "salvataggi e configurazioni non si contano nemmeno");
+        let c = clean_roots(&[root.join("Logs")], &o);
+        assert_eq!(c.deleted_files, 1);
+        assert!(!log.exists() && save.exists() && cfg.exists(), "salvataggi e configurazioni restano intatti");
+        // file singolo
+        let dump = d.path().join("a").join("b").join("MEMORY.DMP");
+        write(&dump, 50);
+        set_old(&dump, 3 * 86_400);
+        assert_eq!(scan_files(&[dump.clone()], Duration::from_secs(86_400)).bytes, 50);
+        let c = clean_files(&[dump.clone()], Duration::from_secs(86_400));
+        assert_eq!(c.freed_bytes, 50);
+        assert!(!dump.exists());
+        // un file recente non si tocca
+        let fresh = d.path().join("a").join("b").join("nuovo.dmp");
+        write(&fresh, 5);
+        assert_eq!(clean_files(&[fresh.clone()], Duration::from_secs(86_400)).deleted_files, 0);
+        assert!(fresh.exists());
     }
 }

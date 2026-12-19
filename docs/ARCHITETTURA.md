@@ -14,8 +14,8 @@
 ┌───────────────▼────────────────────────────────────────────────────────────────────────────────┐
 │ crates/cobalto-core  (Rust puro, nessuna dipendenza da Tauri, testabile su Linux)                 │
 │ app · devices · db (SQLite) · inventory · monitor · sensors · thermal · health · diagnose         │
-│ optimizer · backup · cleaner · processes · storage · drivers · stability · games · session · lol  │
-│ report · oplog · lists · ps (esecuzione PowerShell) · paths                                       │
+│ optimizer · backup · cleaner · deepclean · restore · crashes · tuning · diagnostics · processes   │
+│ storage · drivers · stability · games · session · lol · report · oplog · lists · ps · paths       │
 └───────────────┬───────────────────────────────┬───────────────────────────┬────────────────────┘
         script PowerShell             named pipe (sola lettura)      processo figlio
         (src/scripts/*.ps1)           CobaltoSensori.exe (opz.)       PresentMon.exe (opz.)
@@ -75,3 +75,19 @@ Ripiego su `%LOCALAPPDATA%\Cobalto` (e report in Documenti) quando l'eseguibile 
 - **Un controllo di salute**: aggiungerlo in `health.rs` con `learn_id`, e la voce in `src/learn/content.ts`.
 - **Un'azione dell'Optimizer**: variante in `optimizer.rs` + script `act_*.ps1` con parametri, backup e ripristino, più test.
 - **Un comando**: ramo in `Core::dispatch`, tipo in `src/lib/types.ts`, uso con `useCall`/`useAction`.
+
+## Pulizia profonda, punto di ripristino, arresti anomali, controlli (19-12-2026)
+
+- `cleaner` è il motore di basso livello (scansione/eliminazione di cartelle con soglia di età, mai seguendo collegamenti,
+  saltando i file in uso). `deepclean` decide **cosa** si può pulire: un catalogo chiuso di voci (Windows, browser, cache
+  GPU, launcher) più le voci per singolo gioco. L'interfaccia sceglie solo tra identificatori del catalogo; i percorsi li
+  decide sempre il programma, e il server ricalcola il catalogo a ogni richiesta (`clean_run`, `clean_game_run`).
+- I giochi sono quelli rilevati dai launcher più quelli inseriti dall'utente (impostazione `user_games`, massimo 50);
+  una cartella è accettata solo se assoluta, esistente, non un collegamento e non di Windows/di sistema/personale.
+  Elenco nero di cartelle mai toccate (salvataggi, configurazioni, profili, screenshot, mod, account…).
+- `restore` crea un punto di ripristino con `Checkpoint-Computer` (script `act_restorepoint.ps1`); le operazioni lo
+  chiedono con la spunta «Crea prima un punto di ripristino» e **non partono** se la creazione fallisce.
+- `crashes` legge dal registro eventi i codici di arresto (BSOD), i riavvii imprevisti, i reset del driver video e i dump;
+  `tuning` confronta velocità dichiarata/effettiva della RAM e frequenza dello schermo con quelle supportate. Nessuno dei
+  due modifica il sistema.
+- `diagnostics` produce un rapporto di testo copiabile, con nome utente e nome del PC oscurati.

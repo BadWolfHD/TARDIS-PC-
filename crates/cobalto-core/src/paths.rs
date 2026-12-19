@@ -146,6 +146,11 @@ pub fn local_app_data() -> Option<PathBuf> {
     env_path("LOCALAPPDATA")
 }
 
+/// `%APPDATA%` (Roaming).
+pub fn roaming_app_data() -> Option<PathBuf> {
+    env_path("APPDATA")
+}
+
 pub fn program_data() -> Option<PathBuf> {
     env_path("PROGRAMDATA")
 }
