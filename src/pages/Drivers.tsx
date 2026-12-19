@@ -17,7 +17,7 @@ export default function Drivers() {
 
   return (
     <div className="page">
-      <PageHeader title="Driver & Windows" subtitle="Controllo in sola lettura. TARDIS PC non scarica né installa driver e non aggiorna mai il BIOS: ti porta ai siti ufficiali dei produttori." actions={<Btn onClick={() => run("drv", async () => { await call("drivers_scan", {}); await drv.reload(); }, "Scansione driver completata.")} busy={busy === "drv"} disabled={!info?.is_windows}>Riesegui la scansione</Btn>} />
+      <PageHeader title="Driver & Windows" subtitle="Controllo in sola lettura. Cobalto non scarica né installa driver e non aggiorna mai il BIOS: ti porta ai siti ufficiali dei produttori." actions={<Btn onClick={() => run("drv", async () => { await call("drivers_scan", {}); await drv.reload(); }, "Scansione driver completata.")} busy={busy === "drv"} disabled={!info?.is_windows}>Riesegui la scansione</Btn>} />
       {info && !info.is_windows && <Notice kind="warn" title="Solo su Windows">Driver e Windows Update si leggono soltanto su Windows.</Notice>}
 
       <div className="grid g2">
@@ -42,7 +42,7 @@ export default function Drivers() {
         </Card>
       </div>
 
-      <Card title="Fonti ufficiali per i driver" subtitle="Scarica i driver solo da qui o dal sito del produttore del tuo PC. TARDIS PC apre solo domini ufficiali.">
+      <Card title="Fonti ufficiali per i driver" subtitle="Scarica i driver solo da qui o dal sito del produttore del tuo PC. Cobalto apre solo domini ufficiali.">
         {!d ? <Na why="esegui la scansione" /> : d.sources.length === 0 ? <p className="dim">Nessuna fonte ufficiale individuata per questo hardware.</p> : (
           <div style={{ display: "grid", gap: 8 }}>{d.sources.map((s) => (
             <div key={s.url} className="row"><div style={{ flex: 1, minWidth: 220 }}><strong>{s.label}</strong><div className="dim sm">{s.note}</div></div><Btn small onClick={() => openUrl(s.url)}>Apri sito ufficiale</Btn></div>

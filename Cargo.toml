@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/tardis-core"]
+members = ["crates/cobalto-core"]
 # src-tauri è un pacchetto separato (ha il proprio Cargo.lock e si compila con la CLI di Tauri).
 exclude = ["src-tauri"]
 
@@ -8,7 +8,7 @@ exclude = ["src-tauri"]
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-authors = ["TARDIS PC"]
+authors = ["Cobalto"]
 
 [profile.release]
 opt-level = "s"

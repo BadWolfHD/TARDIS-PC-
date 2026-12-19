@@ -106,7 +106,7 @@ export default function Monitor() {
             <Kv k="Contatori di Windows">{sens.data.status.probe_running ? <Badge kind="ok">attivi</Badge> : <Badge kind="na">non attivi</Badge>}</Kv>
             <Kv k="Driver NVIDIA (nvidia-smi)">{sens.data.status.nvidia_smi ? <Badge kind="ok">disponibile</Badge> : <Badge kind="na">non trovato</Badge>}</Kv>
             <Kv k="LibreHardwareMonitor / OpenHardwareMonitor">{sens.data.status.lhm_wmi ? <Badge kind="ok">{sens.data.status.lhm_wmi}</Badge> : <Badge kind="na">non in esecuzione</Badge>}</Kv>
-            <Kv k="Sensori avanzati di TARDIS PC">{sens.data.status.sidecar_connected ? <Badge kind="ok">collegati</Badge> : <Badge kind="na">non attivi</Badge>}</Kv>
+            <Kv k="Sensori avanzati di Cobalto">{sens.data.status.sidecar_connected ? <Badge kind="ok">collegati</Badge> : <Badge kind="na">non attivi</Badge>}</Kv>
             <Kv k="Zone termiche ACPI">{sens.data.status.thermal_zone_available ? <Badge kind="info">disponibili (bassa affidabilità)</Badge> : <Badge kind="na">non disponibili</Badge>}</Kv>
             {info?.is_windows && !info.is_admin && !sens.data.status.sidecar_connected && (
               <div style={{ marginTop: 10 }}>

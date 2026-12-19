@@ -1,4 +1,4 @@
-# TARDIS PC – Stato del progetto
+# Cobalto – Stato del progetto
 
 Ultimo aggiornamento: 2026-12-19 (fine della prima sessione di sviluppo, svolta in un ambiente **Linux**, non su Windows).
 
@@ -9,7 +9,7 @@ Va aggiornato a ogni sessione. Se una funzione non è elencata come «verificata
 
 | Area | Esito | Come |
 |---|---|---|
-| Nucleo Rust `tardis-core` | **91 test superati, 0 falliti** | `cargo test -p tardis-core --lib` su Linux |
+| Nucleo Rust `cobalto-core` | **91 test superati, 0 falliti** | `cargo test -p cobalto-core --lib` su Linux |
 | Interfaccia React/TypeScript | tipi corretti, **9 test superati**, build di produzione riuscita | `npm run typecheck`, `npm test`, `npm run build` |
 | Interfaccia a schermo | 11 sezioni + tema chiaro del Dashboard osservate in un vero browser, nessun errore in console | Playwright + Chrome, collegato al nucleo reale tramite `examples/devbridge.rs` |
 | Compilazione su Windows (GitHub Actions, 2026-12-19) | **riuscita**: 91 test del nucleo superati su Windows, sintassi di tutti gli script PowerShell corretta, guscio Tauri compilato, sensori C# compilati (0 errori), PresentMon 2.3.1 scaricato, installer NSIS e MSI prodotti | workflow `build-windows` (un test usava un percorso Linux ed è stato corretto) |
@@ -18,15 +18,24 @@ Va aggiornato a ogni sessione. Se una funzione non è elencata come «verificata
 Il punteggio di salute sul sandbox Linux è «Ottimo (dati parziali)» con copertura 40 %: sono misurabili solo
 Prestazioni e Archiviazione; il resto non viene inventato né sottratto dal punteggio.
 
+Modalità ibrida (20-12-2026): scelta della cartella dati accanto all'eseguibile, ripiego su AppData, creazione di tutte le
+cartelle al primo avvio, estrazione dei componenti incorporati e generatore di `build.rs` sono coperti da test automatici su
+Linux (99 test del nucleo + 1 del generatore). Il comportamento reale dell'exe su Windows va ancora provato (vedi §2).
+
 ## 2. Cosa è scritto ma NON è mai stato eseguito (richiede un PC Windows)
 
-- **Tutto il codice che parla con Windows**: gli script PowerShell in `crates/tardis-core/src/scripts/` (inventario,
+- **Eseguibile ibrido** (`Cobalto.exe`): mai avviato su un Windows pulito. Da provare: creazione di `Cobalto-dati` accanto
+  all'exe (Desktop, chiavetta, cartella di sola lettura → ripiego su `%LOCALAPPDATA%\Cobalto`), estrazione di PresentMon e
+  sensori incorporati, avvio su un Windows 10 senza WebView2 (si conta sul messaggio di Tauri, non verificato).
+- **Dati delle versioni precedenti**: l'app si chiamava TARDIS PC e salvava in `%LOCALAPPDATA%\TardisPC`; Cobalto non li
+  riprende (nessun dato importante era stato creato).
+- **Tutto il codice che parla con Windows**: gli script PowerShell in `crates/cobalto-core/src/scripts/` (inventario,
   driver, Windows Update, stabilità/WHEA, servizi, avvio automatico, app, azioni dell'Optimizer). Non sono mai stati
   eseguiti su un Windows reale. La **sintassi** è corretta (controllo del parser PowerShell in CI), ma questo non
   prova che restituiscano i dati giusti.
 - **Guscio Tauri** (`src-tauri/`): compila in CI, ma l'app installata non è mai stata avviata. Il percorso
-  `invoke("tardis_call")` e l'evento `tardis://sample` non sono stati provati in un vero WebView2.
-- **Sidecar sensori** (`sidecar/TardisSensors`, C#/.NET 4.8 + LibreHardwareMonitorLib): compila in CI, mai
+  `invoke("cobalto_call")` e l'evento `cobalto://sample` non sono stati provati in un vero WebView2.
+- **Sidecar sensori** (`sidecar/CobaltoSensori`, C#/.NET 4.8 + LibreHardwareMonitorLib): compila in CI, mai
   provato su hardware. L'avvio da parte del nucleo (solo se l'app è amministratore e il componente è presente) è
   coperto solo dal test di ricerca del file, non dall'avvio reale.
 - **PresentMon / FPS**: esiste il parser del CSV e la gestione del processo figlio (provati con un processo finto).
@@ -57,6 +66,8 @@ Dashboard snella (19-12-2026): punteggio + categorie, «Cosa richiede attenzione
 facoltative scelte dall'utente in «Personalizza» e ricordate. Finestre di conferma e suggerimenti «?» sono disegnati sul
 <body> (prima potevano finire sotto le schede vicine). Verificati in un browser reale con dati simulati SOLO per la prova di
 impaginazione; l'esito reale su Windows va ancora controllato.
+Rinomina in Cobalto con logo nuovo e originale (cristallo blu cobalto con linea di battito); eseguibile unico ibrido
+(niente installazione, cartella dati creata da sola accanto all'exe, componenti incorporati).
 Fase 6–7 (parziale): test automatici, script di build, workflow CI, icone generate dal logo originale.
 
 ## 4. Regole di sicurezza rispettate dal codice (impegni del brief)
@@ -69,8 +80,8 @@ Secure Boot, Windows Update). Dettagli in `SICUREZZA.md`.
 
 ## 5. Prossimi passi consigliati (in ordine)
 
-1. Eseguire il workflow `build-windows` (o `npm ci && npx tauri build` su Windows): compila il guscio, controlla la sintassi
-   degli script PowerShell, prova il nucleo su Windows, produce installer NSIS e MSI.
+1. (Fatto per l'installer) Il workflow `build-windows` compila il guscio, prova il nucleo e controlla la sintassi degli script su
+   Windows, e ora produce anche l'eseguibile unico `Cobalto.exe`. Da fare: provarlo su un PC reale (vedi §2).
 2. Installare su un PC Windows reale e controllare, sezione per sezione, che i dati mostrati corrispondano a Gestione
    attività / Informazioni di sistema. Correggere gli script che restituiscono errori (il «Registro comandi» in
    Impostazioni → Privacy e trasparenza mostra l'esito di ognuno).

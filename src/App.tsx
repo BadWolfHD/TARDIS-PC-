@@ -29,7 +29,7 @@ export function App() {
       <div className="boot">
         <div>
           <img src="/logo.svg" alt="" />
-          <h2>TARDIS PC</h2>
+          <h2>Cobalto</h2>
           {infoError ? (
             <>
               <Notice kind="crit" title="Impossibile avviare il nucleo">
@@ -54,7 +54,7 @@ export function App() {
         <div className="brand">
           <img src="/logo.svg" alt="" />
           <div>
-            <b>TARDIS PC</b>
+            <b>Cobalto</b>
             <span>Intelligenza di sistema</span>
           </div>
         </div>

@@ -96,7 +96,7 @@ function Apps() {
   if (!list.data) return <Loading />;
   const sorted = [...list.data].sort((a, b) => (b.size_kb ?? -1) - (a.size_kb ?? -1));
   return (
-    <Card title={`Programmi installati (${sorted.length})`} subtitle="Elenco in sola lettura, per i più pesanti. Per disinstallare usa «App installate» di Windows: TARDIS PC non rimuove programmi." flush>
+    <Card title={`Programmi installati (${sorted.length})`} subtitle="Elenco in sola lettura, per i più pesanti. Per disinstallare usa «App installate» di Windows: Cobalto non rimuove programmi." flush>
       <div className="scroll-x"><table className="t"><thead><tr><th>Nome</th><th>Editore</th><th>Versione</th><th className="num">Dimensione</th></tr></thead>
         <tbody>{sorted.slice(0, 200).map((a, i) => <tr key={i}><td>{a.name}</td><td className="sm">{a.publisher || <Na />}</td><td className="sm">{a.version || <Na />}</td><td className="num">{a.size_kb != null ? bytes(a.size_kb * 1024) : <Na />}</td></tr>)}</tbody></table></div>
     </Card>

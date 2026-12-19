@@ -1,4 +1,4 @@
-/* TARDIS PC – design tokens. Tema scuro di default, chiaro opzionale (attributo data-theme). */
+/* Cobalto – design tokens. Tema scuro di default, chiaro opzionale (attributo data-theme). */
 :root,
 :root[data-theme="dark"] {
   --bg-0: #060b1a;

@@ -1,4 +1,6 @@
-Questa cartella contiene i componenti opzionali distribuiti con l'app:
-  - PresentMon.exe (+ presentmon.sha256)  -> misura FPS e frametime (scaricato in fase di build da scripts/fetch-presentmon.ps1)
-  - TardisSensors.exe                     -> sensori avanzati (temperatura CPU); richiede amministratore
-Se mancano, TARDIS PC lo dichiara nell'interfaccia e funziona comunque con le sole funzioni disponibili.
+Cartella di INGRESSO della compilazione (non viene distribuita così com'è).
+I file messi qui prima di `tauri build` vengono incorporati nell'eseguibile Cobalto.exe e, al primo avvio, estratti
+nella cartella dati accanto all'eseguibile (Cobalto-dati\tools):
+  - PresentMon.exe (+ presentmon.sha256)  -> misura FPS e frametime (scripts/fetch-presentmon.ps1)
+  - sensors\CobaltoSensori.exe (+ DLL)    -> sensori avanzati (temperatura CPU); richiede amministratore
+Se mancano, Cobalto lo dichiara nell'interfaccia e funziona comunque con le sole funzioni disponibili.

@@ -65,7 +65,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [infoError, setInfoError] = useState<string | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
   const [deviceId, setDeviceIdState] = useState<string>("");
-  const [theme, setThemeState] = useState<"dark" | "light">((lsGet("tardis.theme") as "dark" | "light") || "dark");
+  const [theme, setThemeState] = useState<"dark" | "light">((lsGet("cobalto.theme") as "dark" | "light") || "dark");
   const [hints, setHintsState] = useState(true);
   const [dashSections, setDashState] = useState<string[]>(DEFAULT_DASH);
   const [steamOptIn, setSteamState] = useState(false);
@@ -84,7 +84,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const i = await call<AppInfo>("app_info");
       setInfo(i);
       setInfoError(null);
-      setDeviceIdState((cur) => cur || lsGet("tardis.device") || i.local_device_id);
+      setDeviceIdState((cur) => cur || lsGet("cobalto.device") || i.local_device_id);
     } catch (e) {
       setInfoError(errText(e));
     }
@@ -142,7 +142,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setDeviceId = useCallback((id: string) => {
     setDeviceIdState(id);
-    lsSet("tardis.device", id);
+    lsSet("cobalto.device", id);
   }, []);
   const persist = useCallback((key: string, value: string) => {
     call("settings_set", { key, value }).catch(() => undefined);
@@ -150,7 +150,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const setTheme = useCallback(
     (t: "dark" | "light") => {
       setThemeState(t);
-      lsSet("tardis.theme", t);
+      lsSet("cobalto.theme", t);
       persist("theme", t);
     },
     [persist],

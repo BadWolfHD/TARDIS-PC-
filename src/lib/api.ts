@@ -1,5 +1,5 @@
 // Unico punto di contatto con il nucleo Rust.
-// - Nell'app installata: comando Tauri `tardis_call`.
+// - Nell'app installata: comando Tauri `cobalto_call`.
 // - In sviluppo nel browser: ponte HTTP locale (examples/devbridge.rs), mai incluso nell'installer.
 
 export class CoreError extends Error {}
@@ -12,7 +12,7 @@ export async function call<T = unknown>(cmd: string, args: Record<string, unknow
   if (inTauri()) {
     const { invoke } = await import("@tauri-apps/api/core");
     try {
-      return (await invoke("tardis_call", { cmd, args })) as T;
+      return (await invoke("cobalto_call", { cmd, args })) as T;
     } catch (e) {
       throw new CoreError(typeof e === "string" ? e : (e as Error)?.message ?? "Errore sconosciuto");
     }
@@ -21,7 +21,7 @@ export async function call<T = unknown>(cmd: string, args: Record<string, unknow
   try {
     res = await fetch(`${BRIDGE}/api/${cmd}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(args) });
   } catch {
-    throw new CoreError("Il nucleo di TARDIS PC non risponde (ponte di sviluppo non avviato).");
+    throw new CoreError("Il nucleo di Cobalto non risponde (ponte di sviluppo non avviato).");
   }
   const j = (await res.json()) as { ok: boolean; data?: T; error?: string };
   if (!j.ok) throw new CoreError(j.error ?? "Errore sconosciuto");
@@ -43,7 +43,7 @@ export function onSample(cb: (s: import("./types").LiveSample) => void): () => v
   };
   if (inTauri()) {
     import("@tauri-apps/api/event").then(async ({ listen }) => {
-      const u = await listen<import("./types").LiveSample>("tardis://sample", (e) => !stopped && cb(e.payload));
+      const u = await listen<import("./types").LiveSample>("cobalto://sample", (e) => !stopped && cb(e.payload));
       if (stopped) u();
       else unlisten = u;
     });

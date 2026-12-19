@@ -1,4 +1,4 @@
-# TARDIS PC – Architettura
+# Cobalto – Architettura
 
 ## Visione d'insieme
 
@@ -6,19 +6,19 @@
 ┌────────────────────────── Interfaccia (React 18 + TypeScript + Vite) ──────────────────────────┐
 │ src/pages/*  src/components/*  src/lib/{api,store,format,types}.ts  src/learn/content.ts       │
 └───────────────┬──────────────────────────────────────────────────────────────┬─────────────────┘
-        invoke("tardis_call", {cmd,args})                          evento "tardis://sample" (live)
+        invoke("cobalto_call", {cmd,args})                          evento "cobalto://sample" (live)
 ┌───────────────▼──────────────────────────────────────────────────────────────┴─────────────────┐
 │ src-tauri  (guscio sottile, Tauri 2, WebView2)                                                  │
 └───────────────┬────────────────────────────────────────────────────────────────────────────────┘
                 │ Core::dispatch(cmd, args) -> JSON
 ┌───────────────▼────────────────────────────────────────────────────────────────────────────────┐
-│ crates/tardis-core  (Rust puro, nessuna dipendenza da Tauri, testabile su Linux)                 │
+│ crates/cobalto-core  (Rust puro, nessuna dipendenza da Tauri, testabile su Linux)                 │
 │ app · devices · db (SQLite) · inventory · monitor · sensors · thermal · health · diagnose         │
 │ optimizer · backup · cleaner · processes · storage · drivers · stability · games · session · lol  │
 │ report · oplog · lists · ps (esecuzione PowerShell) · paths                                       │
 └───────────────┬───────────────────────────────┬───────────────────────────┬────────────────────┘
         script PowerShell             named pipe (sola lettura)      processo figlio
-        (src/scripts/*.ps1)           TardisSensors.exe (opz.)       PresentMon.exe (opz.)
+        (src/scripts/*.ps1)           CobaltoSensori.exe (opz.)       PresentMon.exe (opz.)
 ```
 
 ## Decisioni principali
@@ -26,10 +26,10 @@
 - **Locale per principio.** Ogni PC ha il proprio agente (il nucleo) e il proprio database SQLite. Nessun server,
   nessun account, nessuna telemetria. Un dispositivo può essere esportato in un file e importato su un altro PC
   (sola lettura, contrassegnato come «remoto»).
-- **Nucleo separato dalla shell.** `tardis-core` non dipende da Tauri: i test girano ovunque e la stessa logica può
+- **Nucleo separato dalla shell.** `cobalto-core` non dipende da Tauri: i test girano ovunque e la stessa logica può
   servire in futuro un agente senza interfaccia (sincronizzazione opzionale).
-- **Un solo comando.** L'interfaccia chiama `tardis_call(cmd, args)`; l'elenco dei comandi è in `Core::dispatch`
-  (`crates/tardis-core/src/app.rs`). Meno superficie esposta alla WebView, un solo punto da controllare.
+- **Un solo comando.** L'interfaccia chiama `cobalto_call(cmd, args)`; l'elenco dei comandi è in `Core::dispatch`
+  (`crates/cobalto-core/src/app.rs`). Meno superficie esposta alla WebView, un solo punto da controllare.
 - **Accesso a Windows tramite script PowerShell di sola lettura**, incorporati nel binario, eseguiti nascosti, con
   parametri passati da variabile d'ambiente (mai concatenati nel comando) e **ogni comando registrato** nel
   registro visibile all'utente. Il trait `Runner` permette di sostituire l'esecuzione con dati finti nei test.
@@ -49,10 +49,10 @@
 ## Struttura delle cartelle
 
 ```
-crates/tardis-core/   nucleo Rust (+ src/scripts/*.ps1, examples/devbridge.rs)
-src-tauri/            guscio Tauri 2 (tauri.conf.json, capabilities, icone, resources)
+crates/cobalto-core/   nucleo Rust (+ src/scripts/*.ps1, examples/devbridge.rs)
+src-tauri/            guscio Tauri 2 (tauri.conf.json, capabilities, icone; resources/ = ingresso dei componenti da incorporare)
 src/                  interfaccia React (pages, components, lib, learn, styles)
-sidecar/TardisSensors componente C# opzionale per le temperature
+sidecar/CobaltoSensori componente C# opzionale per le temperature
 scripts/              fetch-presentmon.ps1, check-powershell-syntax.ps1
 .github/workflows/    build-windows.yml (test, controllo script, installer)
 docs/                 questo documento, STATO_PROGETTO.md, SICUREZZA.md
@@ -60,8 +60,15 @@ docs/                 questo documento, STATO_PROGETTO.md, SICUREZZA.md
 
 ## Dove si trovano i dati dell'utente
 
-Cartella dati dell'app (`%LOCALAPPDATA%\TARDIS PC` su Windows): database SQLite, backup prima delle modifiche,
-sessioni registrate, eventuali strumenti opzionali in `tools\`. La disinstallazione non tocca impostazioni di Windows.
+**Eseguibile ibrido** (`paths.rs`, `components.rs`, `Core::open_portable`): Cobalto non va installato. Alla prima apertura
+crea da solo, accanto all'eseguibile, la cartella `Cobalto-dati` con database SQLite, backup prima delle modifiche,
+esportazioni, report, sessioni registrate e `tools\` (componenti opzionali), più un `LEGGIMI.txt` che spiega come
+rimuovere tutto. I componenti opzionali (PresentMon, sensori) sono **incorporati nell'eseguibile** dalla compilazione
+(`src-tauri/build.rs` + `embed.rs`: includono i file presenti in `src-tauri/resources`) ed estratti in `tools\` al primo
+avvio, con scrittura atomica e senza toccare file già identici.
+
+Ripiego su `%LOCALAPPDATA%\Cobalto` (e report in Documenti) quando l'eseguibile sta in una cartella di sistema
+(Program Files, `%LOCALAPPDATA%\Programs`: versione installata) o la cartella accanto non è scrivibile.
 
 ## Come aggiungere
 

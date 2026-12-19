@@ -1,26 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="TARDIS PC">
-  <!-- Logo originale: cabina blu minimalista con lanterna e finestre. Nessun elemento ufficiale copiato. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Cobalto">
+  <!-- Logo originale: cristallo blu cobalto a tre facce con una linea di battito (salute del PC). -->
   <defs>
-    <linearGradient id="cab" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2f6bff"/>
-      <stop offset="1" stop-color="#0b2a8a"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="#8fd3ff" stop-opacity="0.95"/>
-      <stop offset="1" stop-color="#8fd3ff" stop-opacity="0"/>
-    </radialGradient>
+    <linearGradient id="cTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#3b82f6"/></linearGradient>
+    <linearGradient id="cLeft" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#1e3a8a"/></linearGradient>
+    <linearGradient id="cRight" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4ed8"/><stop offset="1" stop-color="#172554"/></linearGradient>
   </defs>
-  <circle cx="32" cy="11" r="9" fill="url(#glow)"/>
-  <rect x="29.5" y="4" width="5" height="7" rx="1.6" fill="#bfe6ff"/>
-  <rect x="12" y="11" width="40" height="4.5" rx="1.2" fill="#0a2378"/>
-  <rect x="14" y="15.5" width="36" height="42" rx="1.5" fill="url(#cab)"/>
-  <rect x="10" y="57.5" width="44" height="3.5" rx="1" fill="#071a5c"/>
-  <g fill="#e8f3ff" opacity="0.95">
-    <rect x="18" y="21" width="12" height="8" rx="1"/>
-    <rect x="34" y="21" width="12" height="8" rx="1"/>
-    <rect x="18" y="32" width="12" height="8" rx="1"/>
-    <rect x="34" y="32" width="12" height="8" rx="1"/>
-  </g>
-  <rect x="18" y="43" width="28" height="11" rx="1" fill="#0b2a8a" stroke="#6aa5ff" stroke-width="1"/>
-  <line x1="32" y1="43" x2="32" y2="54" stroke="#6aa5ff" stroke-width="1"/>
+  <polygon points="32,4 56,18 32,32 8,18" fill="url(#cTop)"/>
+  <polygon points="8,18 32,32 32,60 8,46" fill="url(#cLeft)"/>
+  <polygon points="56,18 32,32 32,60 56,46" fill="url(#cRight)"/>
+  <polyline points="13,42 22,42 27,34 33,50 38,38 42,42 51,42" fill="none" stroke="#e0f2fe" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

@@ -268,7 +268,7 @@ export function LocalOnly() {
   const { device } = useApp();
   return (
     <Notice kind="info" title="Disponibile solo sul PC locale">
-      «{device?.name ?? "Questo dispositivo"}» è un PC importato da un pacchetto: i suoi dati sono in sola lettura. Per analizzare, misurare o modificare un PC, apri TARDIS PC su quel computer.
+      «{device?.name ?? "Questo dispositivo"}» è un PC importato da un pacchetto: i suoi dati sono in sola lettura. Per analizzare, misurare o modificare un PC, apri Cobalto su quel computer.
     </Notice>
   );
 }
@@ -286,6 +286,6 @@ export function Toasts() {
   );
 }
 
-export const PROC_CLASS: Record<string, string> = { system: "Windows", security: "Sicurezza", driver: "Driver / hardware", browser: "Browser", launcher: "Launcher di giochi", communication: "Comunicazione", overlay: "Overlay / registrazione", sync: "Sincronizzazione", peripheral: "Periferiche / RGB", game: "Gioco", tardis: "TARDIS PC", other: "Applicazione" };
+export const PROC_CLASS: Record<string, string> = { system: "Windows", security: "Sicurezza", driver: "Driver / hardware", browser: "Browser", launcher: "Launcher di giochi", communication: "Comunicazione", overlay: "Overlay / registrazione", sync: "Sincronizzazione", peripheral: "Periferiche / RGB", game: "Gioco", cobalto: "Cobalto", other: "Applicazione" };
 
 export const orDash = (v: ReactNode | null | undefined): ReactNode => (v == null || v === "" ? DASH : v);

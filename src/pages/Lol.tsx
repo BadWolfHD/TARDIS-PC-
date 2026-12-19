@@ -62,7 +62,7 @@ export default function Lol() {
                 </div>
               ))}
             </div>
-            <p className="faint sm" style={{ marginTop: 10 }}>TARDIS PC non cancella mai configurazioni, account, dati personali o impostazioni di gioco, e non disinstalla il gioco.</p>
+            <p className="faint sm" style={{ marginTop: 10 }}>Cobalto non cancella mai configurazioni, account, dati personali o impostazioni di gioco, e non disinstalla il gioco.</p>
           </Card>
 
           <div className="grid g2">

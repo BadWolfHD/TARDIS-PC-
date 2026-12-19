@@ -36,7 +36,7 @@ function General() {
         <Kv k="Permessi">{info?.is_admin ? <Badge kind="ok">amministratore</Badge> : <Badge kind="info">standard</Badge>}</Kv>
         <Kv k="PowerShell">{info?.powershell ? <Badge kind="ok">disponibile</Badge> : <Badge kind="na">non disponibile</Badge>}</Kv>
         <Kv k="Cartella dei dati"><span className="mono">{info?.data_dir}</span></Kv>
-        <p className="dim sm" style={{ marginTop: 8 }}>Per eliminare tutti i dati dell'app basta chiudere TARDIS PC e cancellare quella cartella.</p>
+        <p className="dim sm" style={{ marginTop: 8 }}>Per eliminare tutti i dati dell'app basta chiudere Cobalto e cancellare quella cartella.</p>
       </Card>
     </div>
   );
@@ -105,20 +105,20 @@ function Devices() {
   const file = useRef<HTMLInputElement>(null);
   const onFile = async (f: File | undefined) => {
     if (!f) return;
-    if (f.size > 8 * 1024 * 1024) return toast("Il file è troppo grande per essere un pacchetto TARDIS PC.", "err");
+    if (f.size > 8 * 1024 * 1024) return toast("Il file è troppo grande per essere un pacchetto Cobalto.", "err");
     const text = await f.text();
     await run("import", async () => { const d = await call<{ id: string; name: string }>("device_import", { text }); await refreshDevices(); setDeviceId(d.id); }, "PC importato (sola lettura).");
     if (file.current) file.current.value = "";
   };
   return (
     <>
-      <Card title="I tuoi PC" subtitle="Ogni PC ha un nome e un identificativo propri. TARDIS PC non usa un server: per vedere un altro PC esporti un pacchetto da quel computer e lo importi qui (sola lettura, firmato con un'impronta per rilevare modifiche).">
+      <Card title="I tuoi PC" subtitle="Ogni PC ha un nome e un identificativo propri. Cobalto non usa un server: per vedere un altro PC esporti un pacchetto da quel computer e lo importi qui (sola lettura, firmato con un'impronta per rilevare modifiche).">
         <table className="t"><thead><tr><th>Nome</th><th>Tipo</th><th>Ultima analisi</th><th className="num">Salute</th><th /></tr></thead>
           <tbody>{devices.map((d) => <tr key={d.id}><td><strong>{d.name}</strong><div className="faint sm mono" title="Identificativo univoco">{d.id.slice(0, 8)}…</div></td><td>{d.is_local ? <Badge kind="ok">questo PC</Badge> : <Badge kind="info">importato</Badge>}</td><td>{d.is_local ? ago(d.last_check_ms) : `importato ${ago(d.imported_ms)}`}</td><td className="num">{d.last_health ?? <Na />}</td>
             <td className="num"><div className="row" style={{ justifyContent: "flex-end" }}>{d.id !== deviceId && <Btn small onClick={() => setDeviceId(d.id)}>Seleziona</Btn>}<Btn small busy={busy === `exp${d.id}`} onClick={() => run(`exp${d.id}`, () => call<{ path: string }>("device_export", { id: d.id }), (r) => `Pacchetto salvato: ${r.path}`)}>Esporta</Btn>{!d.is_local && <Btn small variant="danger" onClick={() => run("del", async () => { await call("device_delete", { id: d.id }); await refreshDevices(); }, "PC rimosso dall'elenco.")}>Rimuovi</Btn>}</div></td></tr>)}</tbody></table>
         <div className="row" style={{ marginTop: 12 }}>
-          <input ref={file} type="file" accept=".tardis,application/json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
-          <Btn onClick={() => file.current?.click()} busy={busy === "import"}>Importa un pacchetto .tardis…</Btn>
+          <input ref={file} type="file" accept=".cobalto,application/json" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+          <Btn onClick={() => file.current?.click()} busy={busy === "import"}>Importa un pacchetto .cobalto…</Btn>
           <span className="dim sm">Il pacchetto contiene inventario, analisi e cronologia di quel PC. Condividilo solo con chi vuoi.</span>
         </div>
       </Card>
@@ -172,9 +172,9 @@ function Privacy() {
   const [openScript, setOpenScript] = useState<string | null>(null);
   return (
     <>
-      <Card title="Cosa fa TARDIS PC con i tuoi dati">
+      <Card title="Cosa fa Cobalto con i tuoi dati">
         <ul className="mini-list">
-          <li>Tutto resta sul tuo computer, nella cartella dei dati. Non esiste un server TARDIS PC e non viene inviata alcuna telemetria.</li>
+          <li>Tutto resta sul tuo computer, nella cartella dei dati. Non esiste un server Cobalto e non viene inviata alcuna telemetria.</li>
           <li>Le letture dell'hardware sono in sola lettura. Le modifiche partono solo dopo la tua conferma, con ripristino salvato prima.</li>
           <li>Ogni comando eseguito su Windows è nel registro qui sotto, con il testo completo degli script.</li>
           <li>L'unica funzione che contatta Internet per scelta tua è la ricerca di aggiornamenti (Microsoft) e, se abilitata, quella dei requisiti dei giochi (Steam).</li>

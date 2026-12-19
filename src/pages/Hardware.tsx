@@ -79,7 +79,7 @@ export default function Hardware() {
           <Kv k="Tipo">{i.os.is_laptop == null ? <Na /> : i.os.is_laptop ? "Portatile" : "Fisso"}</Kv>
           <Kv k="BIOS">{i.board.bios_vendor || i.board.bios_version ? `${i.board.bios_vendor} ${i.board.bios_version}`.trim() : <Na />}</Kv>
           <Kv k="Data BIOS">{i.board.bios_date_ms ? date(i.board.bios_date_ms) : <Na />}</Kv>
-          <p className="dim sm" style={{ marginTop: 8 }}>TARDIS PC non aggiorna mai il BIOS: è un'operazione rischiosa da fare a mano dal sito del produttore.</p>
+          <p className="dim sm" style={{ marginTop: 8 }}>Cobalto non aggiorna mai il BIOS: è un'operazione rischiosa da fare a mano dal sito del produttore.</p>
         </Card>
       </div>
 
@@ -128,7 +128,7 @@ export default function Hardware() {
           ))}
         </Card>
       </div>
-      {i.disks.length === 0 && i.gpus.length === 0 && !i.is_windows && <Empty title="Dettagli hardware non disponibili in questo ambiente">Apri TARDIS PC su Windows per l'inventario completo.</Empty>}
+      {i.disks.length === 0 && i.gpus.length === 0 && !i.is_windows && <Empty title="Dettagli hardware non disponibili in questo ambiente">Apri Cobalto su Windows per l'inventario completo.</Empty>}
     </div>
   );
 }

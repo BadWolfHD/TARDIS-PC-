@@ -1,4 +1,4 @@
-# TARDIS PC – Sicurezza e privacy
+# Cobalto – Sicurezza e privacy
 
 ## Privacy
 - Nessuna telemetria, nessun invio di dati a server esterni. Il nucleo non contiene un client di rete; l'unico script che accede a Internet è `steamreq.ps1` (verificato con una ricerca di `Invoke-WebRequest`/`Invoke-RestMethod`/download in tutti gli script).
@@ -17,6 +17,13 @@
   sicurezza o driver.
 - Nessun aggiornamento automatico del BIOS; nessun driver scaricato o installato dall'app; per i driver si rimanda al
   sito ufficiale del produttore o a Windows Update.
+
+## Componenti incorporati nell'eseguibile
+PresentMon e il sensore delle temperature sono dentro `Cobalto.exe` e vengono estratti in `Cobalto-dati\tools` al primo
+avvio: percorsi solo relativi (niente `..`), scrittura atomica, nessuna rete. PresentMon è verificato con il suo SHA-256
+prima dell'uso. Alcuni antivirus possono segnalare con più sospetto un eseguibile che estrae altri eseguibili, e il driver
+usato da LibreHardwareMonitor per leggere i sensori è talvolta segnalato: se succede, i componenti si possono togliere
+dalla compilazione (cartella `src-tauri/resources` vuota) e l'app funziona lo stesso, dichiarando cosa manca.
 
 ## Sicurezza dichiarata, non simulata
 L'app **non** offre antivirus, firewall o scansioni proprie. Legge lo stato reale di Microsoft Defender, firewall, UAC,

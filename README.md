@@ -1,40 +1,57 @@
-# TARDIS PC – System Intelligence, Diagnostics & Optimization
+# Cobalto – diagnostica, monitoraggio e ottimizzazione del PC
 
 App desktop per Windows (Tauri 2 + Rust + React/TypeScript + SQLite) per capire come sta davvero il proprio PC:
 hardware, prestazioni, temperature, archiviazione, driver, Windows Update, sicurezza, giochi (con analisi dedicata a
 League of Legends) e ottimizzazioni sicure e reversibili. Italiano per primo, tema scuro di default, tutto locale.
 
-> **Stato onesto:** il nucleo e l'interfaccia sono testati (vedi `docs/STATO_PROGETTO.md`), ma la parte che dialoga con
-> Windows, il guscio Tauri, il sensore e l'installer sono stati scritti su Linux e **non ancora provati su un PC
-> Windows**. Leggi `docs/STATO_PROGETTO.md` prima di usarla su un computer importante.
+> **Stato onesto:** il nucleo e l'interfaccia sono testati e la compilazione su Windows riesce (vedi
+> `docs/STATO_PROGETTO.md`), ma l'app è ancora in fase di prova su PC reali. Leggi lo stato prima di usarla su un
+> computer importante.
 
-## Come ottenere l'installer (Windows)
+## Come si usa: un solo eseguibile, niente installazione
 
-**Con GitHub Actions** (consigliato): carica il progetto in un repository, apri la scheda *Actions* → `build-windows` →
-*Run workflow*. Al termine scarichi l'installer (NSIS `.exe` e `.msi`) dagli artefatti.
+1. Scarica **`Cobalto.exe`** (vedi sotto come ottenerlo) e mettilo dove vuoi: Desktop, una cartella, una chiavetta.
+2. Fai doppio clic. Alla **prima apertura crea da solo** accanto a sé la cartella `Cobalto-dati` con tutto ciò che
+   serve (archivio, backup, report, componenti opzionali). Non servono permessi di amministratore per partire.
+3. Per **rimuoverlo del tutto**: chiudi Cobalto e cancella `Cobalto.exe` e la cartella `Cobalto-dati`. Non resta nulla
+   (nessun servizio, nessuna voce d'avvio, nessuna voce nell'elenco dei programmi).
+
+Dettagli utili:
+- Se la cartella accanto all'exe non è scrivibile, oppure l'exe sta in Program Files (versione installata), i dati
+  vanno in `%LOCALAPPDATA%\Cobalto`.
+- Le modifiche fatte con il PC Optimizer restano in Windows anche se cancelli la cartella: per annullarle usa prima
+  *PC Optimizer → Cronologia → Ripristina* (il file `LEGGIMI.txt` nella cartella dati lo ricorda).
+- Richiede Microsoft WebView2 (già presente su Windows 11 e sulla maggior parte dei Windows 10 aggiornati).
+- Senza firma digitale Windows SmartScreen può mostrare «app non riconosciuta»: *Ulteriori informazioni → Esegui comunque*.
+
+## Come ottenere l'eseguibile
+
+**Con GitHub Actions** (consigliato): nel repository apri la scheda *Actions* → l'ultima esecuzione di `build-windows` →
+in fondo, sotto *Artifacts*, scarica **Cobalto-exe-unico** (lo zip contiene `Cobalto.exe`). C'è anche
+**Cobalto-installer** (`.exe`/`.msi`) per chi preferisce l'installazione.
 
 **A mano**, su Windows con [Node 20](https://nodejs.org), [Rust](https://rustup.rs) e gli *strumenti di compilazione
 C++* di Visual Studio:
 
 ```powershell
 npm ci
-npx tauri icon app-icon.png -o src-tauri/icons      # icone dal logo originale
-./scripts/fetch-presentmon.ps1                       # opzionale: misura degli FPS
-dotnet build sidecar/TardisSensors -c Release -o sidecar/out   # opzionale: temperature CPU
+npx tauri icon app-icon.png -o src-tauri/icons       # icone dal logo originale
+./scripts/fetch-presentmon.ps1                        # opzionale: misura degli FPS (incorporato nell'exe)
+dotnet build sidecar/CobaltoSensori -c Release -o sidecar/out   # opzionale: temperature CPU (incorporato nell'exe)
 mkdir src-tauri/resources/sensors; copy sidecar/out/* src-tauri/resources/sensors/
-npx tauri build
+npx tauri build                                        # exe in src-tauri/target/release/cobalto.exe
 ```
 
-L'installer risultante è in `src-tauri/target/release/bundle/` e si può usare su più PC (installazione per macchina).
-Senza firma del codice, Windows SmartScreen mostrerà un avviso al primo avvio.
+I componenti opzionali messi in `src-tauri/resources` prima della compilazione vengono **incorporati nell'eseguibile**
+ed estratti alla prima apertura in `Cobalto-dati\tools`.
 
 ## Sviluppo
 
 ```bash
-cargo test -p tardis-core --lib      # test del nucleo (anche su Linux/macOS)
+cargo test -p cobalto-core --lib     # test del nucleo (anche su Linux/macOS)
 npm ci && npm run typecheck && npm test
 npm run dev                          # interfaccia su http://localhost:1420
-cargo run -p tardis-core --example devbridge   # nucleo reale via HTTP, per provare l'interfaccia nel browser
+cargo run -p cobalto-core --example devbridge   # nucleo reale via HTTP, per provare l'interfaccia nel browser
 ```
 
 Nel browser (senza Tauri) l'interfaccia parla con `devbridge` sulla porta 1421; su Linux le sezioni specifiche di
@@ -46,5 +63,6 @@ Windows risultano «non disponibile».
 - `docs/SICUREZZA.md` – privacy, modifiche al sistema, privilegi
 - `sidecar/README.md` – componente opzionale per le temperature
 
-Il logo è originale (una cabina blu minimalista ispirata all'idea, senza asset ufficiali di terzi). PresentMon (MIT) e
-LibreHardwareMonitor (MPL-2.0) sono componenti di terzi scaricati/compilati a parte, non inclusi nel repository.
+Il logo è originale (un cristallo blu cobalto con una linea di battito). PresentMon (MIT) e LibreHardwareMonitor
+(MPL-2.0) sono componenti di terzi, scaricati/compilati a parte e incorporati nell'eseguibile al momento della
+compilazione: non sono nel repository.

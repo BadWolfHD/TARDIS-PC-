@@ -7,7 +7,7 @@ export interface LearnCtx { inv: Inventory | null; live: LiveSample | null }
 export interface LearnEntry {
   id: string;
   title: string;
-  group: "Misure" | "Salute e stabilità" | "Software e sicurezza" | "Giochi e prestazioni" | "Come funziona TARDIS PC";
+  group: "Misure" | "Salute e stabilità" | "Software e sicurezza" | "Giochi e prestazioni" | "Come funziona Cobalto";
   short: string;
   what: string;
   why: string;
@@ -20,7 +20,7 @@ export interface LearnEntry {
 
 export const LEARN: LearnEntry[] = [
   {
-    id: "health_score", title: "Punteggio di salute (0–100)", group: "Come funziona TARDIS PC",
+    id: "health_score", title: "Punteggio di salute (0–100)", group: "Come funziona Cobalto",
     short: "Un riassunto di 6 categorie di controlli. Le misure non disponibili non tolgono punti.",
     what: "È una media pesata dei punteggi di sei categorie: Hardware, Temperature, Prestazioni, Archiviazione, Software e driver, Sicurezza e manutenzione. Ogni controllo parte da 100 e perde punti solo se trova un avviso o un problema.",
     why: "Serve a rispondere in un colpo d'occhio a «il mio PC sta bene?», ma il numero da solo non basta: conta sapere quali controlli lo abbassano.",
@@ -29,7 +29,7 @@ export const LEARN: LearnEntry[] = [
     todo: "Apri la voce che pesa di più e leggi «cosa fare». Pesi e soglie si possono cambiare in Impostazioni → Punteggio; il metodo di calcolo è sempre visibile.",
   },
   {
-    id: "real_possible", title: "Problema reale, anomalia possibile, dato non disponibile", group: "Come funziona TARDIS PC",
+    id: "real_possible", title: "Problema reale, anomalia possibile, dato non disponibile", group: "Come funziona Cobalto",
     short: "Tre cose diverse: un sensore non rilevato NON è un problema del PC.",
     what: "«Problema reale»: Windows o un sensore l'hanno misurato. «Anomalia possibile»: un indizio che merita attenzione ma non è una prova (conta la metà nel punteggio). «Non disponibile»: l'app non ha potuto misurare (sensore assente, serve amministratore, funzione solo Windows).",
     why: "Molti programmi trattano un sensore mancante come guasto. Qui no: l'assenza di un dato non toglie punti.",
@@ -38,7 +38,7 @@ export const LEARN: LearnEntry[] = [
     todo: "Per rendere disponibile una misura, apri la voce: spiega cosa serve (per esempio avviare l'app come amministratore).",
   },
   {
-    id: "confidence", title: "Affidabilità di una misura", group: "Come funziona TARDIS PC",
+    id: "confidence", title: "Affidabilità di una misura", group: "Come funziona Cobalto",
     short: "Alta, media o bassa: dice quanto fidarsi del numero. Una misura a bassa affidabilità pesa la metà.",
     what: "Ogni misura indica da dove arriva. Un contatore del driver ufficiale ha alta affidabilità; una stima da una zona termica generica della scheda madre ha bassa affidabilità.",
     why: "Per non allarmarti, o rassicurarti, in base a un numero che potrebbe non rappresentare il componente.",
@@ -202,7 +202,7 @@ export const LEARN: LearnEntry[] = [
     why: "Driver vecchi o generici riducono prestazioni e stabilità.",
     normal: "Driver del produttore, firmati, installati negli ultimi 12–18 mesi.",
     worry: "«Driver video di base» di Windows, o dispositivi con errore in Gestione dispositivi.",
-    todo: "Scarica i driver dal sito del produttore (i link ufficiali sono in Driver & Windows). TARDIS PC non scarica né installa driver da solo.",
+    todo: "Scarica i driver dal sito del produttore (i link ufficiali sono in Driver & Windows). Cobalto non scarica né installa driver da solo.",
   },
   {
     id: "windows_update", title: "Aggiornamenti di Windows", group: "Software e sicurezza",
@@ -220,7 +220,7 @@ export const LEARN: LearnEntry[] = [
     why: "Senza protezione attiva il PC è esposto.",
     normal: "Una sola protezione attiva e aggiornata.",
     worry: "Nessuna protezione attiva, o definizioni vecchie di giorni.",
-    todo: "Apri Sicurezza di Windows. TARDIS PC non è un antivirus e non finge di esserlo.",
+    todo: "Apri Sicurezza di Windows. Cobalto non è un antivirus e non finge di esserlo.",
   },
   {
     id: "firewall", title: "Firewall", group: "Software e sicurezza",
@@ -247,7 +247,7 @@ export const LEARN: LearnEntry[] = [
     why: "Protegge dai bootkit.",
     normal: "Attivo su PC moderni.",
     worry: "Disattivato su un PC UEFI senza motivo; su PC con BIOS tradizionale non è disponibile (non è un problema).",
-    todo: "Si abilita dal BIOS/UEFI. TARDIS PC non modifica il BIOS.",
+    todo: "Si abilita dal BIOS/UEFI. Cobalto non modifica il BIOS.",
   },
   {
     id: "power_plan", title: "Piano energetico", group: "Misure",
@@ -357,7 +357,7 @@ export const LEARN: LearnEntry[] = [
     why: "Può aiutare o peggiorare a seconda del sistema.",
     normal: "—",
     worry: "—",
-    todo: "TARDIS PC la mostra soltanto: non la modifica perché l'effetto non è dimostrabile in generale.",
+    todo: "Cobalto la mostra soltanto: non la modifica perché l'effetto non è dimostrabile in generale.",
   },
   {
     id: "startup", title: "Programmi all'avvio", group: "Software e sicurezza",
@@ -387,7 +387,7 @@ export const LEARN: LearnEntry[] = [
     todo: "Richiede amministratore o l'appartenenza al gruppo «Performance Log Users». Se manca, l'app registra comunque carico e temperature, senza FPS.",
   },
   {
-    id: "tiers", title: "Livelli di rischio dell'Optimizer", group: "Come funziona TARDIS PC",
+    id: "tiers", title: "Livelli di rischio dell'Optimizer", group: "Come funziona Cobalto",
     short: "A sicuro, B consigliato, C avanzato, D rischioso.",
     what: "Ogni intervento ha un livello. A: nessun rischio concreto e annullabile. B: utile e annullabile. C: richiede attenzione. D: può avere effetti collaterali.",
     why: "Per capire cosa stai facendo prima di confermare.",

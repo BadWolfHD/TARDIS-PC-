@@ -1,4 +1,4 @@
-// Tipi che rispecchiano ESATTAMENTE le strutture JSON prodotte da crates/tardis-core.
+// Tipi che rispecchiano ESATTAMENTE le strutture JSON prodotte da crates/cobalto-core.
 // Un valore `null` significa «non disponibile»: l'interfaccia non deve mai trasformarlo in 0.
 
 export type Confidence = "high" | "medium" | "low";

@@ -1,6 +1,6 @@
 <# Verifica la sintassi di TUTTI gli script PowerShell incorporati nell'app con il parser di PowerShell.
    Va eseguito su Windows (in CI lo è). Esce con codice 1 se trova errori. #>
-param([string]$Dir = (Join-Path $PSScriptRoot "..\crates\tardis-core\src\scripts"))
+param([string]$Dir = (Join-Path $PSScriptRoot "..\crates\cobalto-core\src\scripts"))
 $common = Get-Content -Raw -Encoding UTF8 (Join-Path $Dir "_common.ps1")
 $bad = 0
 foreach ($f in Get-ChildItem $Dir -Filter *.ps1) {

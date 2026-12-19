@@ -1,9 +1,9 @@
 {
-  "name": "tardis-pc",
+  "name": "cobalto",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "TARDIS PC – diagnostica, monitoraggio e ottimizzazione del PC (Windows)",
+  "description": "Cobalto – diagnostica, monitoraggio e ottimizzazione del PC (Windows)",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
