@@ -1,0 +1,31 @@
+# Guscio Tauri sottile: tutta la logica sta in crates/tardis-core.
+# Pacchetto volutamente FUORI dal workspace: si compila su Windows (vedi .github/workflows/build-windows.yml).
+[package]
+name = "tardis-pc"
+version = "0.1.0"
+description = "TARDIS PC – diagnostica, monitoraggio e ottimizzazione del computer"
+edition = "2021"
+rust-version = "1.77"
+
+[workspace]
+
+[lib]
+name = "tardis_pc_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+tardis-core = { path = "../crates/tardis-core" }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

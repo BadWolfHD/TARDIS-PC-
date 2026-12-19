@@ -1,0 +1,13 @@
+node_modules/
+dist/
+target/
+src-tauri/target/
+src-tauri/gen/
+sidecar/out/
+sidecar/**/bin/
+sidecar/**/obj/
+src-tauri/resources/PresentMon.exe
+src-tauri/resources/presentmon.sha256
+src-tauri/resources/sensors/
+*.log
+.DS_Store

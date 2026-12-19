@@ -1,0 +1,4 @@
+Questa cartella contiene i componenti opzionali distribuiti con l'app:
+  - PresentMon.exe (+ presentmon.sha256)  -> misura FPS e frametime (scaricato in fase di build da scripts/fetch-presentmon.ps1)
+  - TardisSensors.exe                     -> sensori avanzati (temperatura CPU); richiede amministratore
+Se mancano, TARDIS PC lo dichiara nell'interfaccia e funziona comunque con le sole funzioni disponibili.

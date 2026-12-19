@@ -1,0 +1,260 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { call, onSample } from "./api";
+import type { AppInfo, Device, LiveSample } from "./types";
+
+export type ToastKind = "ok" | "err" | "info";
+export interface Toast { id: number; kind: ToastKind; text: string }
+
+interface AppCtx {
+  info: AppInfo | null;
+  infoError: string | null;
+  devices: Device[];
+  deviceId: string;
+  device: Device | undefined;
+  isLocal: boolean;
+  setDeviceId: (id: string) => void;
+  refreshDevices: () => Promise<void>;
+  refreshInfo: () => Promise<void>;
+  theme: "dark" | "light";
+  setTheme: (t: "dark" | "light") => void;
+  hints: boolean;
+  setHints: (v: boolean) => void;
+  steamOptIn: boolean;
+  setSteamOptIn: (v: boolean) => void;
+  toast: (text: string, kind?: ToastKind) => void;
+  toasts: Toast[];
+  dismissToast: (id: number) => void;
+  tzOffsetMin: number;
+}
+interface LiveCtx { live: LiveSample | null; buf: LiveSample[] }
+
+const AppContext = createContext<AppCtx | null>(null);
+const LiveContext = createContext<LiveCtx>({ live: null, buf: [] });
+
+export const useApp = (): AppCtx => {
+  const c = useContext(AppContext);
+  if (!c) throw new Error("useApp fuori da AppProvider");
+  return c;
+};
+export const useLive = (): LiveCtx => useContext(LiveContext);
+
+function lsGet(k: string): string | null {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function lsSet(k: string, v: string) {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* l'archiviazione del browser può non essere disponibile */
+  }
+}
+export const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [info, setInfo] = useState<AppInfo | null>(null);
+  const [infoError, setInfoError] = useState<string | null>(null);
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [deviceId, setDeviceIdState] = useState<string>("");
+  const [theme, setThemeState] = useState<"dark" | "light">((lsGet("tardis.theme") as "dark" | "light") || "dark");
+  const [hints, setHintsState] = useState(true);
+  const [steamOptIn, setSteamState] = useState(false);
+  const [toasts, setToasts] = useState<Toast[]>([]);
+  const [live, setLive] = useState<LiveSample | null>(null);
+  const bufRef = useRef<LiveSample[]>([]);
+  const [buf, setBuf] = useState<LiveSample[]>([]);
+  const toastId = useRef(1);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  const refreshInfo = useCallback(async () => {
+    try {
+      const i = await call<AppInfo>("app_info");
+      setInfo(i);
+      setInfoError(null);
+      setDeviceIdState((cur) => cur || lsGet("tardis.device") || i.local_device_id);
+    } catch (e) {
+      setInfoError(errText(e));
+    }
+  }, []);
+  const refreshDevices = useCallback(async () => {
+    try {
+      const d = await call<Device[]>("devices_list");
+      setDevices(d);
+      setDeviceIdState((cur) => (cur && d.some((x) => x.id === cur) ? cur : d.find((x) => x.is_local)?.id ?? d[0]?.id ?? cur));
+    } catch {
+      /* gestito da infoError */
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshInfo();
+    refreshDevices();
+    call<Record<string, string>>("settings_get")
+      .then((s) => {
+        if (s.theme === "light" || s.theme === "dark") setThemeState(s.theme);
+        setHintsState(s.learn_hints !== "0");
+        setSteamState(s.steam_requirements_optin === "1");
+      })
+      .catch(() => undefined);
+  }, [refreshInfo, refreshDevices]);
+
+  // Mentre una scansione di avvio è in corso l'informazione cambia: si aggiorna più spesso.
+  useEffect(() => {
+    const busy = info && Object.values(info.scan_state).some((v) => v === "running");
+    const t = setInterval(() => {
+      refreshInfo();
+      refreshDevices();
+    }, busy || !info ? 3000 : 30000);
+    return () => clearInterval(t);
+  }, [info, refreshInfo, refreshDevices]);
+
+  useEffect(() => {
+    return onSample((s) => {
+      const b = bufRef.current;
+      if (b.length && b[b.length - 1].ts_ms === s.ts_ms) return;
+      b.push(s);
+      if (b.length > 240) b.splice(0, b.length - 240);
+      setLive(s);
+      setBuf(b.slice());
+    });
+  }, []);
+
+  const toast = useCallback((text: string, kind: ToastKind = "info") => {
+    const id = toastId.current++;
+    setToasts((t) => [...t.slice(-3), { id, kind, text }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "err" ? 9000 : 5000);
+  }, []);
+  const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+
+  const setDeviceId = useCallback((id: string) => {
+    setDeviceIdState(id);
+    lsSet("tardis.device", id);
+  }, []);
+  const persist = useCallback((key: string, value: string) => {
+    call("settings_set", { key, value }).catch(() => undefined);
+  }, []);
+  const setTheme = useCallback(
+    (t: "dark" | "light") => {
+      setThemeState(t);
+      lsSet("tardis.theme", t);
+      persist("theme", t);
+    },
+    [persist],
+  );
+  const setHints = useCallback(
+    (v: boolean) => {
+      setHintsState(v);
+      persist("learn_hints", v ? "1" : "0");
+    },
+    [persist],
+  );
+  const setSteamOptIn = useCallback(
+    (v: boolean) => {
+      setSteamState(v);
+      persist("steam_requirements_optin", v ? "1" : "0");
+    },
+    [persist],
+  );
+
+  const device = devices.find((d) => d.id === deviceId);
+  const isLocal = !!info && deviceId === info.local_device_id;
+  const value = useMemo<AppCtx>(
+    () => ({ info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, setTheme, hints, setHints, steamOptIn, setSteamOptIn, toast, toasts, dismissToast, tzOffsetMin: -new Date().getTimezoneOffset() }),
+    [info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, setTheme, hints, setHints, steamOptIn, setSteamOptIn, toast, toasts, dismissToast],
+  );
+  const liveValue = useMemo(() => ({ live, buf }), [live, buf]);
+  return (
+    <AppContext.Provider value={value}>
+      <LiveContext.Provider value={liveValue}>{children}</LiveContext.Provider>
+    </AppContext.Provider>
+  );
+}
+
+/** Carica un comando del nucleo e lo ricarica a richiesta o a intervalli. Tiene i dati precedenti durante il ricaricamento. */
+export function useCall<T>(cmd: string | null, args: Record<string, unknown> = {}, opts: { every?: number } = {}) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(!!cmd);
+  const seq = useRef(0);
+  const key = JSON.stringify([cmd, args]);
+  const argsRef = useRef(args);
+  argsRef.current = args;
+
+  const reload = useCallback(async () => {
+    if (!cmd) return;
+    const my = ++seq.current;
+    setLoading(true);
+    try {
+      const r = await call<T>(cmd, argsRef.current);
+      if (my === seq.current) {
+        setData(r);
+        setError(null);
+      }
+    } catch (e) {
+      if (my === seq.current) setError(errText(e));
+    } finally {
+      if (my === seq.current) setLoading(false);
+    }
+  }, [cmd]);
+
+  useEffect(() => {
+    setData(null);
+    setError(null);
+    reload();
+    if (!opts.every) return;
+    const t = setInterval(reload, opts.every);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, opts.every, reload]);
+
+  return { data, error, loading, reload, setData };
+}
+
+/** Esegue un'azione con stato «occupato» e notifica d'errore. */
+export function useAction() {
+  const { toast } = useApp();
+  const [busy, setBusy] = useState<string | null>(null);
+  const run = useCallback(
+    async <T,>(name: string, fn: () => Promise<T>, okMsg?: string | ((r: T) => string | undefined)): Promise<T | undefined> => {
+      setBusy(name);
+      try {
+        const r = await fn();
+        const m = typeof okMsg === "function" ? okMsg(r) : okMsg;
+        if (m) toast(m, "ok");
+        return r;
+      } catch (e) {
+        toast(errText(e), "err");
+        return undefined;
+      } finally {
+        setBusy(null);
+      }
+    },
+    [toast],
+  );
+  return { busy, run };
+}
+
+// ───────── router a hash ─────────
+export function useRoute(): { page: string; param: string; go: (path: string) => void } {
+  const read = () => {
+    const h = window.location.hash.replace(/^#\/?/, "");
+    const [page, ...rest] = h.split("/");
+    return { page: page || "dashboard", param: decodeURIComponent(rest.join("/")) };
+  };
+  const [r, setR] = useState(read);
+  useEffect(() => {
+    const f = () => setR(read());
+    window.addEventListener("hashchange", f);
+    return () => window.removeEventListener("hashchange", f);
+  }, []);
+  const go = useCallback((path: string) => {
+    window.location.hash = `#/${path}`;
+  }, []);
+  return { ...r, go };
+}

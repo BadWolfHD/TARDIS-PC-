@@ -1,0 +1,73 @@
+# TARDIS PC – Stato del progetto
+
+Ultimo aggiornamento: 2026-12-19 (fine della prima sessione di sviluppo, svolta in un ambiente **Linux**, non su Windows).
+
+Questo documento è la fonte di verità su ciò che esiste, ciò che è stato provato e ciò che **non** lo è stato.
+Va aggiornato a ogni sessione. Se una funzione non è elencata come «verificata», va considerata non verificata.
+
+## 1. Cosa è stato verificato davvero (in questa sessione)
+
+| Area | Esito | Come |
+|---|---|---|
+| Nucleo Rust `tardis-core` | **91 test superati, 0 falliti** | `cargo test -p tardis-core --lib` su Linux |
+| Interfaccia React/TypeScript | tipi corretti, **9 test superati**, build di produzione riuscita | `npm run typecheck`, `npm test`, `npm run build` |
+| Interfaccia a schermo | 11 sezioni + tema chiaro del Dashboard osservate in un vero browser, nessun errore in console | Playwright + Chrome, collegato al nucleo reale tramite `examples/devbridge.rs` |
+| Dati reali del sistema | CPU, RAM, dischi, processi letti dal sistema Linux del sandbox; le sezioni solo-Windows risultano onestamente «non disponibile» | devbridge |
+
+Il punteggio di salute sul sandbox Linux è «Ottimo (dati parziali)» con copertura 40 %: sono misurabili solo
+Prestazioni e Archiviazione; il resto non viene inventato né sottratto dal punteggio.
+
+## 2. Cosa è scritto ma NON è mai stato eseguito (richiede un PC Windows)
+
+- **Tutto il codice che parla con Windows**: gli script PowerShell in `crates/tardis-core/src/scripts/` (inventario,
+  driver, Windows Update, stabilità/WHEA, servizi, avvio automatico, app, azioni dell'Optimizer). Non sono mai stati
+  eseguiti, **nemmeno controllati con il parser di PowerShell** (il controllo è stato tentato e non è stato
+  autorizzato; è ora automatizzato in CI: `scripts/check-powershell-syntax.ps1`).
+- **Guscio Tauri** (`src-tauri/`): scritto ma non compilato (nel sandbox manca webkit2gtk). Il percorso
+  `invoke("tardis_call")` e l'evento `tardis://sample` non sono stati provati in un vero WebView2.
+- **Sidecar sensori** (`sidecar/TardisSensors`, C#/.NET 4.8 + LibreHardwareMonitorLib): scritto, non compilato, mai
+  provato su hardware. L'avvio da parte del nucleo (solo se l'app è amministratore e il componente è presente) è
+  coperto solo dal test di ricerca del file, non dall'avvio reale.
+- **PresentMon / FPS**: esiste il parser del CSV e la gestione del processo figlio (provati con un processo finto).
+  Non è mai stato misurato un gioco vero. `scripts/fetch-presentmon.ps1` presume il nome dell'asset
+  `PresentMon-<versione>-x64.exe` (da documentazione ufficiale), non verificato sul download.
+- **Installer** NSIS/MSI e workflow GitHub Actions: non eseguiti.
+- **Stampa/salvataggio PDF del report** via `window.print()` di WebView2: provato solo l'HTML generato.
+- **Rilevamento giochi**: Steam, Epic, Riot sono implementati; **GOG non è implementato**.
+- **Pattern di log di League of Legends**: pattern generici curati a mano, mai confrontati con log reali di Riot;
+  la diagnosi riporta solo evidenze trovate e dichiara «non determinabile» negli altri casi.
+- **Sincronizzazione opzionale tra PC**: non implementata (esiste solo export/import manuale di un dispositivo,
+  in sola lettura sul PC che importa).
+
+## 3. Cosa è implementato (codice presente e coperto da test dove possibile)
+
+Fase 1–2: architettura, design system (token scuro/chiaro, componenti, grafici SVG propri), 11 sezioni della barra
+laterale con selettore PC sempre visibile, Learn Mode (~38 voci + suggerimenti «nel tuo caso»).
+Fase 3: database SQLite, dispositivi con ID univoco / nome / PSU manuale / note / storico, inventario hardware,
+monitoraggio con finestre 5 min / 15 min / 1 h / sessione, punteggio di salute 0–100 con pesi e soglie
+configurabili, distinzione problema reale / possibile anomalia / dato non disponibile.
+Fase 4–5: Optimizer a livelli A/B/C/D (con backup prima della modifica, ripristino e rollback in caso di errore),
+pulizia sicura, processi con classificazione, Archiviazione, Driver & Windows Update, stabilità (WHEA, arresti
+anomali), Gaming Center, registratore di sessioni, League of Legends (diagnosi con evidenze e assistente di
+riparazione progressivo), report di salute in HTML stampabile/PDF, registro di tutti i comandi eseguiti.
+Fase 6–7 (parziale): test automatici, script di build, workflow CI, icone generate dal logo originale.
+
+## 4. Regole di sicurezza rispettate dal codice (impegni del brief)
+
+Nessuna telemetria né invio di dati; nessun dato hardware simulato; ogni pulsante esegue un'azione reale o è assente;
+nessun BIOS aggiornato in automatico; nessun driver scaricato (si apre solo il sito ufficiale del produttore, da una
+lista di domini consentiti); nessun processo essenziale terminato in automatico; nessuna cancellazione di dati personali,
+account o impostazioni di gioco; nessuna funzione di sicurezza finta (si legge lo stato reale di Defender, firewall, UAC,
+Secure Boot, Windows Update). Dettagli in `SICUREZZA.md`.
+
+## 5. Prossimi passi consigliati (in ordine)
+
+1. Eseguire il workflow `build-windows` (o `npm ci && npx tauri build` su Windows): compila il guscio, controlla la sintassi
+   degli script PowerShell, prova il nucleo su Windows, produce installer NSIS e MSI.
+2. Installare su un PC Windows reale e controllare, sezione per sezione, che i dati mostrati corrispondano a Gestione
+   attività / Informazioni di sistema. Correggere gli script che restituiscono errori (il «Registro comandi» in
+   Impostazioni → Privacy e trasparenza mostra l'esito di ognuno).
+3. Compilare il sidecar sensori e verificare le temperature con un altro strumento (es. HWiNFO).
+4. Registrare una sessione di gioco con PresentMon e verificare i tempi dei frame.
+5. Fissare l'impronta SHA-256 di PresentMon in `scripts/presentmon.expected.sha256`.
+6. Firma del codice dell'installer (senza firma Windows SmartScreen mostrerà un avviso).

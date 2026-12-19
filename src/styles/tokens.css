@@ -1,0 +1,79 @@
+/* TARDIS PC – design tokens. Tema scuro di default, chiaro opzionale (attributo data-theme). */
+:root,
+:root[data-theme="dark"] {
+  --bg-0: #060b1a;
+  --bg-1: #0a1226;
+  --bg-2: #0f1a36;
+  --surface: rgba(18, 30, 62, 0.62);
+  --surface-strong: rgba(24, 40, 82, 0.82);
+  --border: rgba(120, 160, 255, 0.16);
+  --border-strong: rgba(120, 160, 255, 0.34);
+  --text: #e8efff;
+  --text-dim: #9fb2d9;
+  --text-faint: #6b7fae;
+  --accent: #3b82ff;
+  --accent-2: #38bdf8;
+  --accent-soft: rgba(59, 130, 255, 0.18);
+  --ok: #34d399;
+  --info: #60a5fa;
+  --warn: #fbbf24;
+  --crit: #f87171;
+  --na: #8da0c8;
+  --shadow: 0 10px 40px rgba(0, 8, 30, 0.45);
+  --radius: 14px;
+  --radius-sm: 9px;
+  --blur: saturate(140%) blur(14px);
+  --font: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  --ease: cubic-bezier(0.22, 0.8, 0.2, 1);
+}
+
+:root[data-theme="light"] {
+  --bg-0: #eef3ff;
+  --bg-1: #f6f9ff;
+  --bg-2: #ffffff;
+  --surface: rgba(255, 255, 255, 0.72);
+  --surface-strong: rgba(255, 255, 255, 0.92);
+  --border: rgba(30, 64, 175, 0.14);
+  --border-strong: rgba(30, 64, 175, 0.32);
+  --text: #0c1a3d;
+  --text-dim: #3d5088;
+  --text-faint: #6c7ba8;
+  --accent: #1d5bff;
+  --accent-2: #0284c7;
+  --accent-soft: rgba(29, 91, 255, 0.12);
+  --ok: #059669;
+  --info: #2563eb;
+  --warn: #b45309;
+  --crit: #dc2626;
+  --na: #64748b;
+  --shadow: 0 10px 30px rgba(30, 64, 175, 0.12);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--font);
+  color: var(--text);
+  background: radial-gradient(1200px 700px at 12% -10%, rgba(59, 130, 255, 0.22), transparent 60%),
+    radial-gradient(900px 600px at 100% 0%, rgba(56, 189, 248, 0.12), transparent 55%), var(--bg-0);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
