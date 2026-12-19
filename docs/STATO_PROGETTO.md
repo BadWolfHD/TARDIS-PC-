@@ -18,7 +18,7 @@ Va aggiornato a ogni sessione. Se una funzione non è elencata come «verificata
 Il punteggio di salute sul sandbox Linux è «Ottimo (dati parziali)» con copertura 40 %: sono misurabili solo
 Prestazioni e Archiviazione; il resto non viene inventato né sottratto dal punteggio.
 
-Modalità ibrida (20-12-2026): scelta della cartella dati accanto all'eseguibile, ripiego su AppData, creazione di tutte le
+Modalità ibrida (19-12-2026): scelta della cartella dati accanto all'eseguibile, ripiego su AppData, creazione di tutte le
 cartelle al primo avvio, estrazione dei componenti incorporati e generatore di `build.rs` sono coperti da test automatici su
 Linux (99 test del nucleo + 1 del generatore). Il comportamento reale dell'exe su Windows va ancora provato (vedi §2).
 
