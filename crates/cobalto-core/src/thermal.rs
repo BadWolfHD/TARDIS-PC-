@@ -68,7 +68,7 @@ const ARK: &str = "https://www.intel.com/content/www/us/en/products/overview.htm
 const AMD_SPECS: &str = "https://www.amd.com/en/products/specifications/processors.html";
 
 /// Estrae (serie, suffisso) dal nome di un Ryzen: "AMD Ryzen 7 5800X3D 8-Core" → (5800, "X3D").
-fn ryzen_model(lower: &str) -> Option<(u32, String)> {
+pub(crate) fn ryzen_model(lower: &str) -> Option<(u32, String)> {
     let idx = lower.find("ryzen")?;
     for tok in lower[idx..].split_whitespace().skip(1) {
         let digits: String = tok.chars().take_while(|c| c.is_ascii_digit()).collect();

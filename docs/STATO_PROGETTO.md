@@ -106,6 +106,11 @@ Interfaccia stile Apple, ripristino e NVIDIA (19-12-2026): Home a tessere e menu
 tasti («Ottimizza per questo PC», «Ripristina com'era prima»); `gametune_restore_all` con copia di salvataggio delle modifiche fatte
 dopo Cobalto; pagina «NVIDIA» e scheda NVIDIA nel gioco (supporto della scheda, librerie DLSS/Reflex trovate nei file del gioco,
 elenco Reflex di NVIDIA, valori consigliati con spiegazione); zip «Cobalto-portatile» (exe + LEGGIMI + licenze) come artefatto della CI.
+Diagnosi «Perché il PC laggia?» (20-12-2026): nuovo modulo `verdict.rs`, comando `verdict_get`, scheda «Diagnosi» nella barra e striscia in Home.
+Risponde a «guasto o usura / limite della potenza / si sistema» con prove, dati mancanti e senza previsioni di fine vita. 17 test nuovi del nucleo
+(179 in tutto), 3 dell'interfaccia (12 in tutto), prova in browser reale con 4 scenari simulati SOLO per l'impaginazione. Da controllare su Windows reale:
+tutti i controlli di salute da cui dipende (dischi, SMART, WHEA, arresti anomali) sono scritti ma mai eseguiti su un PC vero; le soglie degli indizi
+(8 GB, 4 GB di memoria video, 4 thread, 8 anni, partita di almeno 120 s) sono scelte mie, non misure.
 Interfaccia a hub, stile Apple TV (19-12-2026): barra in alto con pulsanti a pillola al posto del menu laterale; Home con grande scheda in
 evidenza (gioco da ottimizzare o messaggio sulla salute), locandine dei giochi, «Cosa fare ora» e riquadri; voto 0–100 dentro il tondo della
 scheda (apre il dettaglio); «Il mio PC» e «Altro» come pagine a riquadri; «Giochi» a locandine. Solo interfaccia: il nucleo Rust non è cambiato

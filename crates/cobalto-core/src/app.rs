@@ -31,6 +31,7 @@ use crate::session::Recorder;
 use crate::stability::StabilityReport;
 use crate::storage;
 use crate::thermal;
+use crate::verdict;
 use anyhow::{anyhow, bail, Context, Result};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -482,6 +483,25 @@ impl Core {
                     self.devices.save_analysis(&self.local.id, r.total, &serde_json::to_value(&r)?)?;
                 }
                 Ok(json!({ "report": r, "remote": false }))
+            }
+            "verdict_get" => {
+                self.require_local(a)?;
+                let health = self.compute_health()?;
+                let inv = self.inventory()?;
+                // Ultima partita registrata, se c'è: serve solo per il giudizio sulla potenza.
+                let last = match self.recorder.list(1)?.first().and_then(|r| r["id"].as_str().map(String::from)) {
+                    Some(id) => self.recorder.get(&id)?,
+                    None => None,
+                };
+                let diag: Option<crate::diagnose::Diagnosis> = match &last {
+                    Some(sess) => Some(serde_json::from_value(self.diagnose(sess)?).context("Diagnosi della partita non leggibile")?),
+                    None => None,
+                };
+                let session = match (&last, &diag) {
+                    (Some(sess), Some(d)) => Some(verdict::SessionInput { id: &sess.id, game: &sess.game, ended_ms: sess.ended_ms, summary: &sess.summary, diagnosis: d }),
+                    _ => None,
+                };
+                Ok(serde_json::to_value(verdict::build(&verdict::VerdictInput { health: &health, inv: &inv, session, now_ms: now_ms() }))?)
             }
             "health_history" => {
                 let id = a["device_id"].as_str().unwrap_or(&self.local.id);

@@ -34,5 +34,6 @@ pub mod stability;
 pub mod storage;
 pub mod thermal;
 pub mod tuning;
+pub mod verdict;
 
 pub use app::Core;

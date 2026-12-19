@@ -6,6 +6,7 @@ import { ago, dateTime } from "./lib/format";
 
 const pages: Record<string, LazyExoticComponent<ComponentType<{ param: string }>>> = {
   dashboard: lazy(() => import("./pages/Dashboard")),
+  diagnosis: lazy(() => import("./pages/Diagnosis")),
   hardware: lazy(() => import("./pages/Hardware")),
   monitor: lazy(() => import("./pages/Monitor")),
   optimizer: lazy(() => import("./pages/Optimizer")),
@@ -23,7 +24,7 @@ const pages: Record<string, LazyExoticComponent<ComponentType<{ param: string }>
 };
 
 // Dove torna la freccia «‹» in alto nelle sezioni che stanno dentro una pagina a riquadri.
-const PARENT: Partial<Record<TabId, string>> = { games: "Giochi", pc: "Il mio PC", more: "Altro" };
+const PARENT: Partial<Record<TabId, string>> = { diagnosis: "Diagnosi", games: "Giochi", pc: "Il mio PC", more: "Altro" };
 
 export function App() {
   const { info, infoError, devices, deviceId, setDeviceId, device, isLocal, refreshInfo } = useApp();

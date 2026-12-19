@@ -9,8 +9,9 @@ import { ScoreRing, Sparkline } from "../components/charts";
 import { learnEntry } from "../learn/content";
 import { ago, bytes, DASH, freePct, mb, num, pct, temp } from "../lib/format";
 import { DEFAULT_DASH, useAction, useApp, useCall, useLive } from "../lib/store";
+import { causeKind, CAUSE_STATUS_LABEL, VERDICT_COLOR } from "../lib/verdict";
 import { call } from "../lib/api";
-import type { Check, CleanGame, CleanScan, HealthResponse, InventoryResponse, ProcInfo, ScanOutput, TuneItem } from "../lib/types";
+import type { Check, CleanGame, CleanScan, HealthResponse, InventoryResponse, ProcInfo, ScanOutput, TuneItem, Verdict } from "../lib/types";
 
 const PC_TILES = ["hardware", "monitor", "storage", "optimizer", "drivers"];
 
@@ -28,6 +29,7 @@ export default function Dashboard() {
   const { live, buf } = useLive();
   const health = useCall<HealthResponse>("health_get", { device_id: deviceId }, { every: isLocal ? 15000 : undefined });
   const inv = useCall<InventoryResponse>("inventory_get", { device_id: deviceId }, { every: isLocal ? 10000 : undefined });
+  const verdictQ = useCall<Verdict>(isLocal ? "verdict_get" : null, {}, { every: 30000 });
   const procs = useCall<ProcInfo[]>(isLocal && show("procs") ? "top_processes" : null, {}, { every: 4000 });
   const scan = useCall<ScanOutput>(isLocal && show("improve") ? "optimizer_scan" : null, {});
   const clean = useCall<CleanScan>(isLocal && show("improve") && info?.is_windows ? "clean_scan" : null, { cached: true });
@@ -127,6 +129,24 @@ export default function Dashboard() {
           </>
         )}
       />
+
+      {isLocal && verdictQ.data && (
+        <a className="verdict-strip" href="#/diagnosis" style={{ "--vc": VERDICT_COLOR[verdictQ.data.kind] } as React.CSSProperties} aria-label="Apri la diagnosi: perché il PC laggia">
+          <span className="verdict-main">
+            <span className="verdict-eyebrow">Perché il PC laggia?</span>
+            <strong>{verdictQ.data.headline}</strong>
+            <span className="dim sm">{verdictQ.data.detail}</span>
+          </span>
+          <span className="verdict-causes">
+            {verdictQ.data.causes.map((c) => (
+              <span key={c.id} className="verdict-cause">
+                <span className="dim sm">{c.label}</span>
+                <Badge kind={causeKind(c)}>{CAUSE_STATUS_LABEL[c.id][c.status]}</Badge>
+              </span>
+            ))}
+          </span>
+        </a>
+      )}
 
       {isLocal && gamesQ.data && (
         <section aria-label="I tuoi giochi">

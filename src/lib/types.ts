@@ -178,3 +178,12 @@ export interface NvSources { reflex_url: string; reflex_date: string; dlss_url: 
 export interface NvTech { caps: NvCaps; cards: NvCard[]; scan: { done: boolean; truncated: boolean; visited: number }; sources: NvSources }
 export interface NvOverview { gpu: { name: string; vendor: string; vram_gb: number | null; driver_version: string | null; driver_public: string | null; driver_date_ms: number | null }; caps: NvCaps; cards: NvCard[]; sources: NvSources }
 export interface NvGames { nvidia: boolean; games: { id: string; name: string; launcher: string; scanned: boolean; truncated: boolean; found: string[]; listed: string[] }[] }
+
+// ───────── Diagnosi («perché il PC laggia?») ─────────
+export type CauseStatus = "supported" | "possible" | "not_supported" | "unknown";
+export interface VerdictFinding { id: string; title: string; summary: string; severity: "critical" | "warning" | "info"; real: boolean; evidence: string[]; todo: string[]; source: "salute" | "partita" | "hardware" }
+export interface VerdictCause { id: "wear" | "limit" | "fixable"; label: string; question: string; status: CauseStatus; summary: string; findings: VerdictFinding[]; ok: string[]; missing: string[] }
+export interface VerdictComponent { kind: "cpu" | "gpu" | "ram" | "disk" | "board"; name: string; details: string[]; age_label: string | null; year: number | null; years_old: number | null }
+export interface VerdictSession { id: string; game: string; ended_ms: number; duration_s: number; avg_fps: number | null; fps_available: boolean; used: boolean }
+export type VerdictKind = "fault" | "mixed" | "limit" | "fixable" | "check" | "fine" | "unknown";
+export interface Verdict { kind: VerdictKind; headline: string; detail: string; causes: VerdictCause[]; components: VerdictComponent[]; session: VerdictSession | null; notes: string[]; actions: ("stability_scan" | "record_session")[]; generated_ms: number }

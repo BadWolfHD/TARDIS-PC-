@@ -119,9 +119,23 @@ Ripiego su `%LOCALAPPDATA%\Cobalto` (e report in Documenti) quando l'eseguibile 
 - Interfaccia: `src/pages/Games.tsx` (elenco e pagina del gioco con i due tasti), `src/components/GameSheets.tsx` (finestre
   «Ottimizza» e «Ripristina»), `src/components/GameTune.tsx` (schede di dettaglio), `src/components/NvTech.tsx` e `src/pages/Nvidia.tsx`.
   Stile Apple in `styles/tokens.css` + `styles/app.css`; `Notice fold` mette le spiegazioni lunghe dietro un titolo.
-- Hub (stile Apple TV): `src/nav.tsx` definisce le cinque schede della barra in alto (`TABS`: Home, Giochi, NVIDIA, Il mio PC, Altro) e
+- Hub (stile Apple TV): `src/nav.tsx` definisce le sei schede della barra in alto (`TABS`: Home, Diagnosi, Giochi, NVIDIA, Il mio PC, Altro) e
   a quale scheda appartiene ogni pagina; `src/App.tsx` disegna barra, selettore PC e briciola «‹ …»; `src/pages/Hub.tsx` sono le pagine a
   riquadri «Il mio PC» e «Altro»; `src/components/Shelf.tsx` ha gli elementi condivisi (`Hero`, `Poster`, colore stabile per gioco calcolato
   dal nome, stato «Ottimizzato / Da ottimizzare / Aperto ora»). Percorso `#/games/<id>/ottimizza` apre la finestra «Ottimizza» senza
   applicare nulla da sola. Nessun comando nuovo del nucleo: l'hub legge gli stessi dati di prima.
 
+## Diagnosi («Perché il PC laggia?»)
+- `crates/cobalto-core/src/verdict.rs` non misura nulla di nuovo: smista i controlli di salute esistenti (`HealthReport`) e l'ultima partita
+  registrata (`Diagnosis` di `diagnose.rs`) in tre cause: **wear** (`hw_disk_health`, `hw_smart_predict`, `hw_ssd_wear`, `hw_disk_errors`,
+  `hw_whea`, `hw_crashes`), **fixable** (temperature, piano di alimentazione, RAM/CPU, spazio, tipo di disco, driver, dispositivi con errori,
+  più le ipotesi «supportate» della partita) e **limit** (ipotesi `gpu_limit`, `cpu_limit`, `ram` della partita, più indizi statici).
+- Regole: una causa è `supported` solo con una prova *reale* (misura o stato dichiarato da Windows/driver); una prova *possibile* o un
+  indizio dà solo `possible`; `not_supported` solo se tutti i controlli rilevanti erano disponibili e a posto; altrimenti `unknown` con
+  l'elenco di ciò che manca (`missing`). Una partita sotto i 120 s non viene usata. Se la partita mostra temperature alte, i controlli di
+  temperatura «a riposo» non vengono ripetuti. Gli indizi statici (8 GB di RAM o meno, ≤ 4 GB di memoria video, ≤ 4 thread, grafica
+  integrata, CPU/scheda video di 8 anni o più) sono scelte di soglia dichiarate nel codice e non cambiano da soli il verdetto.
+- Età: `cpu_generation` e `gpu_generation` ricavano generazione e anno **indicativo** dal nome del modello (Intel Core iX-NNNN, Ryzen, GeForce
+  GT/GTX/RTX, Radeon RX); nome non riconosciuto → nessuna età. Non esiste (e non va aggiunta) una stima della «fine vita».
+- Comando: `verdict_get` in `app.rs` (solo PC locale). Interfaccia: `src/pages/Diagnosis.tsx`, `src/lib/verdict.ts` (colori ed etichette),
+  striscia in `Dashboard.tsx`. «Prestazioni di gioco» (registrazione) sta sotto la scheda Diagnosi.
