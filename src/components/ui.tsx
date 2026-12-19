@@ -67,12 +67,48 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-export function Notice({ kind = "info", title, children }: { kind?: "info" | "warn" | "crit" | "ok"; title?: string; children?: ReactNode }) {
+export function Notice({ kind = "info", title, children, fold }: { kind?: "info" | "warn" | "crit" | "ok"; title?: string; children?: ReactNode; fold?: boolean }) {
+  // `fold`: spiegazione lunga, chiusa di default dietro il titolo (interfaccia più pulita).
+  if (fold && title && children) {
+    return (
+      <details className={`notice ${kind}`}>
+        <summary>{title}</summary>
+        <div>{children}</div>
+      </details>
+    );
+  }
   return (
     <div className={`notice ${kind}`} role={kind === "crit" ? "alert" : undefined}>
       {title && <strong>{title}</strong>}
       {children && <div>{children}</div>}
     </div>
+  );
+}
+
+/** Scelta fra poche opzioni (stile iOS). */
+export function Segmented<T extends string>({ options, value, onChange, label }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void; label?: string }) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.id} type="button" aria-pressed={o.id === value} className={o.id === value ? "on" : ""} onClick={() => onChange(o.id)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Tessera della Home: icona, titolo, una riga di spiegazione. */
+export function Tile({ href, icon, title, text, badge, off }: { href: string; icon: ReactNode; title: string; text: string; badge?: ReactNode; off?: boolean }) {
+  return (
+    <a className={`tile ${off ? "off" : ""}`} href={href} aria-disabled={off || undefined}>
+      <span className="tile-ic">{icon}</span>
+      <span className="tile-t">
+        <strong>{title}</strong>
+        <span className="dim sm">{text}</span>
+      </span>
+      {badge && <span className="tile-badge">{badge}</span>}
+    </a>
   );
 }
 

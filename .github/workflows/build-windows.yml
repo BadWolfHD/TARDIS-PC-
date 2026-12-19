@@ -85,6 +85,20 @@ jobs:
         with:
           name: Cobalto-exe-unico
           path: dist-exe/Cobalto.exe
+      # ZIP PORTATILE: Cobalto.exe + guida + licenze. Gli script e gli strumenti stanno già dentro l'exe (con l'impronta
+      # SHA-256 verificata), quindi fuori dall'exe non serve altro: la cartella Cobalto-dati la crea lui al primo avvio.
+      - name: Cartella portatile
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist-portatile/Licenze | Out-Null
+          Copy-Item dist-exe/Cobalto.exe dist-portatile/Cobalto.exe
+          Copy-Item scripts/portatile/LEGGIMI.txt dist-portatile/LEGGIMI.txt
+          Copy-Item third-party/*.txt dist-portatile/Licenze/
+          Get-ChildItem dist-portatile -Recurse -File | ForEach-Object { "{0}  {1:N1} MB" -f $_.FullName.Substring((Get-Location).Path.Length + 1), ($_.Length / 1MB) }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cobalto-portatile
+          path: dist-portatile/
       # Installer (alternativa, per chi vuole il collegamento nel menu Start).
       - uses: actions/upload-artifact@v4
         with:

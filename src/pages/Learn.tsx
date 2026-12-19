@@ -36,7 +36,7 @@ export default function Learn({ param }: { param: string }) {
               <section><h4>Valori normali</h4><p>{sel.normal}</p></section>
               <section><h4>Quando preoccuparsi</h4><p>{sel.worry}</p></section>
               <section><h4>Cosa fare</h4><p>{sel.todo}</p></section>
-              <p style={{ marginTop: 16 }}><Btn small onClick={() => { window.location.hash = "#/dashboard"; }}>Torna alla Dashboard</Btn></p>
+              <p style={{ marginTop: 16 }}><Btn small onClick={() => { window.location.hash = "#/dashboard"; }}>Torna alla Home</Btn></p>
             </article>
           )}
         </Card>

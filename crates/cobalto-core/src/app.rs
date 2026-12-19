@@ -565,6 +565,9 @@ impl Core {
             }
             "gametune_plan" => self.cmd_gametune_plan(a),
             "gametune_apply" => self.cmd_gametune_apply(a),
+            "gametune_restore_all" => self.cmd_gametune_restore_all(a),
+            "nvidia_overview" => self.cmd_nvidia_overview(a),
+            "nvidia_games" => self.cmd_nvidia_games(a),
             "nvidia_apply" => self.cmd_nvidia_apply(a),
             "gpu_pref_apply" => self.cmd_gpu_pref_apply(a),
             "optimizer_history" => Ok(json!(self.optimizer.history(a["limit"].as_u64().unwrap_or(100) as usize)?)),
@@ -710,7 +713,7 @@ impl Core {
                 let list: Vec<Value> = self
                     .game_profiles()
                     .iter()
-                    .map(|g| json!({ "id": g.id, "name": g.name, "install_dir": g.install_dir, "launcher": g.launcher, "custom": g.custom, "usable": deepclean::is_safe_game_root(&g.install_dir, &env) && g.install_dir.is_dir(), "running": self.game_running(g).is_some() }))
+                    .map(|g| json!({ "id": g.id, "name": g.name, "install_dir": g.install_dir, "launcher": g.launcher, "custom": g.custom, "usable": deepclean::is_safe_game_root(&g.install_dir, &env) && g.install_dir.is_dir(), "running": self.game_running(g).is_some(), "tuned": self.game_backups(&g.id).iter().any(|h| h["rescue"] != json!(true)) }))
                     .collect();
                 Ok(json!(list))
             }
@@ -1084,6 +1087,67 @@ mod tests {
         crate::paths::TEST_LOCAL_APP_DATA.with(|c| *c.borrow_mut() = None);
     }
 
+
+    #[test]
+    fn restore_all_brings_the_game_back_to_before_cobalto_and_keeps_a_rescue_copy_of_later_edits() {
+        use crate::model::{GpuInfo, Inventory};
+        let d = tempfile::tempdir().unwrap();
+        let local = d.path().join("Local");
+        crate::paths::TEST_LOCAL_APP_DATA.with(|c| *c.borrow_mut() = Some(local.clone()));
+        let cfgdir = local.join("ExampleGame").join("Saved").join("Config").join("WindowsClient");
+        std::fs::create_dir_all(&cfgdir).unwrap();
+        let ini = cfgdir.join("GameUserSettings.ini");
+        let original = "[/Script/Engine.GameUserSettings]\r\nbUseVSync=True\r\nResolutionSizeX=1280\r\nResolutionSizeY=720\r\nFrameRateLimit=60.000000\r\n\r\n[ScalabilityGroups]\r\nsg.ShadowQuality=3\r\nsg.TextureQuality=3\r\n";
+        std::fs::write(&ini, original).unwrap();
+        let game = d.path().join("Giochi").join("Example");
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::write(game.join("ExampleGame-Win64-Shipping.exe"), b"x").unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        let mut inv = Inventory::default();
+        inv.gpus = vec![GpuInfo { name: "Scheda".into(), vendor: "NVIDIA".into(), is_integrated: Some(false), vram_bytes: Some(8 << 30), h_res: Some(2560), v_res: Some(1440), refresh_hz: Some(144), ..Default::default() }];
+        inv.cpu.threads = Some(12);
+        core.st().inv = Some(inv);
+        let gid = core.dispatch("user_game_add", &json!({"name": "Example Game", "folder": game.to_str().unwrap()})).unwrap()["id"].as_str().unwrap().to_string();
+
+        // Niente da ripristinare e niente senza conferma.
+        assert!(core.dispatch("gametune_restore_all", &json!({"game_id": gid, "confirmed": true})).is_err());
+        assert_eq!(core.dispatch("gametune_plan", &json!({"game_id": gid})).unwrap()["can_restore_all"], json!(false));
+
+        // Due applicazioni con obiettivi diversi = due backup.
+        let apply = |goal: &str| {
+            let plan = core.dispatch("gametune_plan", &json!({"game_id": gid, "goal": goal})).unwrap();
+            let ids: Vec<String> = plan["plan"]["files"][0]["changes"].as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap().to_string()).collect();
+            core.dispatch("gametune_apply", &json!({"game_id": gid, "goal": goal, "ids": ids, "confirmed": true})).unwrap();
+        };
+        apply("balanced");
+        apply("quality");
+        let plan = core.dispatch("gametune_plan", &json!({"game_id": gid})).unwrap();
+        assert_eq!(plan["history"].as_array().unwrap().len(), 2);
+        assert_eq!(plan["can_restore_all"], json!(true));
+        // Dopo Cobalto il gioco (o l'utente) cambia una voce.
+        let before_game = std::fs::read_to_string(&ini).unwrap();
+        let after_game = format!("{before_game}; preset personale dell'utente\r\nsg.EffectsQuality=0\r\n");
+        std::fs::write(&ini, &after_game).unwrap();
+
+        assert!(core.dispatch("gametune_restore_all", &json!({"game_id": gid})).is_err(), "serve la conferma");
+        assert_eq!(std::fs::read_to_string(&ini).unwrap(), after_game);
+        let r = core.dispatch("gametune_restore_all", &json!({"game_id": gid, "confirmed": true})).unwrap();
+        assert_eq!(r["ok"], json!(true), "{r}");
+        assert_eq!(r["restored"], json!(2));
+        assert_eq!(std::fs::read_to_string(&ini).unwrap(), original, "il file è tornato byte per byte com'era prima di Cobalto");
+        let rescue = r["rescue_backup_id"].as_str().expect("la versione cambiata dopo Cobalto va salvata").to_string();
+
+        // Resta solo la copia di sicurezza: non è «com'era prima», quindi il tasto non c'è più, ma si può rimettere a mano.
+        let plan = core.dispatch("gametune_plan", &json!({"game_id": gid})).unwrap();
+        assert_eq!(plan["history"].as_array().unwrap().len(), 1);
+        assert_eq!(plan["history"][0]["rescue"], json!(true));
+        assert_eq!(plan["can_restore_all"], json!(false));
+        assert!(core.dispatch("gametune_restore_all", &json!({"game_id": gid, "confirmed": true})).is_err());
+        core.dispatch("optimizer_restore", &json!({"backup_id": rescue})).unwrap();
+        assert_eq!(std::fs::read_to_string(&ini).unwrap(), after_game, "le modifiche fatte dopo Cobalto si possono rimettere");
+        crate::paths::TEST_LOCAL_APP_DATA.with(|c| *c.borrow_mut() = None);
+    }
+
     #[test]
     fn diagnostic_report_contains_no_user_or_machine_name() {
         let d = tempfile::tempdir().unwrap();
@@ -1128,5 +1192,52 @@ mod tests {
         assert!(!log.as_array().unwrap().is_empty());
         let sc = core.dispatch("scripts_list", &json!({})).unwrap();
         assert!(sc.as_array().unwrap().iter().any(|x| x["modifies_system"] == json!(true)));
+    }
+
+    #[test]
+    fn nvidia_technologies_are_read_from_the_card_the_game_files_and_the_official_list() {
+        use crate::model::{GpuInfo, Inventory};
+        let d = tempfile::tempdir().unwrap();
+        let game = d.path().join("Giochi").join("Valorant");
+        let bin = game.join("Engine").join("Binaries").join("Win64");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(bin.join("VALORANT-Win64-Shipping.exe"), b"x").unwrap();
+        std::fs::write(bin.join("nvngx_dlss.dll"), b"x").unwrap();
+        let other = d.path().join("Giochi").join("Altro");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join("Altro.exe"), b"x").unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        let mut inv = Inventory::default();
+        inv.gpus = vec![GpuInfo { name: "NVIDIA GeForce RTX 4070".into(), vendor: "NVIDIA".into(), driver_version: "32.0.15.6094".into(), is_integrated: Some(false), vram_bytes: Some(12 << 30), h_res: Some(2560), v_res: Some(1440), refresh_hz: Some(165), ..Default::default() }];
+        core.st().inv = Some(inv);
+        let gid = core.dispatch("user_game_add", &json!({"name": "Valorant", "folder": game.to_str().unwrap()})).unwrap()["id"].as_str().unwrap().to_string();
+        core.dispatch("user_game_add", &json!({"name": "Altro Gioco", "folder": other.to_str().unwrap()})).unwrap();
+
+        let plan = core.dispatch("gametune_plan", &json!({"game_id": gid, "goal": "fluidity"})).unwrap();
+        let nv = &plan["nv_tech"];
+        assert_eq!(nv["caps"]["generation"], json!("Ada Lovelace"));
+        assert_eq!(nv["scan"]["done"], json!(true));
+        let card = |id: &str| nv["cards"].as_array().unwrap().iter().find(|c| c["id"] == json!(id)).unwrap().clone();
+        assert_eq!(card("dlss_sr")["status"], json!("present"), "{nv}");
+        assert_eq!(card("dlss_sr")["advice"]["value"], json!("Balanced"), "1440p con obiettivo fluidità");
+        assert_eq!(card("reflex")["status"], json!("listed"));
+        assert_eq!(card("frame_generation")["status"], json!("not_found"));
+        assert_eq!(card("multi_frame_generation")["status"], json!("gpu_no"));
+        assert!(card("frame_generation")["advice"].is_null());
+
+        let ov = core.dispatch("nvidia_overview", &json!({})).unwrap();
+        assert_eq!(ov["gpu"]["driver_public"], json!("560.94"));
+        assert_eq!(ov["caps"]["frame_generation"], json!("yes"));
+        assert!(ov["cards"].as_array().unwrap().iter().all(|c| c["status"] != json!("present") && c["advice"].is_null()), "senza un gioco solo informazioni");
+
+        let g = core.dispatch("nvidia_games", &json!({})).unwrap();
+        let games = g["games"].as_array().unwrap();
+        let val = games.iter().find(|x| x["id"] == json!(gid)).unwrap();
+        assert_eq!(val["found"], json!(["dlss_sr"]));
+        assert_eq!(val["listed"], json!(["reflex"]));
+        let alt = games.iter().find(|x| x["name"] == json!("Altro Gioco")).unwrap();
+        assert_eq!(alt["found"], json!([]));
+        assert_eq!(alt["scanned"], json!(true));
+        assert!(core.dispatch("nvidia_overview", &json!({"device_id": "altro"})).is_err(), "solo sul PC locale");
     }
 }

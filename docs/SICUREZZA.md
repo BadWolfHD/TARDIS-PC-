@@ -54,6 +54,14 @@ dalla compilazione (cartella `src-tauri/resources` vuota) e l'app funziona lo st
   NVIDIA non vengono modificati né azzerati. Se l'eseguibile appartiene già a un profilo predefinito il driver rifiuta e
   Cobalto lo dichiara (alternativa: Pannello di controllo NVIDIA). Lo strumento richiede l'amministratore: fino a 3 richieste
   UAC se Cobalto non lo è già. Licenza dello strumento: `LICENZA-NVIDIA-Profile-Inspector.txt` accanto all'eseguibile.
+- **«Ottimizza per questo PC»** orchestra gli stessi tre passaggi (file, scheda video di Windows, profilo NVIDIA): il profilo del
+  driver non è mai preselezionato e il tasto resta spento finché non si spunta la presa d'atto sullo strumento di terze parti.
+  Ogni passaggio ha il suo backup e il suo esito (un errore in uno non nasconde gli altri).
+- **«Ripristina com'era prima»** non cancella nulla: riporta il contenuto originale salvato da Cobalto; se il file è stato cambiato
+  dopo, prima ne salva una copia (backup `rescue`) che resta ripristinabile. Richiede conferma e il gioco chiuso.
+- **Tecnologie NVIDIA**: sola lettura. Cobalto legge i nomi e le versioni delle librerie nella cartella del gioco e li confronta
+  con requisiti e elenchi ufficiali; non scarica, non sostituisce e non modifica DLL, e non scrive chiavi DLSS non verificate.
+  Gli elenchi sono parziali e datati: l'assenza di un gioco o di una libreria non viene mai presentata come «non supportato».
 - Nessuna promessa di FPS: i valori sono prudenti e derivati da regole semplici visibili all'utente.
 
 ## Sicurezza dichiarata, non simulata

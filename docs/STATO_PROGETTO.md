@@ -74,6 +74,13 @@ oscuramento dei nomi nel rapporto) e interfaccia provata in un vero browser con 
   `nvidiaProfileInspector.zip` della release e contenuto dell'archivio. Limiti noti: il profilo NVIDIA non si crea per eseguibili
   già in un profilo predefinito (si dichiara e si indica il Pannello NVIDIA); Steam Cloud/Riot/Epic possono riscrivere i file;
   CS2/LoL: qualità non scritta (significato non verificato); nessuna misura di FPS prima/dopo.
+- **Ripristina com'era prima e tecnologie NVIDIA**: ripristino totale, copia di salvataggio e ricerca delle librerie sono provati con
+  test su file temporanei (Linux). **Mai eseguiti su Windows**: lettura reale della versione dei file DLL (`filever`), riconoscimento
+  del nome della scheda con nomi reali di Windows, ripristino del profilo NVIDIA con UAC. L'elenco Reflex di NVIDIA è una copia del
+  19-12-2026 (la colonna «Reflex Low Latency» della pagina non era leggibile: la lista è quella dei giochi nella tabella ufficiale);
+  l'unico gioco con DLSS attribuito da fonte ufficiale è Fortnite (guida di Epic). Le regole su DLSS (modalità consigliata per
+  risoluzione) sono scelte di Cobalto basate sulle scale di rendering pubblicate da NVIDIA, non misure. La versione 310+ della libreria
+  indica la generazione DLSS 4, non che il gioco usi il modello transformer. Nessun test dell'aspetto su Windows reale.
 
 ## 3. Cosa è implementato (codice presente e coperto da test dove possibile)
 
@@ -92,9 +99,13 @@ Dashboard semplificata (19-12-2026): un voto grande con una frase, categorie die
 tempo reale e dischi; sezioni facoltative scelte in «Personalizza» e ricordate. Finestre di conferma e suggerimenti «?» sono disegnati sul
 <body> (prima potevano finire sotto le schede vicine). Verificati in un browser reale con dati simulati SOLO per la prova di
 impaginazione; l'esito reale su Windows va ancora controllato.
-Impostazioni per gioco (19-12-2026): scheda «Impostazioni per questo PC» in Archiviazione → Giochi (obiettivo fluidità/bilanciato/qualità,
+Impostazioni per gioco (19-12-2026): ora nella pagina di ogni gioco, in «Giochi» (obiettivo fluidità/bilanciato/qualità,
 ragioni dei valori, modifiche ai file riconosciuti con backup e ripristino, scheda dei valori a mano, preferenza GPU di Windows,
 profilo NVIDIA con strumento di terze parti dopo presa d'atto). Vedi `SICUREZZA.md` e `ARCHITETTURA.md`.
+Interfaccia stile Apple, ripristino e NVIDIA (19-12-2026): Home a tessere e menu a gruppi; sezione «Giochi» con pagina per gioco e due
+tasti («Ottimizza per questo PC», «Ripristina com'era prima»); `gametune_restore_all` con copia di salvataggio delle modifiche fatte
+dopo Cobalto; pagina «NVIDIA» e scheda NVIDIA nel gioco (supporto della scheda, librerie DLSS/Reflex trovate nei file del gioco,
+elenco Reflex di NVIDIA, valori consigliati con spiegazione); zip «Cobalto-portatile» (exe + LEGGIMI + licenze) come artefatto della CI.
 Rinomina in Cobalto con logo nuovo e originale (cristallo blu cobalto con linea di battito); eseguibile unico ibrido
 (niente installazione, cartella dati creata da sola accanto all'exe, componenti incorporati).
 Fase 6–7 (parziale): test automatici, script di build, workflow CI, icone generate dal logo originale.

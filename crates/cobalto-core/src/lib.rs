@@ -22,6 +22,7 @@ pub mod oplog;
 pub mod paths;
 pub mod monitor;
 pub mod nvidia;
+pub mod nvtech;
 pub mod optimizer;
 pub mod processes;
 pub mod ps;

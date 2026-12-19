@@ -140,7 +140,7 @@ export interface CleanItemResult { id: string; label: string; ok: boolean; freed
 export interface RestoreStatus { readable: boolean; last_ms: number | null; last_desc: string; count: number | null; error: string | null }
 export interface RestoreOutcome { created: boolean; already_recent: boolean; last_ms: number | null; message: string }
 export interface CleanRun { results: CleanItemResult[]; freed_bytes: number; failed: number; restore?: RestoreOutcome | null }
-export interface CleanGame { id: string; name: string; install_dir: string; launcher: string; custom: boolean; usable: boolean; running: boolean }
+export interface CleanGame { id: string; name: string; install_dir: string; launcher: string; custom: boolean; usable: boolean; running: boolean; tuned: boolean }
 export interface CleanGameScan { game: { id: string; name: string; install_dir: string }; entries: CleanEntry[]; running: string | null }
 export interface Bugcheck { ms: number | null; code: string; params: string[]; name: string; meaning: string; area: string; dump: string }
 export interface CrashReport { scanned_ms: number; days: number; bugchecks: Bugcheck[]; power_losses: number[]; display_resets: number[]; minidumps: { name: string; size: number; ms: number | null }[]; summary: string; note: string; errors: [string, string][] }
@@ -160,7 +160,21 @@ export interface TunePlan {
   plan: { files: TuneFile[]; manual: TuneManual[]; notes: string[] };
   nvidia: { eligible: boolean; reason: string | null; profile: string; exes: string[]; settings: NvSettingInfo[]; is_admin: boolean };
   gpu_pref: { eligible: boolean; reason: string | null; items: { path: string; rel: string; current: number | null; raw: string | null }[] };
-  history: { id: string; ts: number; kind: string; title: string }[];
+  history: { id: string; ts: number; kind: string; title: string; rescue: boolean }[];
+  can_restore_all: boolean;
+  nv_tech: NvTech;
 }
 export interface TuneApplyResult { backup_id: string; files: { path: string; adapter: string; changed: number }[]; restore?: RestoreOutcome | null }
 export interface NvApplyResult { applied: boolean; message: string; profile: string; backup_id: string | null; backup_nip: string; restore?: RestoreOutcome | null }
+
+export interface RestoreAllResult { ok: boolean; steps: { what: string; ok: boolean; message: string }[]; restored: number; rescue_backup_id: string | null }
+
+// ───────── tecnologie NVIDIA ─────────
+export type Tri = "yes" | "no" | "unknown";
+export interface NvCaps { is_nvidia: boolean; generation: string | null; series: number | null; rtx: Tri; dlss_sr: Tri; dlaa: Tri; ray_reconstruction: Tri; frame_generation: Tri; multi_frame_generation: Tri; reflex: Tri }
+export type NvStatus = "gpu_no" | "present" | "listed" | "maybe" | "not_found" | "info";
+export interface NvCard { id: string; name: string; what: string; requirement: string; gpu: Tri; status: NvStatus; evidence: string[]; model: "transformer" | "cnn" | null; advice: { value: string; why: string } | null; where_to_set: string }
+export interface NvSources { reflex_url: string; reflex_date: string; dlss_url: string }
+export interface NvTech { caps: NvCaps; cards: NvCard[]; scan: { done: boolean; truncated: boolean; visited: number }; sources: NvSources }
+export interface NvOverview { gpu: { name: string; vendor: string; vram_gb: number | null; driver_version: string | null; driver_public: string | null; driver_date_ms: number | null }; caps: NvCaps; cards: NvCard[]; sources: NvSources }
+export interface NvGames { nvidia: boolean; games: { id: string; name: string; launcher: string; scanned: boolean; truncated: boolean; found: string[]; listed: string[] }[] }

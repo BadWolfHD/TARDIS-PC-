@@ -1,0 +1,38 @@
+COBALTO - versione portatile
+============================
+
+Cobalto non si installa. Questa cartella contiene tutto quello che serve:
+
+  Cobalto.exe   il programma (dentro ha già gli script e gli strumenti incorporati)
+  LEGGIMI.txt   questa guida
+  Licenze\      le licenze dei componenti di terze parti incorporati
+
+COME SI USA
+1. Estrai TUTTO lo zip in una cartella tua (per esempio sul Desktop o in D:\Programmi\Cobalto).
+   Non aprire Cobalto.exe da dentro lo zip: Windows lo copierebbe in una cartella temporanea e i dati andrebbero persi.
+   Non metterlo in Program Files: lì Cobalto salva i dati in %LOCALAPPDATA%\Cobalto invece che accanto a sé.
+2. Fai doppio clic su Cobalto.exe. Alla prima apertura crea da solo, accanto all'exe, la cartella "Cobalto-dati"
+   (archivio, backup, report, componenti estratti). Non servono permessi di amministratore per partire.
+3. Se Windows SmartScreen dice "app non riconosciuta" (il programma non è firmato digitalmente):
+   Ulteriori informazioni -> Esegui comunque.
+
+COSA SUCCEDE ALLE TUE MODIFICHE
+- Prima di cambiare le impostazioni di un gioco Cobalto salva com'erano. Nella pagina del gioco,
+  "Ripristina com'era prima" le rimette al loro posto.
+- Se dopo Cobalto cambi qualcosa nel gioco e poi ripristini, Cobalto salva prima una copia di quelle tue modifiche.
+- Le modifiche restano in Windows e nei giochi anche se cancelli Cobalto: ripristina PRIMA di cancellare.
+
+COME RIMUOVERLO DEL TUTTO
+Chiudi Cobalto e cancella Cobalto.exe e la cartella Cobalto-dati. Non resta nulla: nessun servizio, nessuna voce
+d'avvio, nessuna voce nell'elenco dei programmi.
+
+PRIVACY
+Tutto resta sul tuo PC. Cobalto non invia dati o telemetria a nessuno. Si collega a internet solo se glielo chiedi
+in modo esplicito (per esempio aprendo un sito ufficiale dal tuo browser).
+
+REQUISITI
+Windows 10 o 11 con Microsoft WebView2 (già presente su Windows 11 e sulla maggior parte dei Windows 10 aggiornati).
+
+STATO ONESTO
+Cobalto è in fase di prova su PC reali: usalo con prudenza su un computer importante e controlla i valori nel gioco
+dopo ogni modifica.

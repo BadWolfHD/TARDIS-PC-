@@ -73,7 +73,7 @@ function Score() {
   const total = Object.values(c.weights).reduce((a, b) => a + b, 0);
   return (
     <>
-      <Notice kind="info" title="Il punteggio è trasparente e configurabile">Cambia pesi e soglie per adattarli al tuo uso. Le categorie senza dati misurabili non contano mai come zero.</Notice>
+      <Notice kind="info" fold title="Il punteggio è trasparente e configurabile">Cambia pesi e soglie per adattarli al tuo uso. Le categorie senza dati misurabili non contano mai come zero.</Notice>
       <div className="grid g2">
         <Card title="Pesi delle categorie" subtitle={`Somma attuale: ${total} (i pesi sono normalizzati automaticamente)`}>
           <div style={{ display: "grid", gap: 10 }}>{(Object.keys(W_LABELS) as (keyof Weights)[]).map((k) => <label key={k} className="field">{W_LABELS[k]}<input type="number" min={0} max={100} step={1} value={c.weights[k]} onChange={(e) => setW(k, Number(e.target.value))} /></label>)}</div>

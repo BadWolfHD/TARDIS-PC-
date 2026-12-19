@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import { GameTune } from "../components/GameTune";
+import { useEffect, useState } from "react";
 import { RestoreOption } from "../components/RestorePoint";
-import { Badge, Btn, Card, Empty, ErrorBox, Loading, Modal, Notice, Tabs } from "../components/ui";
+import { Badge, Btn, Card, Empty, ErrorBox, Loading, Modal, Notice } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
@@ -102,7 +101,7 @@ export function DeepClean() {
   const entries = scan.data?.entries ?? [];
   return (
     <>
-      <Notice kind="info" title="Come funziona">Cobalto elenca solo cartelle che conosce e misura lo spazio reale. Sono preselezionate soltanto le voci sicure; le altre le scegli tu, leggendo l'avvertenza. Non elimina documenti, immagini, download, password, cookie né salvataggi dei giochi.</Notice>
+      <Notice kind="info" fold title="Come funziona">Cobalto elenca solo cartelle che conosce e misura lo spazio reale. Sono preselezionate soltanto le voci sicure; le altre le scegli tu, leggendo l'avvertenza. Non elimina documenti, immagini, download, password, cookie né salvataggi dei giochi.</Notice>
       <Card title="Pulizia profonda di Windows" subtitle="File temporanei, rapporti di errore, cache di Windows Update e dei browser, cache delle schede video e dei launcher." actions={<Btn onClick={scan.reload} busy={scan.loading}>Ricalcola</Btn>}>
         {scan.error && !scan.data ? <ErrorBox error={scan.error} onRetry={scan.reload} /> : !scan.data ? <Loading label="Misuro lo spazio recuperabile (può richiedere qualche secondo)…" /> : entries.length === 0 ? <Empty title="Nulla da pulire">{info?.is_windows ? "Non ho trovato cartelle da pulire." : "La pulizia di Windows è disponibile solo su Windows."}</Empty> : (
           <Checklist entries={entries} isAdmin={scan.data.is_admin} canRestore run={(ids, restore) => call<CleanRun>("clean_run", { ids, confirmed: true, restore_point: restore })} onDone={scan.reload} />
@@ -112,90 +111,29 @@ export function DeepClean() {
   );
 }
 
-export function GameClean() {
-  const games = useCall<CleanGame[]>("clean_games_list", {});
-  const { info } = useApp();
-  const { busy, run } = useAction();
-  const [sel, setSel] = useState<string>("");
-  const [mode, setMode] = useState<"clean" | "tune">("clean");
+/** Pulizia mirata di un solo gioco: solo log, rapporti di crash e cache (per Steam anche gli shader di quel gioco). */
+export function GameCleanFor({ game }: { game: CleanGame }) {
   const [res, setRes] = useState<CleanGameScan | null>(null);
-  const [name, setName] = useState("");
-  const [folder, setFolder] = useState("");
-  const list = games.data ?? [];
-  const cur = list.find((g) => g.id === sel) ?? null;
-
-  /** `keep`: rilegge lo stesso gioco senza far sparire l'elenco (e la finestra con l'esito). */
-  const analyze = (id: string, keep = false) => {
-    setSel(id);
-    if (!keep) setRes(null);
-    return run("gscan", async () => setRes(await call<CleanGameScan>("clean_game_scan", { game_id: id })));
+  const [err, setErr] = useState<string | null>(null);
+  const analyze = async () => {
+    try {
+      setErr(null);
+      setRes(await call<CleanGameScan>("clean_game_scan", { game_id: game.id }));
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
   };
-  /** Sceglie il gioco; l'analisi della pulizia parte solo se è aperta la scheda «Pulizia». */
-  const choose = (id: string) => {
-    setSel(id);
+  useEffect(() => {
     setRes(null);
-    if (mode === "clean") void analyze(id);
-  };
-  const switchMode = (m: "clean" | "tune") => {
-    setMode(m);
-    if (m === "clean" && sel && !res) void analyze(sel);
-  };
-  const add = () =>
-    run("gadd", async () => {
-      const r = await call<{ id: string }>("user_game_add", { name, folder });
-      setName("");
-      setFolder("");
-      await games.reload();
-      choose(r.id);
-    }, "Gioco aggiunto.");
-  const remove = (g: CleanGame) =>
-    run("grem", async () => {
-      await call("user_game_remove", { id: g.id });
-      if (sel === g.id) { setSel(""); setRes(null); }
-      await games.reload();
-    }, "Gioco tolto dall'elenco (i suoi file non sono stati toccati).");
-
-  const detected = useMemo(() => list.filter((g) => !g.custom), [list]);
-  const custom = useMemo(() => list.filter((g) => g.custom), [list]);
-  const gameBtn = (g: CleanGame) => (
-    <div key={g.id} className="row" style={{ gap: 6 }}>
-      <button className={`chip ${sel === g.id ? "on" : ""}`} onClick={() => choose(g.id)} disabled={!g.usable} title={g.usable ? g.install_dir : "Cartella non accettabile o non trovata"}>{g.name}</button>
-      {g.running && <Badge kind="warn" title="Il gioco è aperto">in esecuzione</Badge>}
-      {g.custom && <button className="icon-btn" onClick={() => remove(g)} aria-label={`Togli ${g.name} dall'elenco`} title="Togli dall'elenco (non cancella file)">✕</button>}
-    </div>
-  );
-
+    void analyze();
+  }, [game.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <>
-      <Notice kind="info" title="Pulizia mirata, un gioco alla volta">Scegli un gioco: Cobalto cerca nella sua cartella solo log, rapporti di crash e cache, e (per Steam) gli shader di quel gioco. Salvataggi, configurazioni, mod, profili, screenshot e file del gioco non vengono mai toccati. Il gioco deve essere chiuso.</Notice>
-      <Card title="I tuoi giochi" subtitle="Rilevati da Steam, Epic, GOG, EA e Ubisoft, più quelli che aggiungi tu.">
-        {!games.data ? (games.error ? <ErrorBox error={games.error} onRetry={games.reload} /> : <Loading />) : (
-          <div style={{ display: "grid", gap: 12 }}>
-            {detected.length === 0 && custom.length === 0 && <p className="dim" style={{ margin: 0 }}>{info?.is_windows ? "Nessun gioco rilevato dai launcher: aggiungi la cartella di un gioco qui sotto." : "Il rilevamento dei giochi è disponibile solo su Windows, ma puoi aggiungere una cartella a mano."}</p>}
-            {detected.length > 0 && <div><strong className="sm">Rilevati</strong><div className="row" style={{ marginTop: 6 }}>{detected.map(gameBtn)}</div></div>}
-            {custom.length > 0 && <div><strong className="sm">Aggiunti da te</strong><div className="row" style={{ marginTop: 6 }}>{custom.map(gameBtn)}</div></div>}
-            <div style={{ borderTop: "1px solid var(--border)", paddingTop: 12 }}>
-              <strong className="sm">Aggiungi un gioco</strong>
-              <div className="row" style={{ marginTop: 6 }}>
-                <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome (es. Valorant)" maxLength={60} style={{ width: 200 }} aria-label="Nome del gioco" />
-                <input type="text" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="Cartella del gioco (es. D:\Giochi\NomeGioco)" className="mono" style={{ flex: 1, minWidth: 260 }} aria-label="Cartella del gioco" />
-                <Btn variant="primary" onClick={add} busy={busy === "gadd"} disabled={!name.trim() || !folder.trim()}>Aggiungi e analizza</Btn>
-              </div>
-              <p className="faint sm" style={{ marginBottom: 0 }}>Suggerimento: in Esplora file clicca sulla barra dell'indirizzo della cartella del gioco, copia il percorso e incollalo qui. Cartelle di Windows, di sistema o personali (Documenti, Immagini…) vengono rifiutate.</p>
-            </div>
-          </div>
-        )}
-      </Card>
-      {cur && <Tabs<"clean" | "tune"> value={mode} onChange={switchMode} tabs={[{ id: "clean", label: "Pulizia" }, { id: "tune", label: "Impostazioni per questo PC" }]} />}
-      {cur && mode === "tune" && <GameTune key={cur.id} game={cur} />}
-      {cur && mode === "clean" && (
-        <Card title={`Pulizia di ${cur.name}`} subtitle={<span className="mono">{cur.install_dir}</span>}>
-          {!res ? <Loading label="Analizzo la cartella del gioco…" /> : (
-            <Checklist entries={res.entries} isAdmin={false} canRestore={false} blocked={res.running ? `${cur.name} risulta aperto (${res.running}). Chiudilo e ricalcola.` : null}
-              run={(ids) => call<CleanRun>("clean_game_run", { game_id: cur.id, ids, confirmed: true })} onDone={() => analyze(cur.id, true)} />
-          )}
-        </Card>
+    <Card title={`Pulizia di ${game.name}`} subtitle="Solo log, rapporti di crash e cache. Il gioco deve essere chiuso.">
+      <Notice kind="info" fold title="Cosa non viene mai toccato">Salvataggi, configurazioni, mod, profili, screenshot e file del gioco. Cobalto cerca nella cartella del gioco solo log, rapporti di crash e cache e, per Steam, gli shader di quel gioco.</Notice>
+      {err ? <ErrorBox error={err} onRetry={analyze} /> : !res ? <Loading label="Analizzo la cartella del gioco…" /> : (
+        <Checklist entries={res.entries} isAdmin={false} canRestore={false} blocked={res.running ? `${game.name} risulta aperto (${res.running}). Chiudilo e ricalcola.` : null}
+          run={(ids) => call<CleanRun>("clean_game_run", { game_id: game.id, ids, confirmed: true })} onDone={analyze} />
       )}
-    </>
+    </Card>
   );
 }

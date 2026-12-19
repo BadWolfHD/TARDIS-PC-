@@ -6,14 +6,14 @@ import { call } from "../lib/api";
 import { bytes, duration, freePct, pct, temp } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { InventoryResponse, StorageScan } from "../lib/types";
-import { DeepClean, GameClean } from "./Cleaner";
+import { DeepClean } from "./Cleaner";
 
-type Tab = "overview" | "clean" | "games";
+type Tab = "overview" | "clean";
 
 export default function Storage({ param }: { param?: string }) {
   const { deviceId, isLocal } = useApp();
   const inv = useCall<InventoryResponse>("inventory_get", { device_id: deviceId });
-  const [tab, setTab] = useState<Tab>(param === "clean" || param === "games" ? param : "overview");
+  const [tab, setTab] = useState<Tab>(param === "clean" ? param : "overview");
   const { busy, run } = useAction();
   const [path, setPath] = useState("");
   const [res, setRes] = useState<StorageScan | null>(null);
@@ -23,11 +23,10 @@ export default function Storage({ param }: { param?: string }) {
 
   return (
     <div className="page">
-      <PageHeader title="Archiviazione" subtitle="Stato dei dischi, spazio occupato e pulizia profonda di Windows e dei giochi. L'app non elimina mai file personali." />
-      {isLocal && <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "overview", label: "Panoramica" }, { id: "clean", label: "Pulizia profonda" }, { id: "games", label: "Giochi" }]} />}
+      <PageHeader title="Archiviazione" subtitle="Dischi, spazio occupato e pulizia profonda di Windows." />
+      {isLocal && <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "overview", label: "Panoramica" }, { id: "clean", label: "Pulizia profonda" }]} />}
       {isLocal && tab !== "overview" && <Card><RestorePointBar /></Card>}
       {isLocal && tab === "clean" && <DeepClean />}
-      {isLocal && tab === "games" && <GameClean />}
       {(tab === "overview" || !isLocal) && (<>
       <div className="grid g2">
         <Card title="Volumi" hint="disk_space">
@@ -56,7 +55,7 @@ export default function Storage({ param }: { param?: string }) {
               </div>
             )}
           </Card>
-          <Notice kind="info" title="Vuoi liberare spazio?">Apri «Pulizia profonda» (Windows, browser, cache) o «Giochi» (log e cache dei singoli giochi): ogni voce mostra lo spazio reale e ti chiede conferma.</Notice>
+          <Notice kind="info" fold title="Vuoi liberare spazio?">Apri «Pulizia profonda» per Windows, browser e cache. La pulizia di un singolo gioco è nella pagina del gioco, in «Giochi». Ogni voce mostra lo spazio reale e chiede conferma.</Notice>
         </>
       )}
       <p className="faint sm"><Hint id="hdd_ssd" /> Windows su SSD rende avvio e programmi molto più rapidi.</p>

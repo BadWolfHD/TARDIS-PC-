@@ -5,7 +5,9 @@ use super::*;
 use crate::backup::BackupRecord;
 use crate::gametune::{self, AllowedRoots, Goal, Locations};
 use crate::nvidia;
+use crate::nvtech;
 use crate::tuning::DisplayInfo;
+use std::fs;
 use std::path::Path;
 
 struct TuneCtx {
@@ -54,13 +56,13 @@ impl Core {
     }
 
     /// Backup (non ancora ripristinati) di questo gioco, dal più recente.
-    fn game_backups(&self, game_id: &str) -> Vec<Value> {
+    pub(super) fn game_backups(&self, game_id: &str) -> Vec<Value> {
         self.backups
             .list(&self.local.id, 200)
             .unwrap_or_default()
             .into_iter()
             .filter(|b| b.restored_ms.is_none() && matches!(b.payload["kind"].as_str(), Some("game_files" | "nvidia_profile" | "gpu_pref")) && b.payload["game_id"].as_str() == Some(game_id))
-            .map(|b| json!({ "id": b.id, "ts": b.ts, "kind": b.payload["kind"], "title": b.title }))
+            .map(|b| json!({ "id": b.id, "ts": b.ts, "kind": b.payload["kind"], "title": b.title, "rescue": b.payload["rescue"].as_bool().unwrap_or(false) }))
             .collect()
     }
 
@@ -117,6 +119,8 @@ impl Core {
         } else {
             vec![]
         };
+        let history = self.game_backups(&c.g.id);
+        let can_restore_all = history.iter().any(|h| h["rescue"] != json!(true));
         let gpus: Vec<Value> = self.inventory().map(|i| i.gpus.iter().map(|g| json!({ "name": g.name, "integrated": g.is_integrated })).collect()).unwrap_or_default();
         Ok(json!({
             "game": { "id": c.g.id, "name": c.g.name, "install_dir": c.g.install_dir, "launcher": c.g.launcher, "usable": usable },
@@ -125,8 +129,60 @@ impl Core {
             "targets": c.targets, "plan": c.plan,
             "nvidia": { "eligible": nv_reason.is_none(), "reason": nv_reason, "profile": nvidia::profile_name(&c.g.name), "exes": exes, "settings": sets, "is_admin": self.is_admin },
             "gpu_pref": { "eligible": gp_reason.is_none(), "reason": gp_reason, "items": gp_items },
-            "history": self.game_backups(&c.g.id),
+            "history": history,
+            "can_restore_all": can_restore_all,
+            "nv_tech": self.nv_tech_value(&c.g, usable, &c.pc, c.goal),
         }))
+    }
+
+    /// Tecnologie NVIDIA del gioco: cosa supporta la scheda, cosa c'è davvero nei file del gioco, cosa dicono gli elenchi ufficiali.
+    fn nv_tech_value(&self, g: &GameProfile, usable: bool, pc: &gametune::Pc, goal: Goal) -> Value {
+        let caps = nvtech::gpu_caps(&pc.gpu_name, &pc.gpu_vendor);
+        let scan = if usable && caps.is_nvidia { nvtech::scan_game(Path::new(&g.install_dir)) } else { nvtech::Scan::default() };
+        let versions = nvtech::read_versions(&self.ps, &scan.found);
+        let listed = nvtech::listed_techs(&g.name);
+        let cards = nvtech::techs(&nvtech::TechInput { caps: &caps, has_game: true, scan: &scan, versions: &versions, listed: &listed, goal, width: pc.width, height: pc.height, hz: pc.hz });
+        json!({
+            "caps": caps, "cards": cards,
+            "scan": { "done": usable && caps.is_nvidia, "truncated": scan.truncated, "visited": scan.visited },
+            "sources": { "reflex_url": nvtech::REFLEX_LIST_URL, "reflex_date": nvtech::REFLEX_LIST_DATE, "dlss_url": nvtech::DLSS_URL },
+        })
+    }
+
+    /// Pagina NVIDIA: scheda, driver e cosa può fare, senza guardare un gioco in particolare.
+    pub(super) fn cmd_nvidia_overview(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        let inv = self.inventory()?;
+        let pc = gametune::pc_from(&inv, &[], None);
+        let caps = nvtech::gpu_caps(&pc.gpu_name, &pc.gpu_vendor);
+        let gpu = inv.gpus.iter().find(|g| g.name == pc.gpu_name);
+        let driver = gpu.map(|g| g.driver_version.clone()).filter(|v| !v.is_empty());
+        let cards = nvtech::techs(&nvtech::TechInput { caps: &caps, has_game: false, scan: &nvtech::Scan::default(), versions: &Default::default(), listed: &[], goal: Goal::Balanced, width: pc.width, height: pc.height, hz: pc.hz });
+        Ok(json!({
+            "gpu": { "name": pc.gpu_name, "vendor": pc.gpu_vendor, "vram_gb": pc.vram_gb, "driver_version": driver, "driver_public": driver.as_deref().and_then(nvtech::driver_public_version), "driver_date_ms": gpu.and_then(|g| g.driver_date_ms) },
+            "caps": caps, "cards": cards,
+            "sources": { "reflex_url": nvtech::REFLEX_LIST_URL, "reflex_date": nvtech::REFLEX_LIST_DATE, "dlss_url": nvtech::DLSS_URL },
+        }))
+    }
+
+    /// Cerca le librerie NVIDIA in tutti i giochi trovati (sola lettura, può richiedere qualche secondo).
+    pub(super) fn cmd_nvidia_games(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        let inv = self.inventory()?;
+        let pc = gametune::pc_from(&inv, &[], None);
+        let caps = nvtech::gpu_caps(&pc.gpu_name, &pc.gpu_vendor);
+        let env = self.clean_env();
+        let mut games = vec![];
+        for g in self.game_profiles() {
+            let usable = deepclean::is_safe_game_root(&g.install_dir, &env) && Path::new(&g.install_dir).is_dir();
+            let scan = if usable { nvtech::scan_game(Path::new(&g.install_dir)) } else { nvtech::Scan::default() };
+            let mut techs: Vec<&str> = scan.found.iter().map(|f| f.tech).collect();
+            techs.sort();
+            techs.dedup();
+            let listed: Vec<&str> = nvtech::listed_techs(&g.name).iter().map(|l| l.tech).collect();
+            games.push(json!({ "id": g.id, "name": g.name, "launcher": g.launcher, "scanned": usable, "truncated": scan.truncated, "found": techs, "listed": listed }));
+        }
+        Ok(json!({ "games": games, "nvidia": caps.is_nvidia }))
     }
 
     fn ids_arg(a: &Value, key: &str, max: usize) -> Result<Vec<String>> {
@@ -291,6 +347,129 @@ impl Core {
         }
     }
 
+    /// Riporta il gioco **com'era prima di Cobalto**: annulla, dal più recente al più vecchio, tutte le modifiche ancora attive
+    /// (file, preferenza della scheda video, profilo NVIDIA). Per i file scrive una sola volta il contenuto più vecchio salvato.
+    /// Se un file è stato cambiato dopo Cobalto (dal gioco o da te), prima ne salva una copia di sicurezza ripristinabile.
+    pub(super) fn cmd_gametune_restore_all(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        if !flag(a, "confirmed") {
+            bail!("Serve la conferma esplicita.");
+        }
+        let game_id = s(a, "game_id")?;
+        let g = self.game_profiles().into_iter().find(|g| g.id == game_id).ok_or_else(|| anyhow!("Gioco non trovato."))?;
+        if let Some(p) = self.game_running(&g) {
+            bail!("Chiudi il gioco ({p}) prima di ripristinarlo: lo riscriverebbe all'uscita.");
+        }
+        // Dal più recente al più vecchio; le copie di sicurezza non fanno parte del «com'era prima».
+        let active: Vec<BackupRecord> = self
+            .backups
+            .list(&self.local.id, 500)?
+            .into_iter()
+            .filter(|b| b.restored_ms.is_none() && matches!(b.payload["kind"].as_str(), Some("game_files" | "nvidia_profile" | "gpu_pref")) && b.payload["game_id"].as_str() == Some(game_id) && b.payload["rescue"].as_bool() != Some(true))
+            .collect();
+        if active.is_empty() {
+            bail!("Non ci sono modifiche di Cobalto da annullare per questo gioco.");
+        }
+        let mut steps: Vec<Value> = Vec::new();
+        let mut restored = 0usize;
+        let mut rescue_id: Option<String> = None;
+
+        // ── File del gioco ──
+        let file_backups: Vec<&BackupRecord> = active.iter().filter(|b| b.payload["kind"] == "game_files").collect();
+        if !file_backups.is_empty() {
+            let env = self.clean_env();
+            let loc = Locations { local_app_data: env.local.clone(), steam_roots: games::steam_libraries(&Roots::from_env(self.volume_roots())) };
+            let allowed = AllowedRoots::new(&loc, &g);
+            let jobs = restore_jobs(&file_backups);
+            let res: Result<()> = (|| {
+                // 1) copia di sicurezza di ciò che è cambiato dopo Cobalto (prima di scrivere qualsiasi cosa).
+                let mut rescue_files: Vec<Value> = Vec::new();
+                for j in &jobs {
+                    if let Some((cur, cur_enc)) = fs::read(&j.path).ok().and_then(|b| gametune::decode(&b).ok()) {
+                        if cur != j.written && cur != j.original {
+                            rescue_files.push(json!({ "path": j.path, "adapter": "rescue", "enc": cur_enc.as_str(), "original": cur, "written": j.original, "keys": [] }));
+                        }
+                    }
+                }
+                if !rescue_files.is_empty() {
+                    let title = format!("Copia di sicurezza prima del ripristino di {}", g.name);
+                    let payload = json!({ "kind": "game_files", "game_id": g.id, "game_name": g.name, "install_dir": g.install_dir, "rescue": true, "files": rescue_files });
+                    let id = self.backups.create(&self.local.id, "game_tune_rescue", &title, &payload)?;
+                    self.optimizer.record_with_backup("game_tune_rescue", &title, "applicata", Some(&id), "Versione dei file cambiata dopo Cobalto, salvata prima del ripristino.");
+                    rescue_id = Some(id);
+                }
+                // 2) un solo ripristino per file, con il contenuto più vecchio salvato.
+                for j in &jobs {
+                    gametune::restore_file(&j.path, j.enc, &j.original, &j.written, &allowed)?;
+                }
+                Ok(())
+            })();
+            match res {
+                Ok(()) => {
+                    for b in &file_backups {
+                        self.backups.mark_restored(&b.id)?;
+                        self.optimizer.record_with_backup(&b.action_id, &b.title, "ripristinata", Some(&b.id), "Ripristino completo del gioco.");
+                        restored += 1;
+                    }
+                    let msg = if rescue_id.is_some() { "File riportati com'erano prima di Cobalto. Le versioni che avevi dopo Cobalto sono salvate: puoi rimetterle da «Annulla le modifiche»." } else { "File riportati com'erano prima di Cobalto." };
+                    steps.push(json!({ "what": "files", "ok": true, "message": msg }));
+                }
+                Err(e) => steps.push(json!({ "what": "files", "ok": false, "message": format!("{e:#}") })),
+            }
+        }
+
+        // ── Preferenza della scheda video di Windows (dal più recente al più vecchio) ──
+        let gp: Vec<&BackupRecord> = active.iter().filter(|b| b.payload["kind"] == "gpu_pref").collect();
+        if !gp.is_empty() {
+            let mut ok = true;
+            let mut msg = String::from("Preferenza della scheda video riportata com'era.");
+            for b in &gp {
+                match self.restore_game_backup(b) {
+                    Ok(_) => restored += 1,
+                    Err(e) => {
+                        ok = false;
+                        msg = format!("{e:#}");
+                        break;
+                    }
+                }
+            }
+            steps.push(json!({ "what": "gpu_pref", "ok": ok, "message": msg }));
+        }
+
+        // ── Profilo NVIDIA: basta il backup più vecchio di ogni profilo (contiene lo stato prima di Cobalto) ──
+        let nv: Vec<&BackupRecord> = active.iter().filter(|b| b.payload["kind"] == "nvidia_profile").collect();
+        if !nv.is_empty() {
+            let mut ok = true;
+            let mut msg = String::from("Profilo NVIDIA riportato com'era prima di Cobalto.");
+            for idx in oldest_per_profile(&nv) {
+                let name = nv[idx].payload["profile"].as_str().unwrap_or("").to_string();
+                match self.restore_game_backup(nv[idx]) {
+                    Ok(Some(v)) => {
+                        restored += 1;
+                        if let Some(m) = v["message"].as_str() {
+                            msg = m.to_string();
+                        }
+                        // Gli altri backup dello stesso profilo sono superati dal ripristino del più vecchio.
+                        for b in nv.iter().filter(|b| b.id != nv[idx].id && b.payload["profile"].as_str() == Some(name.as_str())) {
+                            self.backups.mark_restored(&b.id)?;
+                            self.optimizer.record_with_backup(&b.action_id, &b.title, "ripristinata", Some(&b.id), "Incluso nel ripristino completo del gioco.");
+                            restored += 1;
+                        }
+                    }
+                    Ok(None) => {}
+                    Err(e) => {
+                        ok = false;
+                        msg = format!("{e:#}");
+                    }
+                }
+            }
+            steps.push(json!({ "what": "nvidia", "ok": ok, "message": msg }));
+        }
+
+        let all_ok = steps.iter().all(|x| x["ok"] == json!(true));
+        Ok(json!({ "ok": all_ok, "steps": steps, "restored": restored, "rescue_backup_id": rescue_id }))
+    }
+
     /// Ripristino dei backup di questa funzione. `None` se il backup non è di questo tipo (lo gestisce l'ottimizzatore).
     pub(super) fn restore_game_backup(&self, b: &BackupRecord) -> Result<Option<Value>> {
         let kind = b.payload["kind"].as_str().unwrap_or("");
@@ -348,5 +527,74 @@ impl Core {
         self.backups.mark_restored(&b.id)?;
         self.optimizer.record_with_backup(&b.action_id, &b.title, "ripristinata", Some(&b.id), &note);
         Ok(Some(json!({ "ok": true, "action_id": b.action_id, "title": b.title, "message": if note.is_empty() { "Stato precedente ripristinato.".to_string() } else { note }, "backup_id": b.id })))
+    }
+}
+
+/// Un file da riportare indietro: contenuto più vecchio salvato (`original`) e ultimo contenuto scritto da Cobalto (`written`).
+struct RestoreJob {
+    path: PathBuf,
+    enc: gametune::Enc,
+    original: String,
+    written: String,
+}
+
+/// Unisce i backup dei file (dal più recente al più vecchio): per ogni percorso vale il contenuto più vecchio, confrontato con l'ultimo scritto.
+fn restore_jobs(backups_newest_first: &[&BackupRecord]) -> Vec<RestoreJob> {
+    let mut jobs: Vec<RestoreJob> = Vec::new();
+    for b in backups_newest_first {
+        for f in b.payload["files"].as_array().into_iter().flatten() {
+            let (Some(path), Some(enc), Some(orig), Some(written)) = (f["path"].as_str(), gametune::Enc::parse(f["enc"].as_str().unwrap_or("")), f["original"].as_str(), f["written"].as_str()) else { continue };
+            let path = PathBuf::from(path);
+            match jobs.iter_mut().find(|j| j.path == path) {
+                Some(j) => {
+                    j.enc = enc;
+                    j.original = orig.to_string();
+                }
+                None => jobs.push(RestoreJob { path, enc, original: orig.to_string(), written: written.to_string() }),
+            }
+        }
+    }
+    jobs
+}
+
+/// Indici (nell'elenco dal più recente) del backup più vecchio di ciascun profilo NVIDIA.
+fn oldest_per_profile(backups_newest_first: &[&BackupRecord]) -> Vec<usize> {
+    let mut out: Vec<(String, usize)> = Vec::new();
+    for (i, b) in backups_newest_first.iter().enumerate() {
+        let name = b.payload["profile"].as_str().unwrap_or("").to_string();
+        match out.iter_mut().find(|(n, _)| *n == name) {
+            Some(e) => e.1 = i,
+            None => out.push((name, i)),
+        }
+    }
+    out.into_iter().map(|(_, i)| i).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rec(id: &str, payload: Value) -> BackupRecord {
+        BackupRecord { id: id.into(), device_id: "d".into(), ts: 0, action_id: "a".into(), title: "t".into(), payload, restored_ms: None }
+    }
+
+    #[test]
+    fn restore_jobs_keep_the_oldest_original_and_the_latest_written_per_file() {
+        let newest = rec("n", json!({ "files": [{ "path": "/g/a.ini", "enc": "utf8", "original": "B", "written": "C" }, { "path": "/g/b.ini", "enc": "utf8", "original": "x1", "written": "x2" }] }));
+        let oldest = rec("o", json!({ "files": [{ "path": "/g/a.ini", "enc": "utf16le", "original": "A", "written": "B" }] }));
+        let jobs = restore_jobs(&[&newest, &oldest]);
+        assert_eq!(jobs.len(), 2);
+        let a = jobs.iter().find(|j| j.path == PathBuf::from("/g/a.ini")).unwrap();
+        assert_eq!((a.original.as_str(), a.written.as_str(), a.enc.as_str()), ("A", "C", "utf16le"));
+        let b = jobs.iter().find(|j| j.path == PathBuf::from("/g/b.ini")).unwrap();
+        assert_eq!((b.original.as_str(), b.written.as_str()), ("x1", "x2"));
+    }
+
+    #[test]
+    fn only_the_oldest_nvidia_backup_of_each_profile_is_replayed() {
+        let b1 = rec("1", json!({ "profile": "Cobalto - A" }));
+        let b2 = rec("2", json!({ "profile": "Cobalto - B" }));
+        let b3 = rec("3", json!({ "profile": "Cobalto - A" }));
+        assert_eq!(oldest_per_profile(&[&b1, &b2, &b3]), vec![2, 1]);
     }
 }

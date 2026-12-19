@@ -10,7 +10,7 @@ League of Legends) e ottimizzazioni sicure e reversibili. Italiano per primo, te
 
 ## Come si usa: un solo eseguibile, niente installazione
 
-1. Scarica **`Cobalto.exe`** (vedi sotto come ottenerlo) e mettilo dove vuoi: Desktop, una cartella, una chiavetta.
+1. Scarica **`Cobalto-portatile`** (uno zip con `Cobalto.exe`, una guida `LEGGIMI.txt` e le licenze; vedi sotto come ottenerlo), **estrai tutto** in una cartella tua (Desktop, una cartella, una chiavetta) e non aprire l'exe da dentro lo zip.
 2. Fai doppio clic. Alla **prima apertura crea da solo** accanto a sé la cartella `Cobalto-dati` con tutto ciò che
    serve (archivio, backup, report, componenti opzionali). Non servono permessi di amministratore per partire.
 3. Per **rimuoverlo del tutto**: chiudi Cobalto e cancella `Cobalto.exe` e la cartella `Cobalto-dati`. Non resta nulla
@@ -27,7 +27,7 @@ Dettagli utili:
 ## Come ottenere l'eseguibile
 
 **Con GitHub Actions** (consigliato): nel repository apri la scheda *Actions* → l'ultima esecuzione di `build-windows` →
-in fondo, sotto *Artifacts*, scarica **Cobalto-exe-unico** (lo zip contiene `Cobalto.exe`). C'è anche
+in fondo, sotto *Artifacts*, scarica **Cobalto-portatile** (consigliato: `Cobalto.exe` + guida + licenze) oppure **Cobalto-exe-unico** (solo `Cobalto.exe`). C'è anche
 **Cobalto-installer** (`.exe`/`.msi`) per chi preferisce l'installazione.
 
 **A mano**, su Windows con [Node 20](https://nodejs.org), [Rust](https://rustup.rs) e gli *strumenti di compilazione
@@ -58,10 +58,11 @@ Nel browser (senza Tauri) l'interfaccia parla con `devbridge` sulla porta 1421; 
 Windows risultano «non disponibile».
 
 ## Cosa sa fare (in breve)
-- **Dashboard**: un voto, una frase e una lista «Cosa fare ora» (problemi misurati, spazio recuperabile, RAM e schermo non sfruttati, miglioramenti sicuri).
-- **Archiviazione → Pulizia profonda**: file temporanei, rapporti di errore, cache di Windows Update, browser (solo cache), schede video e launcher, con le dimensioni reali e conferma prima di eliminare.
-- **Archiviazione → Giochi**: log, rapporti di crash e cache dei giochi rilevati **o aggiunti da te** (nome + cartella); salvataggi e configurazioni non vengono mai toccati.
-- **Archiviazione → Giochi → Impostazioni per questo PC**: sceglie un gioco e calcola, dal PC analizzato (memoria video, thread della CPU, schermo), le impostazioni video consigliate con il motivo di ognuna. Le **scrive** nei file del gioco solo dove ne riconosce il formato (Unreal `GameUserSettings.ini`, League of Legends `game.cfg`, CS2 `cs2_video.txt`); per gli altri giochi mostra una scheda di valori da inserire a mano. In più: preferenza «alte prestazioni» della scheda video di Windows (con due schede) e, con una scheda NVIDIA, un profilo del driver creato con NVIDIA Profile Inspector (strumento di terze parti, solo dopo una presa d'atto esplicita). Backup prima di scrivere, rilettura dopo, «Ripristina» in Cronologia.
+- **Home** (stile Apple): un voto, una frase, «Cosa fare ora» (massimo 4 righe, ognuna con un solo pulsante) e tessere per ogni sezione. Menu a gruppi: Giochi, Il mio PC, Altro. Le spiegazioni lunghe stanno dietro «ⓘ».
+- **Giochi**: un gioco alla volta (rilevati da Steam/Epic/GOG/EA/Ubisoft/Riot o aggiunti da te). Nella pagina del gioco due tasti grandi:
+  **«Ottimizza per questo PC»** (impostazioni video nei file del gioco, preferenza «alte prestazioni» della scheda video di Windows e, solo se lo spunti e confermi la presa d'atto, un profilo del driver NVIDIA) e **«Ripristina com'era prima»** (rimette il gioco come prima della prima modifica di Cobalto; se dopo avevi cambiato qualcosa ne salva prima una copia). Obiettivo: più fluidità / bilanciato / più qualità, con il motivo di ogni valore. Backup prima di scrivere, rilettura dopo, nessun file cancellato. Scrive solo nei formati che riconosce (Unreal `GameUserSettings.ini`, League of Legends `game.cfg`, CS2 `cs2_video.txt`); per gli altri mostra i valori da inserire a mano.
+- **NVIDIA** (pagina e scheda nel gioco): cosa supporta la tua scheda (DLSS Super Resolution, DLAA, Ray Reconstruction, Frame Generation, Multi Frame Generation, Reflex) secondo i requisiti ufficiali, cosa Cobalto **trova davvero nei file del gioco** (librerie `nvngx_*`/`sl.*` con versione) e cosa dice l'elenco ufficiale NVIDIA Reflex (copiato il 19-12-2026, non completo), con spiegazione di ogni tecnologia e il valore consigliato da impostare nel gioco. Cobalto non sostituisce le librerie DLSS né scrive chiavi non verificate.
+- **Archiviazione → Pulizia profonda**: file temporanei, rapporti di errore, cache di Windows Update, browser (solo cache), schede video e launcher, con le dimensioni reali e conferma prima di eliminare. La pulizia di un singolo gioco (log, crash, cache) è nella scheda «Pulizia» del gioco.
 - **Punto di ripristino** di Windows prima delle modifiche (serve l'amministratore), dettaglio degli **arresti anomali**, controllo della **velocità RAM (XMP/EXPO)** e della **frequenza dello schermo**.
 - **Impostazioni → Privacy e trasparenza → Rapporto di diagnostica**: testo da copiare se qualcosa non funziona (senza nome utente né nome del PC).
 

@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { NAV } from "./nav";
+import { GROUPS, NAV } from "./nav";
 import { Btn, Loading, LocalOnly, Notice, PageHeader, Toasts } from "./components/ui";
 import { useApp, useRoute } from "./lib/store";
 import { ago, dateTime } from "./lib/format";
@@ -9,6 +9,8 @@ const pages: Record<string, LazyExoticComponent<ComponentType<{ param: string }>
   hardware: lazy(() => import("./pages/Hardware")),
   monitor: lazy(() => import("./pages/Monitor")),
   optimizer: lazy(() => import("./pages/Optimizer")),
+  games: lazy(() => import("./pages/Games")),
+  nvidia: lazy(() => import("./pages/Nvidia")),
   gaming: lazy(() => import("./pages/Gaming")),
   lol: lazy(() => import("./pages/Lol")),
   drivers: lazy(() => import("./pages/Drivers")),
@@ -75,17 +77,22 @@ export function App() {
           </div>
         </div>
         <nav className="nav" aria-label="Sezioni">
-          {NAV.map((n) => (
-            <a key={n.id} href={`#/${n.id}`} className={n.id === nav.id ? "active" : ""} aria-current={n.id === nav.id ? "page" : undefined}>
-              {n.icon}
-              {n.label}
-            </a>
+          {GROUPS.map((g) => (
+            <div key={g.id} role="group" aria-label={g.title || "Home"}>
+              {g.title && <div className="nav-title">{g.title}</div>}
+              {NAV.filter((n) => n.group === g.id).map((n) => (
+                <a key={n.id} href={`#/${n.id}`} className={n.id === nav.id ? "active" : ""} aria-current={n.id === nav.id ? "page" : undefined}>
+                  {n.icon}
+                  {n.label}
+                </a>
+              ))}
+            </div>
           ))}
         </nav>
         <div className="side-foot">
           {scanning.length > 0 && <span>Raccolta dati in corso…</span>}
-          <span>{info.is_windows ? (info.is_admin ? "Modalità amministratore" : "Modalità standard (sola lettura)") : "Ambiente non Windows: funzioni di sistema non disponibili"}</span>
-          <span>Versione {info.version} · dati locali, nulla viene inviato</span>
+          <span>{info.is_windows ? (info.is_admin ? "Amministratore" : "Modalità standard") : "Ambiente non Windows"} · v{info.version}</span>
+          <span>Dati solo su questo PC: nulla viene inviato</span>
         </div>
       </aside>
       <main className="main">

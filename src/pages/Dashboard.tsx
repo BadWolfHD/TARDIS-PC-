@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Badge, Bar, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Notice, PageHeader, Stat, StatusBadge, CLASS_LABEL, type Kind } from "../components/ui";
+import { Badge, Bar, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Notice, PageHeader, Stat, StatusBadge, Tile, CLASS_LABEL, type Kind } from "../components/ui";
+import { NAV } from "../nav";
 import { ApplyButton } from "../components/ActionCard";
 import { CrashModal } from "../components/CrashModal";
 import { TuningModal } from "../components/TuningCard";
@@ -9,6 +10,8 @@ import { ago, bytes, DASH, freePct, mb, num, pct, temp } from "../lib/format";
 import { DEFAULT_DASH, useAction, useApp, useCall, useLive } from "../lib/store";
 import { call } from "../lib/api";
 import type { Check, CleanScan, HealthResponse, InventoryResponse, ProcInfo, ScanOutput, TuneItem } from "../lib/types";
+
+const TILES = ["games", "nvidia", "storage", "optimizer", "hardware", "monitor", "drivers", "report", "learn"];
 
 const SECTIONS: { id: string; title: string; text: string; local: boolean }[] = [
   { id: "live", title: "Prestazioni in tempo reale", text: "CPU, RAM, scheda video e temperatura con mini-grafico.", local: true },
@@ -65,7 +68,7 @@ export default function Dashboard() {
   }
   for (const c of possible) todos.push({ key: c.id, tone: "warn", title: c.title, text: c.summary, action: <Btn small onClick={() => setOpen(c)}>Dettagli</Btn> });
   for (const c of infos) todos.push({ key: c.id, tone: "info", title: c.title, text: c.summary, action: <Btn small onClick={() => setOpen(c)}>Dettagli</Btn> });
-  const todoShown = allAtt ? todos : todos.slice(0, 5);
+  const todoShown = allAtt ? todos : todos.slice(0, 4);
   const verdict = !report ? "" : report.total == null ? "Servono più misure per dare un voto: i dati mancanti non contano come problemi." : problems.length === 0 && possible.length === 0 ? "Il PC sta bene: nessun problema misurato." : `${problems.length > 0 ? `${problems.length} ${problems.length === 1 ? "problema misurato" : "problemi misurati"}` : "Nessun problema misurato"}${possible.length > 0 ? `, ${possible.length} ${possible.length === 1 ? "cosa da tenere d'occhio" : "cose da tenere d'occhio"}` : ""}.`;
 
   const saveAnalysis = () =>
@@ -83,7 +86,7 @@ export default function Dashboard() {
   if (health.error && !report && !health.loading) {
     return (
       <div className="page">
-        <PageHeader title="Dashboard" />
+        <PageHeader title="Home" />
         <ErrorBox error={health.error} onRetry={health.reload} />
       </div>
     );
@@ -92,15 +95,9 @@ export default function Dashboard() {
   return (
     <div className="page">
       <PageHeader
-        title="Dashboard"
+        title="Home"
         subtitle={device ? `${device.name}${inventory?.os.caption ? ` · ${inventory.os.caption}` : ""}` : undefined}
-        actions={
-          <>
-            {isLocal && <Btn onClick={refresh} busy={busy === "refresh"}>Aggiorna dati</Btn>}
-            <Btn onClick={() => setShowCustom(true)} title="Scegli cosa mostrare in questa pagina">Personalizza</Btn>
-            {isLocal && <Btn variant="primary" onClick={saveAnalysis} busy={busy === "save"} disabled={!report || report.total == null} title={report?.total == null ? "Servono più dati per salvare un'analisi" : undefined}>Salva questa analisi</Btn>}
-          </>
-        }
+        actions={isLocal && <Btn onClick={refresh} busy={busy === "refresh"}>Aggiorna dati</Btn>}
       />
       {!isLocal && <Notice kind="info" title="PC importato (sola lettura)">Stai vedendo l'ultima analisi salvata nel pacchetto, non dati in tempo reale.</Notice>}
 
@@ -142,7 +139,7 @@ export default function Dashboard() {
           )}
         </Card>
 
-        <Card title="Cosa fare ora" subtitle={todos.length === 0 ? undefined : "Dal più importante. Ogni riga ha un solo pulsante."} actions={isLocal && <a className="chip" href="#/optimizer">Tutti gli interventi</a>}>
+        <Card title="Cosa fare ora" actions={isLocal && <a className="chip" href="#/optimizer">Tutti gli interventi</a>}>
           {!report ? <Loading /> : todos.length === 0 ? (
             <Empty title="Niente da fare">{report.coverage_pct < 100 ? `Alcune misure non erano disponibili (${100 - report.coverage_pct}%): non contano come problemi.` : "Nessun problema e nessun consiglio da segnalare."}</Empty>
           ) : (
@@ -154,10 +151,17 @@ export default function Dashboard() {
                   <div className="todo-act">{t.action}</div>
                 </div>
               ))}
-              {todos.length > 5 && <button className="chip" style={{ justifySelf: "start" }} onClick={() => setAllAtt(!allAtt)}>{allAtt ? "Mostra meno" : `Mostra altri ${todos.length - 5}`}</button>}
+              {todos.length > 4 && <button className="chip" style={{ justifySelf: "start" }} onClick={() => setAllAtt(!allAtt)}>{allAtt ? "Mostra meno" : `Mostra altri ${todos.length - 4}`}</button>}
             </div>
           )}
         </Card>
+      </div>
+
+      <h2 className="sec-title">Esplora</h2>
+      <div className="tile-grid">
+        {NAV.filter((n) => TILES.includes(n.id) && (isLocal || !n.localOnly)).sort((x, y) => TILES.indexOf(x.id) - TILES.indexOf(y.id)).map((n) => (
+          <Tile key={n.id} href={`#/${n.id}`} icon={n.icon} title={n.label} text={n.blurb} />
+        ))}
       </div>
 
       {isLocal && show("live") && (
@@ -212,13 +216,19 @@ export default function Dashboard() {
           <button className="chip" onClick={() => setShowUnavail(true)}>Vedi quali</button>
         </p>
       )}
-      {report && <p className="faint sm">Analisi calcolata {ago(report.generated_ms)}.</p>}
+      {report && (
+        <div className="row" style={{ gap: 10 }}>
+          <span className="faint sm">Analisi calcolata {ago(report.generated_ms)}.</span>
+          {isLocal && <button className="chip" onClick={saveAnalysis} disabled={report.total == null || busy === "save"} title={report.total == null ? "Servono più dati per salvare un'analisi" : "Salva questa analisi nello storico del PC"}>Salva questa analisi</button>}
+          <button className="chip" onClick={() => setShowCustom(true)} title="Scegli cosa mostrare in questa pagina">Personalizza</button>
+        </div>
+      )}
 
       {open && <CheckModal check={open} onClose={() => setOpen(null)} onCrash={isLocal && info?.is_windows && open.id === "hw_crashes" ? () => { setOpen(null); setCrash(true); } : undefined} />}
       {crash && <CrashModal onClose={() => setCrash(false)} />}
       {tuneOpen && <TuningModal item={tuneOpen} onClose={() => setTune(null)} />}
       {showCustom && (
-        <Modal title="Personalizza la Dashboard" onClose={() => setShowCustom(false)} footer={<>
+        <Modal title="Personalizza la Home" onClose={() => setShowCustom(false)} footer={<>
           <Btn onClick={() => setDashSections(DEFAULT_DASH)}>Ripristina predefiniti</Btn>
           <Btn variant="primary" onClick={() => setShowCustom(false)}>Fatto</Btn>
         </>}>

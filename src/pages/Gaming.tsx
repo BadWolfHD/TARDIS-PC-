@@ -50,7 +50,7 @@ export default function Gaming() {
 
   return (
     <div className="page">
-      <PageHeader title="Gaming Center" subtitle="Rileva i giochi, misura FPS e frame time reali durante una partita e spiega, con prove, perché gli FPS calano." actions={<a className="btn ghost" href="#/storage/games" title="Log, rapporti di crash e cache di un singolo gioco">Pulizia dei giochi</a>} />
+      <PageHeader title="Prestazioni di gioco" subtitle="Misura FPS e frame time reali durante una partita e spiega, con prove, perché calano." actions={<a className="btn ghost" href="#/games" title="Impostazioni, NVIDIA e pulizia di ogni gioco">I miei giochi</a>} />
       {info && !info.presentmon.available && (
         <Notice kind="warn" title="PresentMon non incluso: niente FPS">
           {info.presentmon.note} Le sessioni registreranno comunque carico, temperature e memoria, ma gli FPS e il frame time non saranno misurati. <Hint id="presentmon" />{" "}

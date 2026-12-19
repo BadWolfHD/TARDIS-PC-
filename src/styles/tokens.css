@@ -1,55 +1,59 @@
 /* Cobalto – design tokens. Tema scuro di default, chiaro opzionale (attributo data-theme). */
 :root,
 :root[data-theme="dark"] {
-  --bg-0: #060b1a;
-  --bg-1: #0a1226;
-  --bg-2: #0f1a36;
-  --surface: rgba(18, 30, 62, 0.62);
-  --surface-strong: rgba(24, 40, 82, 0.82);
-  --pop-bg: #16254c;
-  --border: rgba(120, 160, 255, 0.16);
-  --border-strong: rgba(120, 160, 255, 0.34);
-  --text: #e8efff;
-  --text-dim: #9fb2d9;
-  --text-faint: #6b7fae;
-  --accent: #3b82ff;
-  --accent-2: #38bdf8;
-  --accent-soft: rgba(59, 130, 255, 0.18);
-  --ok: #34d399;
-  --info: #60a5fa;
-  --warn: #fbbf24;
-  --crit: #f87171;
-  --na: #8da0c8;
-  --shadow: 0 10px 40px rgba(0, 8, 30, 0.45);
-  --radius: 14px;
-  --radius-sm: 9px;
-  --blur: saturate(140%) blur(14px);
-  --font: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  --bg-0: #0b0b0d;
+  --bg-1: #1c1c1e;
+  --bg-2: #232326;
+  --surface: rgba(28, 28, 30, 0.88);
+  --surface-strong: #2c2c2e;
+  --pop-bg: #2c2c2e;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --text: #f5f5f7;
+  --text-dim: #a1a1a6;
+  --text-faint: #8a8a90;
+  --accent: #0a84ff;
+  --accent-2: #64b5ff;
+  --accent-soft: rgba(10, 132, 255, 0.16);
+  --ok: #30d158;
+  --info: #64b5ff;
+  --warn: #ffd60a;
+  --crit: #ff6961;
+  --na: #98989d;
+  --seg-bg: rgba(118, 118, 128, 0.24);
+  --seg-on: #636366;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 28px rgba(0, 0, 0, 0.28);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --blur: saturate(160%) blur(20px);
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --mono: "SF Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
   --ease: cubic-bezier(0.22, 0.8, 0.2, 1);
 }
 
 :root[data-theme="light"] {
-  --bg-0: #eef3ff;
-  --bg-1: #f6f9ff;
+  --bg-0: #f5f5f7;
+  --bg-1: #ffffff;
   --bg-2: #ffffff;
-  --surface: rgba(255, 255, 255, 0.72);
-  --surface-strong: rgba(255, 255, 255, 0.92);
+  --surface: rgba(255, 255, 255, 0.92);
+  --surface-strong: #ffffff;
   --pop-bg: #ffffff;
-  --border: rgba(30, 64, 175, 0.14);
-  --border-strong: rgba(30, 64, 175, 0.32);
-  --text: #0c1a3d;
-  --text-dim: #3d5088;
-  --text-faint: #6c7ba8;
-  --accent: #1d5bff;
-  --accent-2: #0284c7;
-  --accent-soft: rgba(29, 91, 255, 0.12);
-  --ok: #059669;
-  --info: #2563eb;
-  --warn: #b45309;
-  --crit: #dc2626;
-  --na: #64748b;
-  --shadow: 0 10px 30px rgba(30, 64, 175, 0.12);
+  --border: rgba(0, 0, 0, 0.09);
+  --border-strong: rgba(0, 0, 0, 0.24);
+  --text: #1d1d1f;
+  --text-dim: #5f5f66;
+  --text-faint: #6e6e73;
+  --accent: #0071e3;
+  --accent-2: #0062c4;
+  --accent-soft: rgba(0, 113, 227, 0.1);
+  --ok: #1e7a34;
+  --info: #0062c4;
+  --warn: #9a5200;
+  --crit: #c4001a;
+  --na: #6e6e73;
+  --seg-bg: rgba(118, 118, 128, 0.12);
+  --seg-on: #ffffff;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.06);
 }
 
 * {
@@ -66,10 +70,10 @@ body,
 body {
   font-family: var(--font);
   color: var(--text);
-  background: radial-gradient(1200px 700px at 12% -10%, rgba(59, 130, 255, 0.22), transparent 60%),
-    radial-gradient(900px 600px at 100% 0%, rgba(56, 189, 248, 0.12), transparent 55%), var(--bg-0);
-  font-size: 14px;
-  line-height: 1.45;
+  background: var(--bg-0);
+  font-size: 15px;
+  line-height: 1.47;
+  letter-spacing: -0.003em;
   -webkit-font-smoothing: antialiased;
 }
 

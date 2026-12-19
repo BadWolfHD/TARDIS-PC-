@@ -1,73 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { call } from "../lib/api";
 import { dateTime } from "../lib/format";
-import { useAction, useApp, useCall } from "../lib/store";
-import type { CleanGame, NvApplyResult, TuneApplyResult, TuneChange, TunePlan } from "../lib/types";
+import { useAction } from "../lib/store";
+import type { NvApplyResult, TuneApplyResult, TuneChange, TunePlan } from "../lib/types";
 import { RestoreOption } from "./RestorePoint";
-import { Badge, Btn, Card, ErrorBox, Loading, Modal, Notice } from "./ui";
+import { Badge, Btn, Card, Modal, Notice } from "./ui";
 
-const GOALS: { id: string; label: string; text: string }[] = [
+export const GOALS: { id: string; label: string; text: string }[] = [
   { id: "fluidity", label: "Più fluidità", text: "Meno ritardo ai comandi: effetti e ombre più bassi, VSync spenta." },
   { id: "balanced", label: "Bilanciato", text: "Scelta prudente: qualità alta ma non al massimo, VSync spenta." },
   { id: "quality", label: "Più qualità", text: "Usa tutta la fascia stimata e attiva la VSync." },
 ];
-const LEVEL = ["Basso", "Medio", "Alto", "Molto alto"];
+export const LEVEL = ["Basso", "Medio", "Alto", "Molto alto"];
 const PREF = (n: number | null): string => (n === 2 ? "alte prestazioni" : n === 1 ? "risparmio energetico" : "decide Windows");
 
-/** Impostazioni video consigliate per il PC analizzato, scritte nei file del gioco con backup e ripristino. */
-export function GameTune({ game }: { game: CleanGame }) {
-  const { info } = useApp();
-  const [goal, setGoal] = useState("balanced");
-  const [display, setDisplay] = useState("");
-  const plan = useCall<TunePlan>("gametune_plan", { game_id: game.id, goal, display: display || undefined });
-  const p = plan.data;
-  return (
-    <>
-      <Notice kind="info" title="Come funziona">Cobalto calcola i valori dal tuo PC (memoria video, thread della CPU, schermo) con regole semplici che vedi qui sotto, e li scrive nei file del gioco solo dove riconosce il formato. Non promette FPS: sono impostazioni prudenti e reversibili. Prima di scrivere salva l'originale; il gioco deve essere chiuso.</Notice>
-      <Card title={`Impostazioni per questo PC · ${game.name}`} subtitle="Scegli l'obiettivo: cambia i valori consigliati e il perché di ognuno.">
-        <div className="row" style={{ gap: 6 }} role="group" aria-label="Obiettivo">
-          {GOALS.map((g) => <button key={g.id} className={`chip ${goal === g.id ? "on" : ""}`} onClick={() => setGoal(g.id)}>{g.label}</button>)}
-        </div>
-        <p className="dim sm" style={{ marginBottom: 0 }}>{GOALS.find((g) => g.id === goal)?.text}</p>
-        {!p ? (plan.error ? <ErrorBox error={plan.error} onRetry={plan.reload} /> : <Loading label="Leggo il tuo PC e i file del gioco…" />) : (
-          <>
-            <div style={{ borderTop: "1px solid var(--border)", marginTop: 12, paddingTop: 12, display: "grid", gap: 4 }}>
-              <strong>Il tuo PC</strong>
-              <span className="sm">Scheda video: {p.pc.gpu_name || "non rilevata"}{p.pc.vram_gb ? ` · ${Math.round(p.pc.vram_gb)} GB` : " · memoria non rilevata"}{p.pc.integrated ? " · integrata" : ""}</span>
-              <span className="sm">CPU: {p.pc.cpu_threads ? `${p.pc.cpu_threads} thread` : "thread non rilevati"}{p.pc.ram_gb ? ` · RAM ${Math.round(p.pc.ram_gb)} GB` : ""}{p.pc.laptop ? " · portatile" : ""}</span>
-              <span className="sm">Schermo: {p.pc.width ? `${p.pc.display_name ? p.pc.display_name + " · " : ""}${p.pc.width}×${p.pc.height} a ${p.pc.hz_current || "?"} Hz${p.pc.hz > p.pc.hz_current ? ` (supporta ${p.pc.hz} Hz)` : ""}` : "non rilevato"}</span>
-              {p.display_error && <span className="faint sm">Lettura dello schermo non riuscita: {p.display_error}</span>}
-              {p.displays.length > 1 && (
-                <label className="sm">Schermo da usare:{" "}
-                  <select value={display || p.pc.display_device} onChange={(e) => setDisplay(e.target.value)} aria-label="Schermo da usare">
-                    {p.displays.map((d) => <option key={d.device} value={d.device}>{d.name || d.device} · {d.w}×{d.h} {d.hz} Hz</option>)}
-                  </select>
-                </label>
-              )}
-            </div>
-            <details style={{ marginTop: 12 }}>
-              <summary><strong>Perché questi valori</strong> <span className="dim sm">· Texture {LEVEL[p.targets.tex_level]} · Ombre/effetti {LEVEL[p.targets.gpu_level]} · Voci CPU {LEVEL[p.targets.cpu_level]}{p.targets.fps_cap ? ` · ${p.targets.fps_cap} FPS` : ""}</span></summary>
-              <ul className="mini-list">{p.targets.reasons.map((r) => <li key={r.topic}><strong>{r.topic}:</strong> <span className="dim">{r.text}</span></li>)}</ul>
-            </details>
-          </>
-        )}
-      </Card>
-      {p && (
-        <>
-          {p.running && <Notice kind="warn" title="Il gioco è aperto">{game.name} risulta in esecuzione ({p.running}). Chiudilo prima di applicare: lo riscriverebbe all'uscita e le modifiche andrebbero perse.</Notice>}
-          <FilesCard p={p} onDone={plan.reload} />
-          <ManualCard p={p} />
-          <NvidiaCard p={p} onDone={plan.reload} />
-          <GpuPrefCard p={p} onDone={plan.reload} />
-          <HistoryCard p={p} onDone={plan.reload} />
-          {!info?.is_windows && <p className="faint sm">Fuori da Windows questa scheda è solo dimostrativa: i file dei giochi si trovano e si scrivono soltanto su Windows.</p>}
-        </>
-      )}
-    </>
-  );
-}
-
-function FilesCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
+export function FilesCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
   const files = p.plan.files;
   const all = useMemo(() => files.flatMap((f) => f.changes), [files]);
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -117,7 +64,7 @@ function FilesCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
       )}
       {confirm && (
         <Modal title="Confermi le modifiche ai file del gioco?" wide onClose={() => setConfirm(false)} footer={<><Btn onClick={() => setConfirm(false)}>Annulla</Btn><Btn variant="primary" busy={busy === "tune"} onClick={go}>Scrivi nei file</Btn></>}>
-          <Notice kind="info" title="Cosa succede">Cobalto salva il contenuto originale, modifica solo le righe elencate, rilegge il file per controllare e, se qualcosa non torna, rimette l'originale. Puoi annullare dalla sezione «Annulla le modifiche» o dalla Cronologia.</Notice>
+          <Notice kind="info" fold title="Cosa succede">Cobalto salva il contenuto originale, modifica solo le righe elencate, rilegge il file per controllare e, se qualcosa non torna, rimette l'originale. Puoi annullare dalla sezione «Annulla le modifiche» o dalla Cronologia.</Notice>
           {files.filter((f) => f.changes.some((c) => sel.has(c.id))).map((f) => (
             <div key={f.id}><strong>{f.adapter_label}</strong><ul className="mini-list">{f.changes.filter((c) => sel.has(c.id)).map((c) => <li key={c.id}>{c.label}: <span className="mono">{c.current ?? "—"} → {c.recommended}</span></li>)}</ul></div>
           ))}
@@ -135,7 +82,7 @@ function FilesCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
   );
 }
 
-function ManualCard({ p }: { p: TunePlan }) {
+export function ManualCard({ p }: { p: TunePlan }) {
   return (
     <Card title="Valori da impostare a mano" subtitle="Per le voci che Cobalto non scrive (o per giochi di cui non riconosce i file): sono gli stessi valori del calcolo.">
       <details open={p.plan.files.length === 0}>
@@ -147,7 +94,7 @@ function ManualCard({ p }: { p: TunePlan }) {
   );
 }
 
-function NvidiaCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
+export function NvidiaCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
   const nv = p.nvidia;
   const [keys, setKeys] = useState<Set<string>>(new Set());
   const [exes, setExes] = useState<Set<string>>(new Set());
@@ -204,7 +151,7 @@ function NvidiaCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
   );
 }
 
-function GpuPrefCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
+export function GpuPrefCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
   const gp = p.gpu_pref;
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState(false);
@@ -236,7 +183,7 @@ function GpuPrefCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
   );
 }
 
-function HistoryCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
+export function HistoryCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
   const [id, setId] = useState<string | null>(null);
   const { busy, run } = useAction();
   if (p.history.length === 0) return null;
