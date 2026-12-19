@@ -52,6 +52,11 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: ./scripts/fetch-presentmon.ps1
+      # Strumento di terze parti (MIT) per il profilo del driver NVIDIA: incorporato, versione fissata, impronta verificata.
+      - name: NVIDIA Profile Inspector (opzionale)
+        continue-on-error: true
+        shell: pwsh
+        run: ./scripts/fetch-nvidia-profile-inspector.ps1
 
       - run: npm ci
       - name: Icone dal logo originale

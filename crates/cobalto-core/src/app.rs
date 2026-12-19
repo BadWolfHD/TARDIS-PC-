@@ -3,6 +3,8 @@
 
 use crate::backup::BackupStore;
 use crate::crashes::CrashReport;
+mod gamecmds;
+
 use crate::deepclean::{self, GameProfile, UserGame};
 use crate::diagnostics;
 use crate::db::{now_ms, Db};
@@ -65,6 +67,8 @@ pub struct Core {
     pub is_admin: bool,
     sidecar: Mutex<Option<std::process::Child>>,
     state: Mutex<State>,
+    /// Impronta SHA-256 di NVIDIA Profile Inspector incorporata in Cobalto (non quella scritta su disco).
+    npi_sha: Mutex<Option<String>>,
 }
 
 fn s<'a>(a: &'a Value, k: &str) -> Result<&'a str> {
@@ -109,6 +113,8 @@ impl Core {
         let paths = Paths::resolve(None)?;
         let report = crate::components::extract(&paths.tools_dir, embedded);
         let core = Self::open_paths(paths)?;
+        let sha = embedded.iter().find(|e| e.path == format!("{}/{}", crate::nvidia::TOOL_DIR, crate::nvidia::TOOL_SHA_FILE)).and_then(|e| std::str::from_utf8(e.bytes).ok()).map(|t| t.split_whitespace().next().unwrap_or("").to_lowercase()).filter(|t| t.len() == 64 && t.chars().all(|c| c.is_ascii_hexdigit()));
+        *core.npi_sha.lock().unwrap_or_else(|e| e.into_inner()) = sha;
         if !report.written.is_empty() {
             core.log.info("sistema", &format!("Componenti preparati nella cartella dati: {}.", report.written.join(", ")));
         }
@@ -167,7 +173,7 @@ impl Core {
             monitor.set_hardware_hints(i.gpus.clone(), i.cpu.max_mhz);
         }
         log.info("sistema", &format!("Cobalto {APP_VERSION} avviato (amministratore: {})", if is_admin { "sì" } else { "no" }));
-        let core = Arc::new(Core { paths, db, log, ps, hub, monitor, devices, backups, optimizer, recorder, local, is_admin, sidecar: Mutex::new(sidecar), state: Mutex::new(State { inv: snap, ..Default::default() }) });
+        let core = Arc::new(Core { paths, db, log, ps, hub, monitor, devices, backups, optimizer, recorder, local, is_admin, sidecar: Mutex::new(sidecar), state: Mutex::new(State { inv: snap, ..Default::default() }), npi_sha: Mutex::new(None) });
         Ok(core)
     }
 
@@ -549,8 +555,18 @@ impl Core {
             }
             "optimizer_restore" => {
                 self.require_local(a)?;
-                Ok(serde_json::to_value(self.optimizer.restore(s(a, "backup_id")?)?)?)
+                let id = s(a, "backup_id")?;
+                if let Some(b) = self.backups.get(id)? {
+                    if let Some(r) = self.restore_game_backup(&b)? {
+                        return Ok(r);
+                    }
+                }
+                Ok(serde_json::to_value(self.optimizer.restore(id)?)?)
             }
+            "gametune_plan" => self.cmd_gametune_plan(a),
+            "gametune_apply" => self.cmd_gametune_apply(a),
+            "nvidia_apply" => self.cmd_nvidia_apply(a),
+            "gpu_pref_apply" => self.cmd_gpu_pref_apply(a),
             "optimizer_history" => Ok(json!(self.optimizer.history(a["limit"].as_u64().unwrap_or(100) as usize)?)),
             "backups_list" => Ok(serde_json::to_value(self.backups.list(&self.local.id, 200)?)?),
             "close_process" => {
@@ -887,7 +903,7 @@ impl Core {
             "scripts_list" => Ok(json!([
                 scripts::INVENTORY, scripts::PROBE, scripts::STABILITY, scripts::DRIVERS, scripts::WINUPDATE, scripts::STARTUP, scripts::APPS, scripts::SERVICES,
                 scripts::ACT_REGISTRY, scripts::ACT_STARTUP, scripts::ACT_SERVICE, scripts::ACT_POWER, scripts::ACT_GROUP, scripts::FILEVER, scripts::STEAMREQ,
-                scripts::ACT_CLEAN, scripts::ACT_RESTOREPOINT, scripts::CRASHES, scripts::DISPLAYS
+                scripts::ACT_CLEAN, scripts::ACT_RESTOREPOINT, scripts::CRASHES, scripts::DISPLAYS, scripts::ACT_NVIDIA, scripts::ACT_GPUPREF
             ]
             .iter()
             .map(|x| json!({ "name": x.name, "description": x.description, "body": x.body, "modifies_system": x.name.starts_with("act_") }))
@@ -1005,6 +1021,67 @@ mod tests {
         assert!(list.as_array().unwrap().iter().any(|g| g["id"] == json!("custom:mio-gioco") && g["custom"] == json!(true)));
         assert!(core.dispatch("user_game_remove", &json!({"id": "custom:mio-gioco"})).is_ok());
         assert!(core.dispatch("user_game_remove", &json!({"id": "custom:mio-gioco"})).is_err());
+    }
+
+    #[test]
+    fn game_settings_flow_plan_apply_history_and_restore_through_the_commands() {
+        use crate::model::{GpuInfo, Inventory};
+        let d = tempfile::tempdir().unwrap();
+        let local = d.path().join("Local");
+        crate::paths::TEST_LOCAL_APP_DATA.with(|c| *c.borrow_mut() = Some(local.clone()));
+        let cfgdir = local.join("ExampleGame").join("Saved").join("Config").join("WindowsClient");
+        std::fs::create_dir_all(&cfgdir).unwrap();
+        let ini = cfgdir.join("GameUserSettings.ini");
+        let original = "[/Script/Engine.GameUserSettings]\r\nbUseVSync=True\r\nResolutionSizeX=1280\r\nResolutionSizeY=720\r\nFrameRateLimit=60.000000\r\n\r\n[ScalabilityGroups]\r\nsg.ShadowQuality=3\r\nsg.TextureQuality=3\r\n";
+        std::fs::write(&ini, original).unwrap();
+        let game = d.path().join("Giochi").join("Example");
+        std::fs::create_dir_all(&game).unwrap();
+        std::fs::write(game.join("ExampleGame-Win64-Shipping.exe"), b"x").unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        let mut inv = Inventory::default();
+        inv.gpus = vec![GpuInfo { name: "Scheda".into(), vendor: "NVIDIA".into(), is_integrated: Some(false), vram_bytes: Some(8 << 30), h_res: Some(2560), v_res: Some(1440), refresh_hz: Some(144), ..Default::default() }];
+        inv.cpu.threads = Some(12);
+        core.st().inv = Some(inv);
+        let add = core.dispatch("user_game_add", &json!({"name": "Example Game", "folder": game.to_str().unwrap()})).unwrap();
+        let gid = add["id"].as_str().unwrap().to_string();
+
+        let plan = core.dispatch("gametune_plan", &json!({"game_id": gid, "goal": "balanced"})).unwrap();
+        let files = plan["plan"]["files"].as_array().unwrap();
+        assert_eq!(files.len(), 1, "{plan}");
+        let changes = files[0]["changes"].as_array().unwrap();
+        assert!(changes.iter().any(|c| c["key"] == "ResolutionSizeX" && c["recommended"] == "2560" && c["current"] == "1280"));
+        let ids: Vec<String> = changes.iter().map(|c| c["id"].as_str().unwrap().to_string()).collect();
+        assert_eq!(plan["nvidia"]["eligible"], json!(false), "senza lo strumento incorporato non è disponibile");
+        assert_eq!(plan["gpu_pref"]["eligible"], json!(false));
+        assert!(plan["plan"]["manual"].as_array().unwrap().len() >= 5);
+        assert!(plan["history"].as_array().unwrap().is_empty());
+        assert!(core.dispatch("gametune_plan", &json!({"game_id": gid, "goal": "turbo"})).is_err());
+
+        // Prima della conferma e con identificatori inventati non cambia nulla.
+        assert!(core.dispatch("gametune_apply", &json!({"game_id": gid, "goal": "balanced", "ids": ids})).is_err());
+        assert!(core.dispatch("gametune_apply", &json!({"game_id": gid, "goal": "balanced", "ids": ["zzzz:ResolutionSizeX"], "confirmed": true})).is_err());
+        assert!(core.dispatch("gametune_apply", &json!({"game_id": gid, "goal": "balanced", "ids": [], "confirmed": true})).is_err());
+        assert_eq!(std::fs::read_to_string(&ini).unwrap(), original);
+
+        let r = core.dispatch("gametune_apply", &json!({"game_id": gid, "goal": "balanced", "ids": ids, "confirmed": true})).unwrap();
+        let backup_id = r["backup_id"].as_str().unwrap().to_string();
+        let now = std::fs::read_to_string(&ini).unwrap();
+        assert!(now.contains("ResolutionSizeX=2560") && now.contains("FrameRateLimit=144.000000") && now.contains("bUseVSync=False"));
+        assert!(now.contains("\r\n[ScalabilityGroups]\r\n"), "struttura e terminatori di riga intatti");
+
+        let hist = core.dispatch("optimizer_history", &json!({})).unwrap();
+        assert!(hist.as_array().unwrap().iter().any(|h| h["action_id"] == "game_tune" && h["status"] == "applicata" && h["backup_id"] == json!(backup_id)));
+        let plan2 = core.dispatch("gametune_plan", &json!({"game_id": gid, "goal": "balanced"})).unwrap();
+        assert_eq!(plan2["history"].as_array().unwrap().len(), 1);
+        assert!(plan2["plan"]["files"][0]["changes"].as_array().unwrap().is_empty(), "ora è tutto già al valore consigliato");
+
+        // Ripristino dallo stesso pulsante della cronologia.
+        let rr = core.dispatch("optimizer_restore", &json!({"backup_id": backup_id})).unwrap();
+        assert_eq!(rr["ok"], json!(true));
+        assert_eq!(std::fs::read_to_string(&ini).unwrap(), original);
+        assert!(core.dispatch("optimizer_restore", &json!({"backup_id": backup_id})).is_err(), "un backup si ripristina una sola volta");
+        assert!(core.dispatch("gametune_plan", &json!({"game_id": gid})).unwrap()["history"].as_array().unwrap().is_empty());
+        crate::paths::TEST_LOCAL_APP_DATA.with(|c| *c.borrow_mut() = None);
     }
 
     #[test]

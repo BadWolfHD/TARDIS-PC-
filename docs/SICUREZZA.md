@@ -34,6 +34,28 @@ prima dell'uso. Alcuni antivirus possono segnalare con più sospetto un eseguibi
 usato da LibreHardwareMonitor per leggere i sensori è talvolta segnalato: se succede, i componenti si possono togliere
 dalla compilazione (cartella `src-tauri/resources` vuota) e l'app funziona lo stesso, dichiarando cosa manca.
 
+## Impostazioni per gioco e profilo NVIDIA
+- **File dei giochi**: Cobalto cambia soltanto il *valore* di chiavi che esistono già in `GameUserSettings.ini` (Unreal),
+  `game.cfg` (League of Legends) e `cs2_video.txt` (CS2), cercati in posizioni fisse (cartella del gioco, `%LOCALAPPDATA%`,
+  `Steam\userdata`). Prima di scrivere salva l'originale nell'archivio dei backup, scrive in modo atomico, rilegge il file
+  e, se una riga diversa da quelle previste è cambiata, rimette l'originale. Rifiuta file di sola lettura, collegamenti e
+  percorsi fuori dalle cartelle ammesse. Il gioco deve essere chiuso. Non scrive chiavi di cui non è verificato il significato
+  (es. qualità di CS2, `PersistedSettings.json` di LoL) e non tocca salvataggi, account o altre impostazioni.
+- **Scheda video di Windows**: scrive un solo valore (`GpuPreference=2;`) in
+  `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` per gli eseguibili del gioco (come Impostazioni → Schermo → Grafica),
+  salva il valore precedente, lo rilegge e lo ripristina da Cronologia. Solo con almeno due schede video.
+- **Profilo del driver NVIDIA** (strumento di terze parti): usa **NVIDIA Profile Inspector** di Orbmu2k (licenza MIT,
+  *non* è software NVIDIA), versione fissata (3.0.2.3), incorporato nell'eseguibile al momento della compilazione, con
+  l'impronta SHA-256 dello zip fissata in `scripts/npi.expected.sha256` e l'impronta dell'eseguibile incorporata in Cobalto
+  e ricontrollata a ogni uso (senza impronta, o con eseguibile diverso, rifiuta). Nessun download a runtime. Serve la
+  presa d'atto esplicita dell'utente. Crea soltanto un profilo nuovo «Cobalto - <gioco>» con due impostazioni
+  (`PREFERRED_PSTATE`, `PRERENDERLIMIT`, ID verificati nel codice dello strumento); prima esporta i profili personalizzati
+  esistenti (backup `.nip`), dopo riesporta e controlla che il profilo sia davvero nel driver. I profili predefiniti di
+  NVIDIA non vengono modificati né azzerati. Se l'eseguibile appartiene già a un profilo predefinito il driver rifiuta e
+  Cobalto lo dichiara (alternativa: Pannello di controllo NVIDIA). Lo strumento richiede l'amministratore: fino a 3 richieste
+  UAC se Cobalto non lo è già. Licenza dello strumento: `LICENZA-NVIDIA-Profile-Inspector.txt` accanto all'eseguibile.
+- Nessuna promessa di FPS: i valori sono prudenti e derivati da regole semplici visibili all'utente.
+
 ## Sicurezza dichiarata, non simulata
 L'app **non** offre antivirus, firewall o scansioni proprie. Legge lo stato reale di Microsoft Defender, firewall, UAC,
 Secure Boot e Windows Update e lo spiega; se non riesce a leggerlo dice «non disponibile».

@@ -66,6 +66,15 @@ oscuramento dei nomi nel rapporto) e interfaccia provata in un vero browser con 
 - **Pulizia dei giochi**: le cartelle di log/cache cercate per nome (`Logs`, `Cache`, `ShaderCache`, `Crashes`…) e
   `%LOCALAPPDATA%\<Gioco>\Saved\…` (stile Unreal) non sono state provate su giochi reali.
 
+- **Impostazioni per gioco** (`gametune`, `nvidia`, `act_nvidia.ps1`, `act_gpupref.ps1`): la logica Rust è provata con test
+  (scrittura/rilettura/ripristino su file temporanei, formati e codifiche, driver finto) e l'interfaccia in un browser con
+  risposte simulate. **Mai eseguito su Windows**: lettura/scrittura reale dei file di Fortnite/Valorant/LoL/CS2 (percorsi e nomi
+  delle chiavi sono dalla documentazione e dai formati noti, non confrontati con un'installazione), registro delle preferenze
+  GPU, avvio di NVIDIA Profile Inspector con UAC (`-exportCustomized`, `-silentImport -replaceImport`), nome dell'asset
+  `nvidiaProfileInspector.zip` della release e contenuto dell'archivio. Limiti noti: il profilo NVIDIA non si crea per eseguibili
+  già in un profilo predefinito (si dichiara e si indica il Pannello NVIDIA); Steam Cloud/Riot/Epic possono riscrivere i file;
+  CS2/LoL: qualità non scritta (significato non verificato); nessuna misura di FPS prima/dopo.
+
 ## 3. Cosa è implementato (codice presente e coperto da test dove possibile)
 
 Fase 1–2: architettura, design system (token scuro/chiaro, componenti, grafici SVG propri), 11 sezioni della barra
@@ -83,6 +92,9 @@ Dashboard semplificata (19-12-2026): un voto grande con una frase, categorie die
 tempo reale e dischi; sezioni facoltative scelte in «Personalizza» e ricordate. Finestre di conferma e suggerimenti «?» sono disegnati sul
 <body> (prima potevano finire sotto le schede vicine). Verificati in un browser reale con dati simulati SOLO per la prova di
 impaginazione; l'esito reale su Windows va ancora controllato.
+Impostazioni per gioco (19-12-2026): scheda «Impostazioni per questo PC» in Archiviazione → Giochi (obiettivo fluidità/bilanciato/qualità,
+ragioni dei valori, modifiche ai file riconosciuti con backup e ripristino, scheda dei valori a mano, preferenza GPU di Windows,
+profilo NVIDIA con strumento di terze parti dopo presa d'atto). Vedi `SICUREZZA.md` e `ARCHITETTURA.md`.
 Rinomina in Cobalto con logo nuovo e originale (cristallo blu cobalto con linea di battito); eseguibile unico ibrido
 (niente installazione, cartella dati creata da sola accanto all'exe, componenti incorporati).
 Fase 6–7 (parziale): test automatici, script di build, workflow CI, icone generate dal logo originale.
@@ -105,4 +117,7 @@ Secure Boot, Windows Update). Dettagli in `SICUREZZA.md`.
 3. Compilare il sidecar sensori e verificare le temperature con un altro strumento (es. HWiNFO).
 4. Registrare una sessione di gioco con PresentMon e verificare i tempi dei frame.
 5. (Fatto) L'impronta SHA-256 di PresentMon 2.3.1 è fissata in `scripts/presentmon.expected.sha256`; va aggiornata a ogni cambio di versione.
-6. Firma del codice dell'installer (senza firma Windows SmartScreen mostrerà un avviso).
+6. Fissare l'impronta SHA-256 di NVIDIA Profile Inspector 3.0.2.3 in `scripts/npi.expected.sha256` (la CI la stampa nel passo
+   «NVIDIA Profile Inspector (opzionale)»; confrontarla con una fonte indipendente) e provare su un PC con scheda NVIDIA la
+   creazione del profilo e il «Ripristina».
+7. Firma del codice dell'installer (senza firma Windows SmartScreen mostrerà un avviso).

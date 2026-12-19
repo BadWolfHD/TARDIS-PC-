@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
+import { GameTune } from "../components/GameTune";
 import { RestoreOption } from "../components/RestorePoint";
-import { Badge, Btn, Card, Empty, ErrorBox, Loading, Modal, Notice } from "../components/ui";
+import { Badge, Btn, Card, Empty, ErrorBox, Loading, Modal, Notice, Tabs } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
@@ -116,6 +117,7 @@ export function GameClean() {
   const { info } = useApp();
   const { busy, run } = useAction();
   const [sel, setSel] = useState<string>("");
+  const [mode, setMode] = useState<"clean" | "tune">("clean");
   const [res, setRes] = useState<CleanGameScan | null>(null);
   const [name, setName] = useState("");
   const [folder, setFolder] = useState("");
@@ -128,13 +130,23 @@ export function GameClean() {
     if (!keep) setRes(null);
     return run("gscan", async () => setRes(await call<CleanGameScan>("clean_game_scan", { game_id: id })));
   };
+  /** Sceglie il gioco; l'analisi della pulizia parte solo se è aperta la scheda «Pulizia». */
+  const choose = (id: string) => {
+    setSel(id);
+    setRes(null);
+    if (mode === "clean") void analyze(id);
+  };
+  const switchMode = (m: "clean" | "tune") => {
+    setMode(m);
+    if (m === "clean" && sel && !res) void analyze(sel);
+  };
   const add = () =>
     run("gadd", async () => {
       const r = await call<{ id: string }>("user_game_add", { name, folder });
       setName("");
       setFolder("");
       await games.reload();
-      await analyze(r.id);
+      choose(r.id);
     }, "Gioco aggiunto.");
   const remove = (g: CleanGame) =>
     run("grem", async () => {
@@ -147,7 +159,7 @@ export function GameClean() {
   const custom = useMemo(() => list.filter((g) => g.custom), [list]);
   const gameBtn = (g: CleanGame) => (
     <div key={g.id} className="row" style={{ gap: 6 }}>
-      <button className={`chip ${sel === g.id ? "on" : ""}`} onClick={() => analyze(g.id)} disabled={!g.usable} title={g.usable ? g.install_dir : "Cartella non accettabile o non trovata"}>{g.name}</button>
+      <button className={`chip ${sel === g.id ? "on" : ""}`} onClick={() => choose(g.id)} disabled={!g.usable} title={g.usable ? g.install_dir : "Cartella non accettabile o non trovata"}>{g.name}</button>
       {g.running && <Badge kind="warn" title="Il gioco è aperto">in esecuzione</Badge>}
       {g.custom && <button className="icon-btn" onClick={() => remove(g)} aria-label={`Togli ${g.name} dall'elenco`} title="Togli dall'elenco (non cancella file)">✕</button>}
     </div>
@@ -174,7 +186,9 @@ export function GameClean() {
           </div>
         )}
       </Card>
-      {cur && (
+      {cur && <Tabs<"clean" | "tune"> value={mode} onChange={switchMode} tabs={[{ id: "clean", label: "Pulizia" }, { id: "tune", label: "Impostazioni per questo PC" }]} />}
+      {cur && mode === "tune" && <GameTune key={cur.id} game={cur} />}
+      {cur && mode === "clean" && (
         <Card title={`Pulizia di ${cur.name}`} subtitle={<span className="mono">{cur.install_dir}</span>}>
           {!res ? <Loading label="Analizzo la cartella del gioco…" /> : (
             <Checklist entries={res.entries} isAdmin={false} canRestore={false} blocked={res.running ? `${cur.name} risulta aperto (${res.running}). Chiudilo e ricalcola.` : null}

@@ -55,6 +55,8 @@ pub mod scripts {
     script!(ACT_RESTOREPOINT, "act_restorepoint", true, "Punto di ripristino di Windows: lettura dell'ultimo e creazione di uno nuovo");
     script!(CRASHES, "crashes", true, "Dettaglio degli arresti anomali dal registro eventi (sola lettura)");
     script!(DISPLAYS, "displays", true, "Schermi collegati e frequenze di aggiornamento supportate (sola lettura)");
+    script!(ACT_NVIDIA, "act_nvidia", true, "NVIDIA Profile Inspector (strumento di terze parti incorporato, verificato con SHA-256): esporta i profili personalizzati del driver o importa il profilo «Cobalto - gioco». Richiede l'amministratore");
+    script!(ACT_GPUPREF, "act_gpupref", true, "Preferenza della scheda video per programma di Windows (registro dell'utente, solo il valore del programma indicato)");
     script!(STEAMREQ, "steamreq", true, "Requisiti di sistema di un gioco da Steam (rete, solo con consenso esplicito)");
 }
 

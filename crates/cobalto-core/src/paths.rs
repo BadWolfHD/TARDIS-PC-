@@ -142,7 +142,19 @@ pub fn user_temp() -> PathBuf {
     std::env::temp_dir()
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Solo nei test: sostituisce `%LOCALAPPDATA%` per il thread corrente, senza toccare l'ambiente condiviso.
+    pub static TEST_LOCAL_APP_DATA: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
 pub fn local_app_data() -> Option<PathBuf> {
+    #[cfg(test)]
+    {
+        if let Some(p) = TEST_LOCAL_APP_DATA.with(|c| c.borrow().clone()) {
+            return Some(p);
+        }
+    }
     env_path("LOCALAPPDATA")
 }
 

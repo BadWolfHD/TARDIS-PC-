@@ -145,3 +145,22 @@ export interface CleanGameScan { game: { id: string; name: string; install_dir: 
 export interface Bugcheck { ms: number | null; code: string; params: string[]; name: string; meaning: string; area: string; dump: string }
 export interface CrashReport { scanned_ms: number; days: number; bugchecks: Bugcheck[]; power_losses: number[]; display_resets: number[]; minidumps: { name: string; size: number; ms: number | null }[]; summary: string; note: string; errors: [string, string][] }
 export interface TuneItem { id: string; title: string; state: "ok" | "suggest" | "info" | "unavailable"; summary: string; evidence: string[]; steps: string[]; setting: string | null }
+
+// ───────── impostazioni consigliate per gioco ─────────
+export interface TuneChange { id: string; key: string; label: string; current: string | null; recommended: string; reason: string; selected: boolean }
+export interface TuneFile { id: string; adapter: string; adapter_label: string; path: string; changes: TuneChange[]; unchanged: number; notes: string[]; blocked: string | null }
+export interface TuneManual { label: string; value: string; why: string }
+export interface TunePc { gpu_name: string; gpu_vendor: string; vram_gb: number | null; integrated: boolean; gpu_count: number; cpu_threads: number | null; ram_gb: number | null; laptop: boolean | null; width: number; height: number; hz: number; hz_current: number; display_name: string; display_device: string }
+export interface NvSettingInfo { key: string; id: number; name: string; value: number; value_label: string; why: string; caution: string | null; selected: boolean }
+export interface TunePlan {
+  game: { id: string; name: string; install_dir: string; launcher: string; usable: boolean };
+  running: string | null; goal: string; pc: TunePc; gpus: { name: string; integrated: boolean | null }[];
+  displays: { device: string; name: string; w: number; h: number; hz: number; rates: number[]; max_any: number }[]; display_error: string | null;
+  targets: { width: number; height: number; fps_cap: number; vsync: boolean; gpu_level: number; cpu_level: number; tex_level: number; reasons: { topic: string; text: string }[] };
+  plan: { files: TuneFile[]; manual: TuneManual[]; notes: string[] };
+  nvidia: { eligible: boolean; reason: string | null; profile: string; exes: string[]; settings: NvSettingInfo[]; is_admin: boolean };
+  gpu_pref: { eligible: boolean; reason: string | null; items: { path: string; rel: string; current: number | null; raw: string | null }[] };
+  history: { id: string; ts: number; kind: string; title: string }[];
+}
+export interface TuneApplyResult { backup_id: string; files: { path: string; adapter: string; changed: number }[]; restore?: RestoreOutcome | null }
+export interface NvApplyResult { applied: boolean; message: string; profile: string; backup_id: string | null; backup_nip: string; restore?: RestoreOutcome | null }

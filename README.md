@@ -61,6 +61,7 @@ Windows risultano «non disponibile».
 - **Dashboard**: un voto, una frase e una lista «Cosa fare ora» (problemi misurati, spazio recuperabile, RAM e schermo non sfruttati, miglioramenti sicuri).
 - **Archiviazione → Pulizia profonda**: file temporanei, rapporti di errore, cache di Windows Update, browser (solo cache), schede video e launcher, con le dimensioni reali e conferma prima di eliminare.
 - **Archiviazione → Giochi**: log, rapporti di crash e cache dei giochi rilevati **o aggiunti da te** (nome + cartella); salvataggi e configurazioni non vengono mai toccati.
+- **Archiviazione → Giochi → Impostazioni per questo PC**: sceglie un gioco e calcola, dal PC analizzato (memoria video, thread della CPU, schermo), le impostazioni video consigliate con il motivo di ognuna. Le **scrive** nei file del gioco solo dove ne riconosce il formato (Unreal `GameUserSettings.ini`, League of Legends `game.cfg`, CS2 `cs2_video.txt`); per gli altri giochi mostra una scheda di valori da inserire a mano. In più: preferenza «alte prestazioni» della scheda video di Windows (con due schede) e, con una scheda NVIDIA, un profilo del driver creato con NVIDIA Profile Inspector (strumento di terze parti, solo dopo una presa d'atto esplicita). Backup prima di scrivere, rilettura dopo, «Ripristina» in Cronologia.
 - **Punto di ripristino** di Windows prima delle modifiche (serve l'amministratore), dettaglio degli **arresti anomali**, controllo della **velocità RAM (XMP/EXPO)** e della **frequenza dello schermo**.
 - **Impostazioni → Privacy e trasparenza → Rapporto di diagnostica**: testo da copiare se qualcosa non funziona (senza nome utente né nome del PC).
 
@@ -70,6 +71,6 @@ Windows risultano «non disponibile».
 - `docs/SICUREZZA.md` – privacy, modifiche al sistema, privilegi
 - `sidecar/README.md` – componente opzionale per le temperature
 
-Il logo è originale (un cristallo blu cobalto con una linea di battito). PresentMon (MIT) e LibreHardwareMonitor
-(MPL-2.0) sono componenti di terzi, scaricati/compilati a parte e incorporati nell'eseguibile al momento della
+Il logo è originale (un cristallo blu cobalto con una linea di battito). PresentMon (MIT), LibreHardwareMonitor
+(MPL-2.0) e NVIDIA Profile Inspector (MIT, di Orbmu2k; non è un prodotto NVIDIA) sono componenti di terzi, scaricati/compilati a parte e incorporati nell'eseguibile al momento della
 compilazione: non sono nel repository.

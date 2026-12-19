@@ -142,6 +142,11 @@ impl Optimizer {
         self.record(action_id, title, status, None, details);
     }
 
+    /// Registra nella cronologia un'operazione fatta fuori dall'ottimizzatore ma con un backup ripristinabile.
+    pub fn record_with_backup(&self, action_id: &str, title: &str, status: &str, backup_id: Option<&str>, details: &str) {
+        self.record(action_id, title, status, backup_id, details);
+    }
+
     fn record(&self, action_id: &str, title: &str, status: &str, backup_id: Option<&str>, details: &str) {
         let ts = now_ms();
         let _ = self.db.with(|c| {

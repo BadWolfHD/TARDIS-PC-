@@ -91,3 +91,20 @@ Ripiego su `%LOCALAPPDATA%\Cobalto` (e report in Documenti) quando l'eseguibile 
   `tuning` confronta velocità dichiarata/effettiva della RAM e frequenza dello schermo con quelle supportate. Nessuno dei
   due modifica il sistema.
 - `diagnostics` produce un rapporto di testo copiabile, con nome utente e nome del PC oscurati.
+
+## Impostazioni per gioco (19-12-2026)
+
+- `gametune` (puro, senza Windows): `pc_from` riassume il PC (scheda video con più memoria, thread, schermo), `recommend`
+  applica regole a fasce (memoria video → livello di texture/qualità, CPU → voci legate alla CPU, risoluzione 4K abbassa di un
+  livello, limite FPS = frequenza dello schermo) e restituisce anche le **ragioni**; `plan` cerca i file noti del gioco
+  (Unreal, LoL, CS2) e confronta valore attuale e consigliato. `prepare`/`write_verified`/`restore_file` scrivono con
+  controlli (solo le righe previste cambiano, scrittura atomica, rilettura, ripristino automatico).
+- `nvidia`: impostazioni del profilo, generazione/lettura dei file `.nip`, verifica dell'eseguibile con SHA-256, gestione della
+  preferenza GPU di Windows. Tutto passa per il trait `Runner` (script `act_nvidia.ps1`, `act_gpupref.ps1`), quindi i test usano
+  un driver finto.
+- `app/gamecmds.rs`: comandi `gametune_plan`, `gametune_apply`, `nvidia_apply`, `gpu_pref_apply`. Ogni modifica crea un backup
+  (tipi `game_files`, `nvidia_profile`, `gpu_pref`) **prima** di scrivere; `optimizer_restore` li ripristina (History e scheda del gioco).
+- Strumento NVIDIA: `scripts/fetch-nvidia-profile-inspector.ps1` lo scarica a compilazione in `src-tauri/resources/nvidiaprofileinspector/`
+  (passo opzionale della CI); `build.rs`/`embed.rs` lo incorporano e `components::extract` lo scrive in `<dati>/tools/…` al primo avvio.
+- Interfaccia: `src/components/GameTune.tsx`, scheda «Impostazioni per questo PC» in Archiviazione → Giochi.
+

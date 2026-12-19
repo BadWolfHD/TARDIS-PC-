@@ -3,4 +3,5 @@ I file messi qui prima di `tauri build` vengono incorporati nell'eseguibile Coba
 nella cartella dati accanto all'eseguibile (Cobalto-dati\tools):
   - PresentMon.exe (+ presentmon.sha256)  -> misura FPS e frametime (scripts/fetch-presentmon.ps1)
   - sensors\CobaltoSensori.exe (+ DLL)    -> sensori avanzati (temperatura CPU); richiede amministratore
+  - nvidiaprofileinspector\          -> NVIDIA Profile Inspector (terze parti, MIT) per il profilo del driver (scripts/fetch-nvidia-profile-inspector.ps1)
 Se mancano, Cobalto lo dichiara nell'interfaccia e funziona comunque con le sole funzioni disponibili.
