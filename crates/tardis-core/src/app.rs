@@ -429,6 +429,7 @@ impl Core {
                     "theme" => matches!(v, "dark" | "light"),
                     "monitor_window" => matches!(v, "300" | "900" | "3600" | "0"),
                     "steam_requirements_optin" | "learn_hints" => matches!(v, "0" | "1"),
+                    "dashboard_sections" => v.len() <= 64 && v.split(',').all(|x| matches!(x, "improve" | "live" | "disks" | "procs" | "unavail" | "none")),
                     _ => false,
                 };
                 if !ok {
@@ -652,6 +653,19 @@ mod tests {
         assert!(!allowed_url("https://nvidia.com:8080/"));
         assert!(!allowed_url("file:///C:/Windows/System32/cmd.exe"));
         assert!(!allowed_url("javascript:alert(1)"));
+    }
+
+    #[test]
+    fn dashboard_sections_setting_accepts_only_known_sections() {
+        let d = tempfile::tempdir().unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        let set = |v: &str| core.dispatch("settings_set", &json!({"key": "dashboard_sections", "value": v}));
+        assert!(set("improve,disks").is_ok());
+        assert!(set("none").is_ok());
+        assert!(set("improve,<script>").is_err());
+        assert!(set("improve,improve,improve,improve,improve,improve,improve,improve,improve,improve").is_err());
+        let s = core.dispatch("settings_get", &json!({})).unwrap();
+        assert_eq!(s["dashboard_sections"], json!("none"));
     }
 
     #[test]

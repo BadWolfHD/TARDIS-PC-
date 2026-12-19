@@ -52,6 +52,11 @@ Fase 4–5: Optimizer a livelli A/B/C/D (con backup prima della modifica, ripris
 pulizia sicura, processi con classificazione, Archiviazione, Driver & Windows Update, stabilità (WHEA, arresti
 anomali), Gaming Center, registratore di sessioni, League of Legends (diagnosi con evidenze e assistente di
 riparazione progressivo), report di salute in HTML stampabile/PDF, registro di tutti i comandi eseguiti.
+Dashboard snella (19-12-2026): punteggio + categorie, «Cosa richiede attenzione» (un solo elenco), prestazioni in tempo reale,
+«Miglioramenti rapidi» (azioni sicure A/B con la stessa conferma e lo stesso backup del PC Optimizer), dischi; sezioni
+facoltative scelte dall'utente in «Personalizza» e ricordate. Finestre di conferma e suggerimenti «?» sono disegnati sul
+<body> (prima potevano finire sotto le schede vicine). Verificati in un browser reale con dati simulati SOLO per la prova di
+impaginazione; l'esito reale su Windows va ancora controllato.
 Fase 6–7 (parziale): test automatici, script di build, workflow CI, icone generate dal logo originale.
 
 ## 4. Regole di sicurezza rispettate dal codice (impegni del brief)

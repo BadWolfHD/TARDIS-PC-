@@ -3,6 +3,9 @@ import { call, onSample } from "./api";
 import type { AppInfo, Device, LiveSample } from "./types";
 
 export type ToastKind = "ok" | "err" | "info";
+/** Sezioni facoltative della Dashboard attive di default (la Dashboard è volutamente snella). */
+export const DEFAULT_DASH = ["improve", "live", "disks", "unavail"];
+
 export interface Toast { id: number; kind: ToastKind; text: string }
 
 interface AppCtx {
@@ -19,6 +22,9 @@ interface AppCtx {
   setTheme: (t: "dark" | "light") => void;
   hints: boolean;
   setHints: (v: boolean) => void;
+  /** Sezioni facoltative mostrate nella Dashboard (id: improve, live, disks, procs, unavail). */
+  dashSections: string[];
+  setDashSections: (v: string[]) => void;
   steamOptIn: boolean;
   setSteamOptIn: (v: boolean) => void;
   toast: (text: string, kind?: ToastKind) => void;
@@ -61,6 +67,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [deviceId, setDeviceIdState] = useState<string>("");
   const [theme, setThemeState] = useState<"dark" | "light">((lsGet("tardis.theme") as "dark" | "light") || "dark");
   const [hints, setHintsState] = useState(true);
+  const [dashSections, setDashState] = useState<string[]>(DEFAULT_DASH);
   const [steamOptIn, setSteamState] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [live, setLive] = useState<LiveSample | null>(null);
@@ -99,6 +106,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       .then((s) => {
         if (s.theme === "light" || s.theme === "dark") setThemeState(s.theme);
         setHintsState(s.learn_hints !== "0");
+        if (s.dashboard_sections) setDashState(s.dashboard_sections === "none" ? [] : s.dashboard_sections.split(","));
         setSteamState(s.steam_requirements_optin === "1");
       })
       .catch(() => undefined);
@@ -154,6 +162,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     [persist],
   );
+  const setDashSections = useCallback(
+    (v: string[]) => {
+      setDashState(v);
+      persist("dashboard_sections", v.length ? v.join(",") : "none");
+    },
+    [persist],
+  );
   const setSteamOptIn = useCallback(
     (v: boolean) => {
       setSteamState(v);
@@ -165,8 +180,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const device = devices.find((d) => d.id === deviceId);
   const isLocal = !!info && deviceId === info.local_device_id;
   const value = useMemo<AppCtx>(
-    () => ({ info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, setTheme, hints, setHints, steamOptIn, setSteamOptIn, toast, toasts, dismissToast, tzOffsetMin: -new Date().getTimezoneOffset() }),
-    [info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, setTheme, hints, setHints, steamOptIn, setSteamOptIn, toast, toasts, dismissToast],
+    () => ({ info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, setTheme, hints, setHints, dashSections, setDashSections, steamOptIn, setSteamOptIn, toast, toasts, dismissToast, tzOffsetMin: -new Date().getTimezoneOffset() }),
+    [info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, setTheme, hints, setHints, dashSections, setDashSections, steamOptIn, setSteamOptIn, toast, toasts, dismissToast],
   );
   const liveValue = useMemo(() => ({ live, buf }), [live, buf]);
   return (

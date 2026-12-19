@@ -6,6 +6,7 @@
   --bg-2: #0f1a36;
   --surface: rgba(18, 30, 62, 0.62);
   --surface-strong: rgba(24, 40, 82, 0.82);
+  --pop-bg: #16254c;
   --border: rgba(120, 160, 255, 0.16);
   --border-strong: rgba(120, 160, 255, 0.34);
   --text: #e8efff;
@@ -34,6 +35,7 @@
   --bg-2: #ffffff;
   --surface: rgba(255, 255, 255, 0.72);
   --surface-strong: rgba(255, 255, 255, 0.92);
+  --pop-bg: #ffffff;
   --border: rgba(30, 64, 175, 0.14);
   --border-strong: rgba(30, 64, 175, 0.32);
   --text: #0c1a3d;

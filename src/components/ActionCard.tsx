@@ -18,15 +18,14 @@ const STATE: Record<ActionInfo["state"], { label: string; kind: Kind }> = {
   unavailable: { label: "Non disponibile", kind: "na" },
 };
 
-export function ActionCard({ a, onDone }: { a: ActionInfo; onDone: () => void }) {
+/** Conferma → applicazione → esito di una azione dell'Optimizer. Condiviso da PC Optimizer e dalla Dashboard. */
+function useApply(a: ActionInfo, onDone: () => void) {
   const { info } = useApp();
-  const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [understood, setUnderstood] = useState(false);
   const [result, setResult] = useState<ApplyOutcome | null>(null);
   const { busy, run } = useAction();
   const t = TIER[a.tier] ?? TIER.B;
-  const s = STATE[a.state];
   const needsAdmin = a.requires_admin && !info?.is_admin;
   const strong = a.tier === "C" || a.tier === "D" || !a.reversible;
 
@@ -38,28 +37,13 @@ export function ActionCard({ a, onDone }: { a: ActionInfo; onDone: () => void })
       onDone();
     }
   };
+  const start = () => {
+    setUnderstood(false);
+    setConfirm(true);
+  };
 
-  return (
-    <Card className="action">
-      <div className="row">
-        <span className={`tier ${a.tier}`} title={`Livello ${a.tier}: ${t.label}`}>{a.tier}</span>
-        <strong style={{ flex: 1, minWidth: 200 }}>{a.title}</strong>
-        <Badge kind={t.kind}>{t.label}</Badge>
-        <Badge kind={s.kind}>{s.label}</Badge>
-        {a.state === "applicable" && <Btn variant="primary" small onClick={() => { setUnderstood(false); setConfirm(true); }}>Applica…</Btn>}
-      </div>
-      <p className="dim" style={{ margin: 0 }}>{a.state === "applicable" || a.state === "info" ? a.problem : a.state_reason || a.problem}</p>
-      {a.evidence.length > 0 && <ul className="mini-list sm">{a.evidence.slice(0, 4).map((e, i) => <li key={i}>{e}</li>)}</ul>}
-      <div className="row">
-        <button className="chip" onClick={() => setOpen(!open)}>{open ? "Nascondi dettagli" : "Dettagli completi"}</button>
-        {a.estimated_bytes != null && <Badge kind="info">circa {bytes(a.estimated_bytes)} recuperabili</Badge>}
-        {a.requires_admin && <Badge kind="warn">richiede amministratore</Badge>}
-        {a.requires_restart && <Badge kind="info">serve un riavvio</Badge>}
-        <Badge kind={a.reversible ? "ok" : "warn"}>{a.reversible ? "annullabile" : "non annullabile"}</Badge>
-        {a.state_reason && a.state !== "applicable" && <span className="faint sm">{a.state_reason}</span>}
-      </div>
-      {open && <Details a={a} />}
-
+  const modals = (
+    <>
       {confirm && (
         <Modal title={a.title} wide onClose={() => setConfirm(false)} footer={<>
           <Btn onClick={() => setConfirm(false)}>Annulla</Btn>
@@ -81,7 +65,57 @@ export function ActionCard({ a, onDone }: { a: ActionInfo; onDone: () => void })
           {result.requires_restart && <p><Badge kind="info">Serve un riavvio di Windows per applicare del tutto la modifica.</Badge></p>}
         </Modal>
       )}
+    </>
+  );
+  return { start, modals };
+}
+
+export function ActionCard({ a, onDone }: { a: ActionInfo; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const { start, modals } = useApply(a, onDone);
+  const t = TIER[a.tier] ?? TIER.B;
+  const s = STATE[a.state];
+
+  return (
+    <Card className="action">
+      <div className="row">
+        <span className={`tier ${a.tier}`} title={`Livello ${a.tier}: ${t.label}`}>{a.tier}</span>
+        <strong style={{ flex: 1, minWidth: 200 }}>{a.title}</strong>
+        <Badge kind={t.kind}>{t.label}</Badge>
+        <Badge kind={s.kind}>{s.label}</Badge>
+        {a.state === "applicable" && <Btn variant="primary" small onClick={start}>Applica…</Btn>}
+      </div>
+      <p className="dim" style={{ margin: 0 }}>{a.state === "applicable" || a.state === "info" ? a.problem : a.state_reason || a.problem}</p>
+      {a.evidence.length > 0 && <ul className="mini-list sm">{a.evidence.slice(0, 4).map((e, i) => <li key={i}>{e}</li>)}</ul>}
+      <div className="row">
+        <button className="chip" onClick={() => setOpen(!open)}>{open ? "Nascondi dettagli" : "Dettagli completi"}</button>
+        {a.estimated_bytes != null && <Badge kind="info">circa {bytes(a.estimated_bytes)} recuperabili</Badge>}
+        {a.requires_admin && <Badge kind="warn">richiede amministratore</Badge>}
+        {a.requires_restart && <Badge kind="info">serve un riavvio</Badge>}
+        <Badge kind={a.reversible ? "ok" : "warn"}>{a.reversible ? "annullabile" : "non annullabile"}</Badge>
+        {a.state_reason && a.state !== "applicable" && <span className="faint sm">{a.state_reason}</span>}
+      </div>
+      {open && <Details a={a} />}
+      {modals}
     </Card>
+  );
+}
+
+/** Riga compatta per la Dashboard: stessa conferma e stesso backup della scheda completa. */
+export function QuickAction({ a, onDone }: { a: ActionInfo; onDone: () => void }) {
+  const { start, modals } = useApply(a, onDone);
+  const t = TIER[a.tier] ?? TIER.B;
+  return (
+    <div className="quick-row">
+      <span className={`tier ${a.tier}`} title={`Livello ${a.tier}: ${t.label}`}>{a.tier}</span>
+      <div className="q-text">
+        <strong>{a.title}</strong>
+        <span className="dim sm">{a.problem}</span>
+      </div>
+      {a.estimated_bytes != null && <Badge kind="info">circa {bytes(a.estimated_bytes)}</Badge>}
+      <Btn variant="primary" small onClick={start}>Applica…</Btn>
+      {modals}
+    </div>
   );
 }
 

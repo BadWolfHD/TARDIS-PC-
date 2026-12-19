@@ -1,22 +1,36 @@
 import { useMemo, useState } from "react";
 import { Badge, Bar, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Notice, PageHeader, Stat, StatusBadge, CLASS_LABEL, type Kind } from "../components/ui";
+import { QuickAction } from "../components/ActionCard";
 import { ScoreRing, Sparkline } from "../components/charts";
 import { learnEntry } from "../learn/content";
-import { ago, bytes, DASH, freePct, mb, num, pct, rate, temp } from "../lib/format";
-import { useAction, useApp, useCall, useLive } from "../lib/store";
+import { ago, bytes, DASH, freePct, mb, num, pct, temp } from "../lib/format";
+import { DEFAULT_DASH, useAction, useApp, useCall, useLive } from "../lib/store";
 import { call } from "../lib/api";
-import type { Check, HealthResponse, InventoryResponse, ProcInfo } from "../lib/types";
+import type { Check, HealthResponse, InventoryResponse, ProcInfo, ScanOutput } from "../lib/types";
+
+const SECTIONS: { id: string; title: string; text: string; local: boolean }[] = [
+  { id: "live", title: "Prestazioni in tempo reale", text: "CPU, RAM, scheda video e temperatura con mini-grafico.", local: true },
+  { id: "improve", title: "Miglioramenti rapidi", text: "Le modifiche sicure che puoi applicare con un clic.", local: true },
+  { id: "disks", title: "Spazio sui dischi", text: "Quanto spazio libero hanno i dischi.", local: false },
+  { id: "procs", title: "Processi più attivi", text: "I programmi che usano più CPU e RAM adesso.", local: true },
+  { id: "unavail", title: "Misure non disponibili", text: "Cosa l'app non ha potuto misurare (non sono problemi).", local: false },
+];
 
 export default function Dashboard() {
-  const { device, deviceId, isLocal, info, toast, refreshDevices } = useApp();
+  const { device, deviceId, isLocal, info, toast, refreshDevices, dashSections, setDashSections } = useApp();
+  const show = (id: string) => dashSections.includes(id);
   const { live, buf } = useLive();
   const health = useCall<HealthResponse>("health_get", { device_id: deviceId }, { every: isLocal ? 15000 : undefined });
   const inv = useCall<InventoryResponse>("inventory_get", { device_id: deviceId }, { every: isLocal ? 10000 : undefined });
-  const procs = useCall<ProcInfo[]>(isLocal ? "top_processes" : null, {}, { every: 4000 });
+  const procs = useCall<ProcInfo[]>(isLocal && show("procs") ? "top_processes" : null, {}, { every: 4000 });
+  const scan = useCall<ScanOutput>(isLocal && show("improve") ? "optimizer_scan" : null, {});
   const { busy, run } = useAction();
   const [open, setOpen] = useState<Check | null>(null);
   const [showWhy, setShowWhy] = useState(false);
   const [openCat, setOpenCat] = useState<string | null>(null);
+  const [showCustom, setShowCustom] = useState(false);
+  const [showUnavail, setShowUnavail] = useState(false);
+  const [allAtt, setAllAtt] = useState(false);
 
   const report = health.data?.report ?? null;
   const inventory = inv.data?.inventory ?? null;
@@ -27,6 +41,13 @@ export default function Dashboard() {
   const unavailable = checks.filter((c) => c.status === "unavailable");
   const hist = (f: (s: (typeof buf)[number]) => number | null) => buf.slice(-90).map(f);
   const gpu = live?.gpus[0];
+  const attention = [...problems, ...possible, ...infos];
+  const attShown = allAtt ? attention : attention.slice(0, 4);
+  const factorOf = (id: string) => report?.factors.find((f) => f.check_id === id);
+  const applicable = (scan.data?.actions ?? []).filter((a) => a.state === "applicable");
+  const quick = applicable.filter((a) => a.tier === "A" || a.tier === "B").sort((x, y) => x.tier.localeCompare(y.tier));
+  const advanced = applicable.length - quick.length;
+  const alreadyOk = (scan.data?.actions ?? []).filter((a) => a.state === "already_applied").length;
 
   const saveAnalysis = () =>
     run("save", async () => {
@@ -55,27 +76,26 @@ export default function Dashboard() {
         title="Dashboard"
         subtitle={device ? `${device.name}${inventory?.os.caption ? ` · ${inventory.os.caption}` : ""}` : undefined}
         actions={
-          isLocal ? (
-            <>
-              <Btn onClick={refresh} busy={busy === "refresh"}>Aggiorna dati</Btn>
-              <Btn variant="primary" onClick={saveAnalysis} busy={busy === "save"} disabled={!report || report.total == null} title={report?.total == null ? "Servono più dati per salvare un'analisi" : undefined}>Salva questa analisi</Btn>
-            </>
-          ) : undefined
+          <>
+            {isLocal && <Btn onClick={refresh} busy={busy === "refresh"}>Aggiorna dati</Btn>}
+            <Btn onClick={() => setShowCustom(true)} title="Scegli cosa mostrare in questa pagina">Personalizza</Btn>
+            {isLocal && <Btn variant="primary" onClick={saveAnalysis} busy={busy === "save"} disabled={!report || report.total == null} title={report?.total == null ? "Servono più dati per salvare un'analisi" : undefined}>Salva questa analisi</Btn>}
+          </>
         }
       />
       {!isLocal && <Notice kind="info" title="PC importato (sola lettura)">Stai vedendo l'ultima analisi salvata nel pacchetto, non dati in tempo reale.</Notice>}
 
-      <div className="grid g-main">
+      <div className="grid">
         <Card title="Salute generale" hint="health_score" actions={report && <Badge kind={report.coverage_pct >= 50 ? "ok" : "warn"} title="Quota di controlli realmente misurabili">copertura {report.coverage_pct}%</Badge>}>
           {!report ? (
             health.loading ? <Loading /> : <Empty title="Nessuna analisi disponibile">{isLocal ? "L'inventario del PC è ancora in raccolta." : "Il pacchetto non contiene un'analisi."}</Empty>
           ) : (
-            <div style={{ display: "grid", gap: 14 }}>
+            <div className="score-hero">
               <div className="row" style={{ gap: 20, flexWrap: "nowrap" }}>
                 <ScoreRing value={report.total} label={report.label.replace(" (dati parziali)", "")} size={150} />
                 <div style={{ display: "grid", gap: 6, minWidth: 0 }}>
                   {report.total == null ? <p className="dim">Servono più misure per calcolare un punteggio.</p> : <p className="dim sm" style={{ margin: 0 }}>Calcolato su {report.coverage_pct}% dei controlli: quelli non misurabili non tolgono punti.</p>}
-                  {report.coverage_pct < 50 && <Badge kind="warn" title="Meno della metà dei controlli era misurabile">dati parziali</Badge>}
+                  {report.coverage_pct < 50 && <span><Badge kind="warn" title="Meno della metà dei controlli era misurabile">dati parziali</Badge></span>}
                   <button className="chip" style={{ justifySelf: "start" }} onClick={() => setShowWhy(true)}>Come viene calcolato</button>
                 </div>
               </div>
@@ -103,26 +123,27 @@ export default function Dashboard() {
           )}
         </Card>
 
-        <Card title="Cosa pesa sul punteggio" subtitle="Solo i controlli che hanno tolto punti, dal più influente.">
-          {!report ? <Loading /> : report.factors.length === 0 ? (
-            <Empty title="Nessun controllo ha tolto punti">{report.coverage_pct < 100 ? `Alcune misure non erano disponibili (${100 - report.coverage_pct}%): non contano come problemi.` : "Tutti i controlli sono nella norma."}</Empty>
+        <Card title="Cosa richiede attenzione" subtitle="Prima i problemi misurati, poi gli indizi e i consigli.">
+          {!report ? <Loading /> : attention.length === 0 ? (
+            <Empty title="Tutto nella norma">{report.coverage_pct < 100 ? `Alcune misure non erano disponibili (${100 - report.coverage_pct}%): non contano come problemi.` : "Nessun problema e nessun consiglio da segnalare."}</Empty>
           ) : (
-            <div style={{ display: "grid", gap: 8 }}>
-              {report.factors.slice(0, 7).map((f) => {
-                const c = checks.find((x) => x.id === f.check_id);
+            <div className={`grid ${attShown.length > 1 ? "g2" : ""}`} style={{ gap: 8 }}>
+              {attShown.map((c) => {
+                const f = factorOf(c.id);
                 return (
-                  <button key={f.check_id} className="check" onClick={() => c && setOpen(c)}>
-                    <div className="top"><strong>{f.title}</strong><span><Badge kind={f.class === "possible" ? "info" : "na"}>{CLASS_LABEL[f.class]}</Badge> <Badge kind={f.status === "critical" ? "crit" : "warn"}>−{num(f.points_lost, 1)} pt</Badge></span></div>
-                    <span className="dim sm">{f.summary}</span>
+                  <button key={c.id} className="check" onClick={() => setOpen(c)}>
+                    <div className="top"><strong>{c.title}</strong><span className="row" style={{ gap: 6 }}><StatusBadge status={c.status} cls={c.class} />{f && <Badge kind={f.status === "critical" ? "crit" : "warn"} title="Punti tolti al punteggio">−{num(f.points_lost, 1)} pt</Badge>}</span></div>
+                    <span className="dim sm">{c.summary}</span>
                   </button>
                 );
               })}
+              {attention.length > 4 && <button className="chip" style={{ justifySelf: "start", gridColumn: "1 / -1" }} onClick={() => setAllAtt(!allAtt)}>{allAtt ? "Mostra meno" : `Mostra altri ${attention.length - 4}`}</button>}
             </div>
           )}
         </Card>
       </div>
 
-      {isLocal && (
+      {isLocal && show("live") && (
         <div className="grid g4">
           <Card><Stat label="CPU" hint="cpu_usage" extra={learnEntry("cpu_usage")?.ctx?.({ inv: inventory, live })} value={pct(live?.cpu_pct, 0)} sub={`core più carico ${pct(live?.cpu_max_core_pct, 0)}`}><Sparkline values={hist((s) => s.cpu_pct)} max={100} /></Stat></Card>
           <Card><Stat label="RAM" hint="ram_usage" value={live ? pct((live.mem_used_mb / live.mem_total_mb) * 100, 0) : DASH} sub={live ? `${mb(live.mem_used_mb)} / ${mb(live.mem_total_mb)}` : undefined}><Sparkline values={hist((s) => (s.mem_used_mb / s.mem_total_mb) * 100)} max={100} /></Stat></Card>
@@ -131,73 +152,97 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="grid g3">
-        <Card title="Da sistemare" subtitle="Problemi misurati realmente">
-          {problems.length === 0 ? <p className="dim">Nessun problema reale rilevato{report && report.coverage_pct < 100 ? ", tra i controlli disponibili" : ""}.</p> : <CheckList items={problems} onOpen={setOpen} />}
-        </Card>
-        <Card title="Possibili anomalie" subtitle="Indizi, non prove: contano la metà">
-          {possible.length === 0 ? <p className="dim">Nessuna anomalia sospetta.</p> : <CheckList items={possible} onOpen={setOpen} />}
-        </Card>
-        <Card title="Da sapere" subtitle="Informazioni e consigli senza urgenza">
-          {infos.length === 0 ? <p className="dim">Niente da segnalare.</p> : <CheckList items={infos} onOpen={setOpen} />}
-        </Card>
-      </div>
-
-      <div className="grid g2">
-        <Card title="Spazio sui dischi" hint="disk_space">
-          {!inventory ? <Loading /> : inventory.volumes.filter((v) => !v.removable && v.total_bytes >= 1073741824).length === 0 ? <p className="dim">Nessun volume rilevato.</p> : (
-            <div style={{ display: "grid", gap: 12 }}>
-              {inventory.volumes.filter((v) => !v.removable && v.total_bytes >= 1073741824).map((v) => {
-                const f = freePct(v.total_bytes, v.free_bytes);
-                const used = f == null ? null : 100 - f;
-                return (
-                  <div key={v.mount}>
-                    <div className="row"><strong>{v.mount}</strong><span className="dim sm">{v.label}</span><span className="spacer" /><span className="sm">{bytes(v.total_bytes - v.free_bytes)} usati di {bytes(v.total_bytes)} · {pct(f, 0)} libero</span></div>
-                    <Bar value={used} kind={f != null && f < 10 ? "crit" : f != null && f < 15 ? "warn" : "accent"} />
-                  </div>
-                );
-              })}
+      {isLocal && show("improve") && (
+        <Card title="Miglioramenti rapidi" subtitle="Solo modifiche sicure e annullabili: prima vedi cosa cambia e l'app salva lo stato attuale." actions={<a className="chip" href="#/optimizer">Tutti in PC Optimizer</a>}>
+          {!scan.data ? (
+            scan.error ? <p className="dim sm">Non disponibili: {scan.error}</p> : <Loading />
+          ) : quick.length === 0 ? (
+            <div style={{ display: "grid", gap: 4 }}>
+              <p className="dim" style={{ margin: 0 }}>Nessun miglioramento sicuro da applicare ora{alreadyOk > 0 ? `: ${alreadyOk} impostazioni ottimali sono già a posto` : ""}.</p>
+              {alreadyOk === 0 && scan.data.notes[0] && <p className="faint sm" style={{ margin: 0 }}>{scan.data.notes[0]}</p>}
+            </div>
+          ) : (
+            <div className="quick-list">
+              {quick.slice(0, 4).map((a) => <QuickAction key={`${a.id}:${a.target ?? ""}`} a={a} onDone={() => { void scan.reload(); void health.reload(); }} />)}
             </div>
           )}
-        </Card>
-        <Card title="Processi più attivi" subtitle={isLocal ? "Aggiornati ogni pochi secondi" : undefined}>
-          {!isLocal ? <p className="dim">Non disponibile per un PC importato.</p> : !procs.data ? <Loading /> : (
-            <table className="t">
-              <thead><tr><th>Programma</th><th className="num">CPU</th><th className="num">RAM</th></tr></thead>
-              <tbody>
-                {procs.data.slice(0, 6).map((p) => (
-                  <tr key={p.name}><td title={p.note}>{p.name}{p.count > 1 && <span className="faint"> ×{p.count}</span>}</td><td className="num">{pct(p.cpu_pct, 0)}</td><td className="num">{mb(p.mem_mb)}</td></tr>
-                ))}
-              </tbody>
-            </table>
+          {scan.data && (quick.length > 4 || advanced > 0) && (
+            <p className="faint sm" style={{ marginBottom: 0 }}>
+              {quick.length > 4 ? `Altri ${quick.length - 4} miglioramenti sicuri` : ""}{quick.length > 4 && advanced > 0 ? " e " : ""}{advanced > 0 ? `${advanced} ${advanced === 1 ? "azione avanzata" : "azioni avanzate"} (livello C/D)` : ""} in PC Optimizer.
+            </p>
           )}
-        </Card>
-      </div>
-
-      {isLocal && (
-        <Card title="Rete e disco" subtitle="Velocità attuali">
-          <div className="grid g4">
-            <Stat label="Download" value={rate(live?.net_rx_bps)} />
-            <Stat label="Upload" value={rate(live?.net_tx_bps)} />
-            <Stat label="Lettura disco" value={rate(live?.disk_read_bps)} />
-            <Stat label="Scrittura disco" value={rate(live?.disk_write_bps)} />
-          </div>
         </Card>
       )}
 
-      {unavailable.length > 0 && (
-        <Card title={`Misure non disponibili (${unavailable.length})`} subtitle="Non sono problemi del PC: l'app non ha potuto misurarle e non toglie punti.">
-          <ul className="mini-list">
-            {unavailable.map((c) => (
-              <li key={c.id}><button className="chip" onClick={() => setOpen(c)}>{c.title}</button> <span className="dim sm">{c.summary}</span></li>
-            ))}
-          </ul>
-          {isLocal && info && info.is_windows && !info.is_admin && <p className="dim sm" style={{ marginTop: 10 }}>Alcune misure richiedono l'avvio come amministratore: vedi Impostazioni → Sensori.</p>}
-        </Card>
+      {(show("disks") || (isLocal && show("procs"))) && (
+        <div className={`grid ${show("disks") && isLocal && show("procs") ? "g2" : ""}`}>
+          {show("disks") && (
+            <Card title="Spazio sui dischi" hint="disk_space">
+              {!inventory ? <Loading /> : inventory.volumes.filter((v) => !v.removable && v.total_bytes >= 1073741824).length === 0 ? <p className="dim">Nessun volume rilevato.</p> : (
+                <div style={{ display: "grid", gap: 12 }}>
+                  {inventory.volumes.filter((v) => !v.removable && v.total_bytes >= 1073741824).map((v) => {
+                    const f = freePct(v.total_bytes, v.free_bytes);
+                    const used = f == null ? null : 100 - f;
+                    return (
+                      <div key={v.mount}>
+                        <div className="row"><strong>{v.mount}</strong><span className="dim sm">{v.label}</span><span className="spacer" /><span className="sm">{bytes(v.total_bytes - v.free_bytes)} usati di {bytes(v.total_bytes)} · {pct(f, 0)} libero</span></div>
+                        <Bar value={used} kind={f != null && f < 10 ? "crit" : f != null && f < 15 ? "warn" : "accent"} />
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </Card>
+          )}
+          {isLocal && show("procs") && (
+            <Card title="Processi più attivi" subtitle="Aggiornati ogni pochi secondi">
+              {!procs.data ? <Loading /> : (
+                <table className="t">
+                  <thead><tr><th>Programma</th><th className="num">CPU</th><th className="num">RAM</th></tr></thead>
+                  <tbody>
+                    {procs.data.slice(0, 5).map((p) => (
+                      <tr key={p.name}><td title={p.note}>{p.name}{p.count > 1 && <span className="faint"> ×{p.count}</span>}</td><td className="num">{pct(p.cpu_pct, 0)}</td><td className="num">{mb(p.mem_mb)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </Card>
+          )}
+        </div>
+      )}
+
+      {show("unavail") && unavailable.length > 0 && (
+        <p className="faint sm">
+          {unavailable.length} {unavailable.length === 1 ? "misura non disponibile" : "misure non disponibili"} (non sono problemi e non tolgono punti).{" "}
+          <button className="chip" onClick={() => setShowUnavail(true)}>Vedi quali</button>
+        </p>
       )}
       {report && <p className="faint sm">Analisi calcolata {ago(report.generated_ms)}.</p>}
 
       {open && <CheckModal check={open} onClose={() => setOpen(null)} />}
+      {showCustom && (
+        <Modal title="Personalizza la Dashboard" onClose={() => setShowCustom(false)} footer={<>
+          <Btn onClick={() => setDashSections(DEFAULT_DASH)}>Ripristina predefiniti</Btn>
+          <Btn variant="primary" onClick={() => setShowCustom(false)}>Fatto</Btn>
+        </>}>
+          <p className="dim sm" style={{ margin: 0 }}>«Salute generale» e «Cosa richiede attenzione» sono sempre visibili. Scegli cosa mostrare sotto: la scelta viene ricordata su questo PC.</p>
+          {SECTIONS.filter((x) => isLocal || !x.local).map((x) => (
+            <label key={x.id} className="switch">
+              <input type="checkbox" checked={show(x.id)} onChange={(e) => setDashSections(e.target.checked ? [...dashSections, x.id] : dashSections.filter((y) => y !== x.id))} />
+              <span><strong>{x.title}</strong><br /><span className="dim sm">{x.text}</span></span>
+            </label>
+          ))}
+        </Modal>
+      )}
+      {showUnavail && (
+        <Modal title={`Misure non disponibili (${unavailable.length})`} onClose={() => setShowUnavail(false)} footer={<Btn variant="primary" onClick={() => setShowUnavail(false)}>Chiudi</Btn>}>
+          <p className="dim sm" style={{ margin: 0 }}>Non sono problemi del PC: l'app non ha potuto misurarle e non toglie punti.</p>
+          <ul className="mini-list">
+            {unavailable.map((c) => <li key={c.id}><strong>{c.title}</strong> <span className="dim sm">{c.summary}</span></li>)}
+          </ul>
+          {isLocal && info && info.is_windows && !info.is_admin && <p className="dim sm">Alcune misure richiedono l'avvio come amministratore: vedi Impostazioni → Sensori.</p>}
+        </Modal>
+      )}
       {showWhy && report && (
         <Modal title="Come viene calcolato il punteggio" onClose={() => setShowWhy(false)} wide footer={<Btn onClick={() => { setShowWhy(false); window.location.hash = "#/settings"; toast("Pesi e soglie sono in Impostazioni → Punteggio.", "info"); }}>Modifica pesi e soglie</Btn>}>
           <p>{report.method}</p>
@@ -206,19 +251,6 @@ export default function Dashboard() {
           <p className="dim sm">Una categoria senza controlli misurabili è esclusa dalla media (non vale zero). Penalità: avviso −{report.config.penalty_warning}, critico −{report.config.penalty_critical}; le anomalie «possibili» contano ×{report.config.possible_factor}.</p>
         </Modal>
       )}
-    </div>
-  );
-}
-
-function CheckList({ items, onOpen }: { items: Check[]; onOpen: (c: Check) => void }) {
-  return (
-    <div style={{ display: "grid", gap: 8 }}>
-      {items.map((c) => (
-        <button key={c.id} className="check" onClick={() => onOpen(c)}>
-          <div className="top"><strong>{c.title}</strong><StatusBadge status={c.status} cls={c.class} /></div>
-          <span className="dim sm">{c.summary}</span>
-        </button>
-      ))}
     </div>
   );
 }

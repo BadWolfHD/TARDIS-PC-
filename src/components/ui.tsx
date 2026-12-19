@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { learnEntry } from "../learn/content";
 import { useApp } from "../lib/store";
 import type { CheckClass, CheckStatus, Confidence, Sensor } from "../lib/types";
@@ -80,7 +81,8 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     window.addEventListener("keydown", f);
     return () => window.removeEventListener("keydown", f);
   }, [onClose]);
-  return (
+  // Disegnata sul <body>: le schede hanno uno sfondo sfocato che intrappola gli elementi «fixed» dei loro figli.
+  return createPortal(
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <header>
@@ -92,38 +94,75 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
         <div className="modal-body">{children}</div>
         {footer && <footer>{footer}</footer>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
-/** Pulsantino «?» con spiegazione contestuale tratta da Learn Mode. Rispetta l'impostazione «mostra suggerimenti». */
+/** Pulsantino «?» con spiegazione contestuale tratta da Learn Mode. Rispetta l'impostazione «mostra suggerimenti».
+ *  Il riquadro è disegnato sul <body> (non può essere coperto dalle schede vicine) e resta dentro lo schermo. */
 export function Hint({ id, extra }: { id: string; extra?: string | null }) {
   const { hints } = useApp();
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLSpanElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLSpanElement>(null);
   const e = learnEntry(id);
   useEffect(() => {
     if (!open) return;
-    const f = (ev: MouseEvent) => ref.current && !ref.current.contains(ev.target as Node) && setOpen(false);
-    document.addEventListener("mousedown", f);
-    return () => document.removeEventListener("mousedown", f);
+    const down = (ev: MouseEvent) => {
+      const t = ev.target as Node;
+      if (!btn.current?.contains(t) && !pop.current?.contains(t)) setOpen(false);
+    };
+    const key = (ev: KeyboardEvent) => ev.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", down);
+    window.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("mousedown", down);
+      window.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  useLayoutEffect(() => {
+    if (!open) {
+      setPos(null);
+      return;
+    }
+    const place = () => {
+      const r = btn.current?.getBoundingClientRect();
+      if (!r) return;
+      const w = pop.current?.offsetWidth ?? 300;
+      const h = pop.current?.offsetHeight ?? 140;
+      const left = Math.min(Math.max(8, r.left - 8), Math.max(8, window.innerWidth - w - 8));
+      const below = r.bottom + 8;
+      const top = below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 8) : below;
+      setPos({ top, left });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
   }, [open]);
   if (!hints || !e) return null;
   return (
-    <span className="hint" ref={ref}>
-      <button className="hint-btn" aria-label={`Spiega: ${e.title}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+    <span className="hint">
+      <button ref={btn} className="hint-btn" aria-label={`Spiega: ${e.title}`} aria-expanded={open} onClick={() => setOpen(!open)}>
         ?
       </button>
-      {open && (
-        <span className="pop" role="tooltip">
-          <strong>{e.title}</strong>
-          <span>{e.short}</span>
-          {extra && <span className="ctx">{extra}</span>}
-          <a href={`#/learn/${e.id}`} onClick={() => setOpen(false)}>
-            Approfondisci in Learn Mode →
-          </a>
-        </span>
-      )}
+      {open &&
+        createPortal(
+          <span ref={pop} className="pop" role="tooltip" style={pos ? { top: pos.top, left: pos.left } : { visibility: "hidden" }}>
+            <strong>{e.title}</strong>
+            <span>{e.short}</span>
+            {extra && <span className="ctx">{extra}</span>}
+            <a href={`#/learn/${e.id}`} onClick={() => setOpen(false)}>
+              Approfondisci in Learn Mode →
+            </a>
+          </span>,
+          document.body,
+        )}
     </span>
   );
 }

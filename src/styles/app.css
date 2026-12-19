@@ -79,7 +79,7 @@ h3 { margin: 0; font-size: 15px; }
 .hint { position: relative; display: inline-block; }
 .hint-btn { width: 17px; height: 17px; border-radius: 50%; border: 1px solid var(--border-strong); background: transparent; color: var(--text-dim); font-size: 10.5px; font-weight: 700; cursor: pointer; line-height: 1; padding: 0; vertical-align: 1px; }
 .hint-btn:hover { background: var(--accent-soft); color: var(--text); }
-.pop { position: absolute; z-index: 40; top: 24px; left: -8px; width: 290px; background: var(--surface-strong); backdrop-filter: var(--blur); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 11px 13px; box-shadow: var(--shadow); display: grid; gap: 6px; font-size: 12.5px; font-weight: 400; color: var(--text); text-transform: none; letter-spacing: 0; animation: rise .16s var(--ease); }
+.pop { position: fixed; z-index: 100; width: min(300px, calc(100vw - 16px)); background: var(--pop-bg); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 11px 13px; box-shadow: var(--shadow); display: grid; gap: 6px; font-size: 12.5px; font-weight: 400; color: var(--text); text-transform: none; letter-spacing: 0; line-height: 1.45; animation: rise .16s var(--ease); }
 .pop .ctx { color: var(--accent-2); }
 .pop a { color: var(--accent-2); text-decoration: none; font-weight: 600; }
 
@@ -201,3 +201,13 @@ pre.code { background: var(--bg-2); border: 1px solid var(--border); border-radi
 .ring-label { max-width: 96px; font-size: 12px; }
 .cat-row { grid-template-columns: minmax(110px, 38%) 1fr 36px; }
 table.t td .mono { word-break: break-all; }
+
+/* Dashboard snella */
+.quick-list { display: grid; gap: 8px; }
+.quick-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.quick-row .tier { margin-right: 0; flex: none; }
+.quick-row .q-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.quick-row .q-text .dim { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+a.chip { text-decoration: none; display: inline-block; }
+.score-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: center; }
+@media (max-width: 900px) { .score-hero { grid-template-columns: 1fr; } }
