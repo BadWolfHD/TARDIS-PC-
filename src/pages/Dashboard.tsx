@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Badge, Bar, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Notice, PageHeader, Stat, StatusBadge, Tile, CLASS_LABEL, type Kind } from "../components/ui";
+import { BOLT, Hero, Poster, PosterAction, ShelfHead, gameColor } from "../components/Shelf";
 import { NAV } from "../nav";
 import { ApplyButton } from "../components/ActionCard";
 import { CrashModal } from "../components/CrashModal";
@@ -9,9 +10,9 @@ import { learnEntry } from "../learn/content";
 import { ago, bytes, DASH, freePct, mb, num, pct, temp } from "../lib/format";
 import { DEFAULT_DASH, useAction, useApp, useCall, useLive } from "../lib/store";
 import { call } from "../lib/api";
-import type { Check, CleanScan, HealthResponse, InventoryResponse, ProcInfo, ScanOutput, TuneItem } from "../lib/types";
+import type { Check, CleanGame, CleanScan, HealthResponse, InventoryResponse, ProcInfo, ScanOutput, TuneItem } from "../lib/types";
 
-const TILES = ["games", "nvidia", "storage", "optimizer", "hardware", "monitor", "drivers", "report", "learn"];
+const PC_TILES = ["hardware", "monitor", "storage", "optimizer", "drivers"];
 
 const SECTIONS: { id: string; title: string; text: string; local: boolean }[] = [
   { id: "live", title: "Prestazioni in tempo reale", text: "CPU, RAM, scheda video e temperatura con mini-grafico.", local: true },
@@ -22,7 +23,7 @@ const SECTIONS: { id: string; title: string; text: string; local: boolean }[] = 
 ];
 
 export default function Dashboard() {
-  const { device, deviceId, isLocal, info, toast, refreshDevices, dashSections, setDashSections } = useApp();
+  const { deviceId, isLocal, info, toast, refreshDevices, dashSections, setDashSections } = useApp();
   const show = (id: string) => dashSections.includes(id);
   const { live, buf } = useLive();
   const health = useCall<HealthResponse>("health_get", { device_id: deviceId }, { every: isLocal ? 15000 : undefined });
@@ -71,6 +72,13 @@ export default function Dashboard() {
   const todoShown = allAtt ? todos : todos.slice(0, 4);
   const verdict = !report ? "" : report.total == null ? "Servono più misure per dare un voto: i dati mancanti non contano come problemi." : problems.length === 0 && possible.length === 0 ? "Il PC sta bene: nessun problema misurato." : `${problems.length > 0 ? `${problems.length} ${problems.length === 1 ? "problema misurato" : "problemi misurati"}` : "Nessun problema misurato"}${possible.length > 0 ? `, ${possible.length} ${possible.length === 1 ? "cosa da tenere d'occhio" : "cose da tenere d'occhio"}` : ""}.`;
 
+  const gamesQ = useCall<CleanGame[]>(isLocal ? "clean_games_list" : null, {});
+  const gameList = gamesQ.data ?? [];
+  // La scheda in evidenza: il primo gioco usabile che Cobalto non ha ancora toccato; altrimenti la salute del PC.
+  const featured = gameList.find((g) => g.usable && !g.tuned && !g.running) ?? null;
+  const heroTitle = !report ? "Un momento…" : report.total == null ? "Servono più misure" : problems.length === 0 && possible.length === 0 ? "Il tuo PC sta bene" : "Ci sono cose da guardare";
+  const scrollTodo = () => document.getElementById("shelf-todo")?.scrollIntoView({ behavior: "smooth", block: "start" });
+
   const saveAnalysis = () =>
     run("save", async () => {
       await call("health_get", { save: true });
@@ -94,52 +102,45 @@ export default function Dashboard() {
 
   return (
     <div className="page">
-      <PageHeader
-        title="Home"
-        subtitle={device ? `${device.name}${inventory?.os.caption ? ` · ${inventory.os.caption}` : ""}` : undefined}
-        actions={isLocal && <Btn onClick={refresh} busy={busy === "refresh"}>Aggiorna dati</Btn>}
-      />
       {!isLocal && <Notice kind="info" title="PC importato (sola lettura)">Stai vedendo l'ultima analisi salvata nel pacchetto, non dati in tempo reale.</Notice>}
 
-      <div className="dash-hero">
-        <Card title="Salute del PC" hint="health_score" actions={report && report.coverage_pct < 50 && <Badge kind="warn" title="Meno della metà dei controlli era misurabile">dati parziali</Badge>}>
-          {!report ? (
-            health.loading ? <Loading /> : <Empty title="Nessuna analisi disponibile">{isLocal ? "L'inventario del PC è ancora in raccolta." : "Il pacchetto non contiene un'analisi."}</Empty>
-          ) : (
-            <div className="hero-score">
-              <ScoreRing value={report.total} label={report.label.replace(" (dati parziali)", "")} size={150} />
-              <p className="verdict">{verdict}</p>
-              <div className="row" style={{ justifyContent: "center" }}>
-                <button className="chip" onClick={() => setShowCats(!showCats)} aria-expanded={showCats}>{showCats ? "Nascondi dettagli" : "Dettagli per categoria"}</button>
-                <button className="chip" onClick={() => setShowWhy(true)}>Come viene calcolato</button>
-              </div>
-              {showCats && (
-                <div style={{ width: "100%" }}>
-                  {report.categories.map((c) => (
-                    <div key={c.id} className="cat-row" onClick={() => setOpenCat(openCat === c.id ? null : c.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setOpenCat(openCat === c.id ? null : c.id)}>
-                      <span>{c.name}</span>
-                      <Bar value={c.score} kind={c.score == null ? "na" : c.score >= 90 ? "ok" : c.score >= 75 ? "accent" : c.score >= 55 ? "warn" : "crit"} />
-                      <span className="n" title={c.score == null ? c.note ?? "Nessun controllo misurabile" : `${c.checks_available} controlli su ${c.checks_total}`}>{c.score ?? "—"}</span>
-                    </div>
-                  ))}
-                  {openCat && (
-                    <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
-                      {report.categories.find((c) => c.id === openCat)?.checks.map((c) => (
-                        <button key={c.id} className="check" onClick={() => setOpen(c)}>
-                          <div className="top"><strong>{c.title}</strong><StatusBadge status={c.status} cls={c.class} /></div>
-                          <span className="dim sm">{c.summary}</span>
-                        </button>
-                      ))}
-                      {report.categories.find((c) => c.id === openCat)?.note && <p className="dim sm">{report.categories.find((c) => c.id === openCat)?.note}</p>}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </Card>
+      <Hero
+        color={featured ? gameColor(featured.name) : undefined}
+        eyebrow={featured ? "Consigliato per il tuo PC" : "Salute del PC"}
+        title={featured ? featured.name : heroTitle}
+        sub={featured ? "Impostazioni video su misura per questo PC. Se non ti trovi bene, torni com'era prima con un tocco." : verdict || (health.loading ? "Sto leggendo il tuo PC…" : undefined)}
+        chip={report && (
+          <button className="score-chip" onClick={() => setShowCats(true)} aria-label={`Salute del PC: ${report.total ?? "non calcolabile"}. Apri i dettagli`}>
+            <b>{report.total ?? "—"}</b>
+            <span>Salute del PC</span>
+          </button>
+        )}
+        actions={featured ? (
+          <>
+            <a className="pill-btn solid" href={`#/games/${encodeURIComponent(featured.id)}/ottimizza`}>{BOLT}Ottimizza per questo PC</a>
+            <a className="pill-btn" href="#/games">Tutti i giochi</a>
+          </>
+        ) : (
+          <>
+            {todos.length > 0 && <button className="pill-btn solid" onClick={scrollTodo}>Cosa fare ora</button>}
+            {isLocal && <button className="pill-btn" onClick={refresh} disabled={busy === "refresh"}>Aggiorna dati</button>}
+          </>
+        )}
+      />
 
-        <Card title="Cosa fare ora" actions={isLocal && <a className="chip" href="#/optimizer">Tutti gli interventi</a>}>
+      {isLocal && gamesQ.data && (
+        <section aria-label="I tuoi giochi">
+          <ShelfHead title="I tuoi giochi" />
+          <div className="posters">
+            {gameList.slice(0, 4).map((g) => <Poster key={g.id} g={g} />)}
+            {gameList.length === 0 ? <PosterAction href="#/games" label="Aggiungi un gioco" icon="plus" /> : <PosterAction href="#/games" label={gameList.length > 4 ? `Tutti i giochi (${gameList.length})` : "Tutti i giochi"} icon="arrow" />}
+          </div>
+        </section>
+      )}
+
+      <section id="shelf-todo" aria-label="Cosa fare ora">
+        <ShelfHead title="Cosa fare ora" actions={isLocal && <a className="chip" href="#/optimizer">Tutti gli interventi</a>} />
+        <Card>
           {!report ? <Loading /> : todos.length === 0 ? (
             <Empty title="Niente da fare">{report.coverage_pct < 100 ? `Alcune misure non erano disponibili (${100 - report.coverage_pct}%): non contano come problemi.` : "Nessun problema e nessun consiglio da segnalare."}</Empty>
           ) : (
@@ -155,14 +156,16 @@ export default function Dashboard() {
             </div>
           )}
         </Card>
-      </div>
+      </section>
 
-      <h2 className="sec-title">Esplora</h2>
-      <div className="tile-grid">
-        {NAV.filter((n) => TILES.includes(n.id) && (isLocal || !n.localOnly)).sort((x, y) => TILES.indexOf(x.id) - TILES.indexOf(y.id)).map((n) => (
-          <Tile key={n.id} href={`#/${n.id}`} icon={n.icon} title={n.label} text={n.blurb} />
-        ))}
-      </div>
+      <section aria-label="Il mio PC">
+        <ShelfHead title="Il mio PC" actions={<a className="chip" href="#/pc">Tutto</a>} />
+        <div className="tile-grid">
+          {NAV.filter((n) => PC_TILES.includes(n.id) && (isLocal || !n.localOnly)).sort((x, y) => PC_TILES.indexOf(x.id) - PC_TILES.indexOf(y.id)).map((n) => (
+            <Tile key={n.id} href={`#/${n.id}`} icon={n.icon} title={n.label} text={n.blurb} />
+          ))}
+        </div>
+      </section>
 
       {isLocal && show("live") && (
         <div className="grid g4">
@@ -219,11 +222,41 @@ export default function Dashboard() {
       {report && (
         <div className="row" style={{ gap: 10 }}>
           <span className="faint sm">Analisi calcolata {ago(report.generated_ms)}.</span>
+          {isLocal && <button className="chip" onClick={refresh} disabled={busy === "refresh"}>Aggiorna dati</button>}
           {isLocal && <button className="chip" onClick={saveAnalysis} disabled={report.total == null || busy === "save"} title={report.total == null ? "Servono più dati per salvare un'analisi" : "Salva questa analisi nello storico del PC"}>Salva questa analisi</button>}
           <button className="chip" onClick={() => setShowCustom(true)} title="Scegli cosa mostrare in questa pagina">Personalizza</button>
         </div>
       )}
 
+      {showCats && report && (
+        <Modal title="Salute del PC" onClose={() => setShowCats(false)} footer={<Btn onClick={() => { setShowCats(false); setShowWhy(true); }}>Come viene calcolato</Btn>}>
+          <div className="hero-score">
+            <ScoreRing value={report.total} label={report.label.replace(" (dati parziali)", "")} size={150} />
+            <p className="verdict">{verdict}</p>
+          </div>
+          {report.coverage_pct < 50 && <Notice kind="warn" title="Dati parziali">Meno della metà dei controlli era misurabile.</Notice>}
+          <div>
+            {report.categories.map((c) => (
+              <div key={c.id} className="cat-row" onClick={() => setOpenCat(openCat === c.id ? null : c.id)} role="button" tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setOpenCat(openCat === c.id ? null : c.id)}>
+                <span>{c.name}</span>
+                <Bar value={c.score} kind={c.score == null ? "na" : c.score >= 90 ? "ok" : c.score >= 75 ? "accent" : c.score >= 55 ? "warn" : "crit"} />
+                <span className="n" title={c.score == null ? c.note ?? "Nessun controllo misurabile" : `${c.checks_available} controlli su ${c.checks_total}`}>{c.score ?? "—"}</span>
+              </div>
+            ))}
+            {openCat && (
+              <div style={{ display: "grid", gap: 6, marginTop: 10 }}>
+                {report.categories.find((c) => c.id === openCat)?.checks.map((c) => (
+                  <button key={c.id} className="check" onClick={() => { setShowCats(false); setOpen(c); }}>
+                    <div className="top"><strong>{c.title}</strong><StatusBadge status={c.status} cls={c.class} /></div>
+                    <span className="dim sm">{c.summary}</span>
+                  </button>
+                ))}
+                {report.categories.find((c) => c.id === openCat)?.note && <p className="dim sm">{report.categories.find((c) => c.id === openCat)?.note}</p>}
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
       {open && <CheckModal check={open} onClose={() => setOpen(null)} onCrash={isLocal && info?.is_windows && open.id === "hw_crashes" ? () => { setOpen(null); setCrash(true); } : undefined} />}
       {crash && <CrashModal onClose={() => setCrash(false)} />}
       {tuneOpen && <TuningModal item={tuneOpen} onClose={() => setTune(null)} />}

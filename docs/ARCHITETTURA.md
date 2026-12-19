@@ -119,4 +119,9 @@ Ripiego su `%LOCALAPPDATA%\Cobalto` (e report in Documenti) quando l'eseguibile 
 - Interfaccia: `src/pages/Games.tsx` (elenco e pagina del gioco con i due tasti), `src/components/GameSheets.tsx` (finestre
   «Ottimizza» e «Ripristina»), `src/components/GameTune.tsx` (schede di dettaglio), `src/components/NvTech.tsx` e `src/pages/Nvidia.tsx`.
   Stile Apple in `styles/tokens.css` + `styles/app.css`; `Notice fold` mette le spiegazioni lunghe dietro un titolo.
+- Hub (stile Apple TV): `src/nav.tsx` definisce le cinque schede della barra in alto (`TABS`: Home, Giochi, NVIDIA, Il mio PC, Altro) e
+  a quale scheda appartiene ogni pagina; `src/App.tsx` disegna barra, selettore PC e briciola «‹ …»; `src/pages/Hub.tsx` sono le pagine a
+  riquadri «Il mio PC» e «Altro»; `src/components/Shelf.tsx` ha gli elementi condivisi (`Hero`, `Poster`, colore stabile per gioco calcolato
+  dal nome, stato «Ottimizzato / Da ottimizzare / Aperto ora»). Percorso `#/games/<id>/ottimizza` apre la finestra «Ottimizza» senza
+  applicare nulla da sola. Nessun comando nuovo del nucleo: l'hub legge gli stessi dati di prima.
 

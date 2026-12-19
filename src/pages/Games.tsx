@@ -1,23 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { FilesCard, GOALS, GpuPrefCard, HistoryCard, LEVEL, ManualCard, NvidiaCard } from "../components/GameTune";
 import { OptimizeSheet, RestoreSheet } from "../components/GameSheets";
 import { NvSourcesNote, NvTechList } from "../components/NvTech";
-import { Badge, Btn, Card, Empty, ErrorBox, Loading, Modal, Notice, PageHeader, Segmented, Tabs, Tile } from "../components/ui";
+import { Poster, PosterAction, ShelfHead, gameColor, gameLauncher } from "../components/Shelf";
+import { Btn, Card, Empty, ErrorBox, Loading, Modal, Notice, PageHeader, Segmented, Tabs, Tile } from "../components/ui";
+import { NAV } from "../nav";
 import { call } from "../lib/api";
 import { dateTime } from "../lib/format";
 import { useAction, useCall } from "../lib/store";
 import type { CleanGame, TunePlan } from "../lib/types";
 import { GameCleanFor } from "./Cleaner";
 
-const LAUNCHER: Record<string, string> = { steam: "Steam", epic: "Epic Games", riot: "Riot Games", gog: "GOG", ea: "EA", ubisoft: "Ubisoft" };
-const initials = (n: string): string => {
-  const w = n.split(/[\s:_-]+/).filter(Boolean);
-  return (w.length > 1 ? w[0][0] + w[1][0] : n.slice(0, 2)).toUpperCase();
-};
 const goGame = (id: string) => { window.location.hash = `#/games/${encodeURIComponent(id)}`; };
 
 export default function Games({ param }: { param: string }) {
-  return param ? <GamePage id={param} /> : <GameList />;
+  // «<id>/ottimizza»: apre subito la finestra «Ottimizza» (dal pulsante della Home). Non applica nulla da sola.
+  const auto = param.endsWith("/ottimizza");
+  const id = auto ? param.slice(0, -"/ottimizza".length) : param;
+  return id ? <GamePage id={id} autoOpen={auto} /> : <GameList />;
 }
 
 function GameList() {
@@ -37,23 +37,23 @@ function GameList() {
     }, "Gioco aggiunto.");
   return (
     <div className="page">
-      <PageHeader title="Giochi" subtitle="Scegli un gioco: lo ottimizzi per questo PC con un tasto, e con un altro torni com'era prima." actions={<Btn variant="primary" onClick={() => setAdding(true)}>Aggiungi un gioco</Btn>} />
+      <PageHeader title="Giochi" subtitle="Scegli un gioco: lo ottimizzi per questo PC con un tasto, e con un altro torni com'era prima." />
       {!games.data ? (games.error ? <ErrorBox error={games.error} onRetry={games.reload} /> : <Loading label="Cerco i tuoi giochi…" />) : list.length === 0 ? (
         <Empty title="Nessun gioco trovato" action={<Btn variant="primary" onClick={() => setAdding(true)}>Aggiungi un gioco</Btn>}>Cobalto cerca nei launcher più comuni (Steam, Epic, GOG, EA, Ubisoft, Riot). Se il tuo gioco non c'è, aggiungi la sua cartella.</Empty>
       ) : (
-        <div className="tile-grid">
-          {list.map((g) => (
-            <Tile key={g.id} href={`#/games/${encodeURIComponent(g.id)}`} off={!g.usable} icon={initials(g.name)} title={g.name}
-              text={!g.usable ? "Cartella non trovata o non accettabile" : `${g.custom ? "Aggiunto da te" : LAUNCHER[g.launcher] ?? g.launcher}${g.running ? " · aperto ora" : ""}`}
-              badge={g.tuned ? <Badge kind="ok" title="Cobalto ha modificato questo gioco: puoi ripristinarlo">Ottimizzato</Badge> : undefined} />
-          ))}
+        <div className="posters">
+          {list.map((g) => <Poster key={g.id} g={g} />)}
+          <PosterAction onClick={() => setAdding(true)} label="Aggiungi gioco" icon="plus" />
         </div>
       )}
-      <div className="row">
-        <a className="chip" href="#/nvidia">NVIDIA: DLSS e Reflex</a>
-        <a className="chip" href="#/gaming">Prestazioni di gioco</a>
-        <a className="chip" href="#/lol">League of Legends</a>
-      </div>
+      <section aria-label="Strumenti per giocare">
+        <ShelfHead title="Per giocare meglio" />
+        <div className="tile-grid">
+          {NAV.filter((n) => ["nvidia", "gaming", "lol"].includes(n.id)).map((n) => (
+            <Tile key={n.id} href={`#/${n.id}`} icon={n.icon} title={n.label} text={n.blurb} />
+          ))}
+        </div>
+      </section>
       {adding && (
         <Modal title="Aggiungi un gioco" onClose={() => setAdding(false)} footer={<><Btn onClick={() => setAdding(false)}>Annulla</Btn><Btn variant="primary" busy={busy === "gadd"} disabled={!name.trim() || !folder.trim()} onClick={add}>Aggiungi</Btn></>}>
           <label className="field">Nome<input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Per esempio Valorant" maxLength={60} /></label>
@@ -65,17 +65,17 @@ function GameList() {
   );
 }
 
-function GamePage({ id }: { id: string }) {
+function GamePage({ id, autoOpen }: { id: string; autoOpen: boolean }) {
   const games = useCall<CleanGame[]>("clean_games_list", {});
   const game = games.data?.find((g) => g.id === id) ?? null;
   if (!games.data) return <div className="page">{games.error ? <ErrorBox error={games.error} onRetry={games.reload} /> : <Loading />}</div>;
   if (!game) return <div className="page"><a className="crumb" href="#/games">‹ Giochi</a><Empty title="Gioco non trovato" action={<a className="btn primary" href="#/games">Torna ai giochi</a>}>Non risulta più tra i giochi di questo PC.</Empty></div>;
-  return <GameView key={game.id} game={game} />;
+  return <GameView key={game.id} game={game} autoOpen={autoOpen} />;
 }
 
 type Tab = "settings" | "nvidia" | "clean";
 
-function GameView({ game }: { game: CleanGame }) {
+function GameView({ game, autoOpen }: { game: CleanGame; autoOpen: boolean }) {
   const [goal, setGoal] = useState("balanced");
   const [display, setDisplay] = useState("");
   const [tab, setTab] = useState<Tab>("settings");
@@ -85,21 +85,26 @@ function GameView({ game }: { game: CleanGame }) {
   const [p, setP] = useState<TunePlan | null>(null);
   useEffect(() => { if (planQ.data) setP(planQ.data); }, [planQ.data]);
   const { run } = useAction();
+  const autoDone = useRef(false);
   const last = p && p.history.filter((h) => !h.rescue).reduce((m, h) => Math.max(m, h.ts), 0);
   const fileChanges = p ? p.plan.files.flatMap((f) => f.changes.filter((c) => c.selected)).length : 0;
   const gpOpen = p && p.gpu_pref.eligible ? p.gpu_pref.items.filter((i) => i.current !== 2).length : 0;
   const canOptimize = !!p && !p.running && (fileChanges > 0 || gpOpen > 0 || p.nvidia.eligible);
+  // Arrivati dalla Home con «Ottimizza per questo PC»: apre la finestra (una sola volta), dove scegli cosa applicare.
+  useEffect(() => {
+    if (autoOpen && p && canOptimize && !autoDone.current) { autoDone.current = true; setSheet("opt"); }
+  }, [autoOpen, p, canOptimize]);
   const why = !p ? "Leggo il tuo PC e i file del gioco…" : p.running ? `${game.name} è aperto (${p.running}): chiudilo per applicare o ripristinare.` : last ? `Cobalto ha modificato questo gioco il ${dateTime(last)}.` : fileChanges === 0 && gpOpen === 0 && !p.nvidia.eligible ? "Per questo gioco non c'è nulla da cambiare in automatico: guarda i valori da impostare a mano." : "Cobalto non ha ancora modificato questo gioco: è com'era.";
   const remove = () => run("grem", async () => { await call("user_game_remove", { id: game.id }); window.location.hash = "#/games"; }, "Gioco tolto dall'elenco (i suoi file non sono stati toccati).");
 
   return (
     <div className="page">
       <a className="crumb" href="#/games">‹ Giochi</a>
-      <section className="game-hero" aria-label={game.name}>
+      <section className="game-hero" aria-label={game.name} style={{ "--hc": gameColor(game.name) } as CSSProperties}>
         <div>
           <h1>{game.name}</h1>
           <div className="chips-info" style={{ marginTop: 10 }}>
-            <span>{game.custom ? "Aggiunto da te" : LAUNCHER[game.launcher] ?? game.launcher}</span>
+            <span>{gameLauncher(game)}</span>
             {p?.pc.gpu_name && <span>{p.pc.gpu_name}</span>}
             {p?.pc.width ? <span>{p.pc.width}×{p.pc.height} · {p.pc.hz_current || "?"} Hz</span> : null}
             {p?.pc.ram_gb ? <span>RAM {Math.round(p.pc.ram_gb)} GB</span> : null}

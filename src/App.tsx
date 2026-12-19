@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ComponentType, type LazyExoticComponent } from "react";
-import { GROUPS, NAV } from "./nav";
+import { NAV, TABS, type TabId } from "./nav";
 import { Btn, Loading, LocalOnly, Notice, PageHeader, Toasts } from "./components/ui";
 import { useApp, useRoute } from "./lib/store";
 import { ago, dateTime } from "./lib/format";
@@ -18,13 +18,22 @@ const pages: Record<string, LazyExoticComponent<ComponentType<{ param: string }>
   report: lazy(() => import("./pages/Report")),
   learn: lazy(() => import("./pages/Learn")),
   settings: lazy(() => import("./pages/Settings")),
+  pc: lazy(() => import("./pages/Hub").then((m) => ({ default: m.PcHub }))),
+  more: lazy(() => import("./pages/Hub").then((m) => ({ default: m.MoreHub }))),
 };
+
+// Dove torna la freccia «‹» in alto nelle sezioni che stanno dentro una pagina a riquadri.
+const PARENT: Partial<Record<TabId, string>> = { games: "Giochi", pc: "Il mio PC", more: "Altro" };
 
 export function App() {
   const { info, infoError, devices, deviceId, setDeviceId, device, isLocal, refreshInfo } = useApp();
   const { page, param } = useRoute();
-  const nav = NAV.find((n) => n.id === page) ?? NAV[0];
-  const Page = pages[nav.id];
+  const hub = page === "pc" || page === "more" ? page : null;
+  const nav = hub ? null : NAV.find((n) => n.id === page) ?? NAV[0];
+  const pageId = hub ?? nav!.id;
+  const activeTab: TabId = hub ?? nav!.tab;
+  const Page = pages[pageId];
+  const parent = nav && nav.id !== nav.tab ? PARENT[nav.tab] : undefined;
 
   if (!info) {
     return (
@@ -52,17 +61,28 @@ export function App() {
 
   return (
     <div className="app">
-      <aside className="sidebar">
-        <div className="brand">
+      <header className="topbar">
+        <a className="brand" href="#/dashboard" aria-label="Cobalto, vai alla Home">
           <img src="/logo.svg" alt="" />
-          <div>
-            <b>Cobalto</b>
-            <span>Intelligenza di sistema</span>
-          </div>
-        </div>
-        <div className="devsel">
-          <label htmlFor="dev">PC selezionato</label>
-          <select id="dev" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
+          <b>Cobalto</b>
+        </a>
+        <nav className="pills" aria-label="Sezioni">
+          {TABS.map((t) => (
+            <a key={t.id} href={`#/${t.id}`} className={t.id === activeTab ? "active" : ""} aria-current={t.id === activeTab ? "page" : undefined}>
+              {t.label}
+            </a>
+          ))}
+        </nav>
+        <div className="top-right">
+          {scanning.length > 0 && <span className="top-meta">Raccolta dati in corso…</span>}
+          {scanning.length === 0 && device && (device.is_local ? device.last_check_ms : device.imported_ms) && (
+            <span className="top-meta">
+              {device.is_local ? "Analisi " : "Importato "}
+              {ago(device.is_local ? device.last_check_ms : device.imported_ms)}
+              {device.last_health != null && ` · salute ${device.last_health}`}
+            </span>
+          )}
+          <select className="devsel" aria-label="PC selezionato" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
             {devices.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
@@ -70,49 +90,38 @@ export function App() {
               </option>
             ))}
           </select>
-          <div className="meta">
-            {device?.is_local ? "Ultima analisi: " : "Importato: "}
-            {device ? ago(device.is_local ? device.last_check_ms : device.imported_ms) : "—"}
-            {device?.last_health != null && ` · salute ${device.last_health}`}
-          </div>
+          <a className="round-btn" href="#/settings" aria-label="Impostazioni" title="Impostazioni">
+            {NAV.find((n) => n.id === "settings")!.icon}
+          </a>
         </div>
-        <nav className="nav" aria-label="Sezioni">
-          {GROUPS.map((g) => (
-            <div key={g.id} role="group" aria-label={g.title || "Home"}>
-              {g.title && <div className="nav-title">{g.title}</div>}
-              {NAV.filter((n) => n.group === g.id).map((n) => (
-                <a key={n.id} href={`#/${n.id}`} className={n.id === nav.id ? "active" : ""} aria-current={n.id === nav.id ? "page" : undefined}>
-                  {n.icon}
-                  {n.label}
-                </a>
-              ))}
-            </div>
-          ))}
-        </nav>
-        <div className="side-foot">
-          {scanning.length > 0 && <span>Raccolta dati in corso…</span>}
-          <span>{info.is_windows ? (info.is_admin ? "Amministratore" : "Modalità standard") : "Ambiente non Windows"} · v{info.version}</span>
-          <span>Dati solo su questo PC: nulla viene inviato</span>
-        </div>
-      </aside>
+      </header>
       <main className="main">
         {!info.is_windows && (
-          <div style={{ maxWidth: 1240, margin: "0 auto 14px" }}>
+          <div className="page" style={{ marginBottom: 14 }}>
             <Notice kind="warn" title="Questo non è un computer Windows">
               Le misure di Windows (hardware dettagliato, driver, sicurezza, ottimizzazioni) non sono disponibili qui e l'app lo dichiara invece di mostrare valori inventati. Sono reali solo CPU, RAM, processi e volumi letti dal sistema in uso.
             </Notice>
           </div>
         )}
+        {parent && (
+          <div className="page" style={{ marginBottom: 6 }}>
+            <a className="crumb" href={`#/${nav!.tab}`}>‹ {parent}</a>
+          </div>
+        )}
         <Suspense fallback={<Loading />}>
-          {nav.localOnly && !isLocal ? (
+          {nav?.localOnly && !isLocal ? (
             <div className="page">
               <PageHeader title={nav.label} subtitle={device ? `PC: ${device.name} · importato ${dateTime(device.imported_ms)}` : undefined} />
               <LocalOnly />
             </div>
           ) : (
-            <Page key={`${nav.id}:${deviceId}`} param={param} />
+            <Page key={`${pageId}:${deviceId}`} param={param} />
           )}
         </Suspense>
+        <footer className="app-foot">
+          <span>Dati solo su questo PC: nulla viene inviato</span>
+          <span>{info.is_windows ? (info.is_admin ? "Amministratore" : "Modalità standard") : "Ambiente non Windows"} · v{info.version}</span>
+        </footer>
       </main>
       <Toasts />
     </div>

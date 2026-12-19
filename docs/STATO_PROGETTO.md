@@ -106,6 +106,11 @@ Interfaccia stile Apple, ripristino e NVIDIA (19-12-2026): Home a tessere e menu
 tasti («Ottimizza per questo PC», «Ripristina com'era prima»); `gametune_restore_all` con copia di salvataggio delle modifiche fatte
 dopo Cobalto; pagina «NVIDIA» e scheda NVIDIA nel gioco (supporto della scheda, librerie DLSS/Reflex trovate nei file del gioco,
 elenco Reflex di NVIDIA, valori consigliati con spiegazione); zip «Cobalto-portatile» (exe + LEGGIMI + licenze) come artefatto della CI.
+Interfaccia a hub, stile Apple TV (19-12-2026): barra in alto con pulsanti a pillola al posto del menu laterale; Home con grande scheda in
+evidenza (gioco da ottimizzare o messaggio sulla salute), locandine dei giochi, «Cosa fare ora» e riquadri; voto 0–100 dentro il tondo della
+scheda (apre il dettaglio); «Il mio PC» e «Altro» come pagine a riquadri; «Giochi» a locandine. Solo interfaccia: il nucleo Rust non è cambiato
+(162 test del nucleo e 9 dell'interfaccia superati, build di produzione riuscita, prova in un vero browser in tema scuro e chiaro con risposte
+simulate SOLO per la prova di impaginazione). Da controllare su Windows reale: aspetto e scorrimento con schermi diversi e con scala del 125–150 %.
 Rinomina in Cobalto con logo nuovo e originale (cristallo blu cobalto con linea di battito); eseguibile unico ibrido
 (niente installazione, cartella dati creata da sola accanto all'exe, componenti incorporati).
 Fase 6–7 (parziale): test automatici, script di build, workflow CI, icone generate dal logo originale.
