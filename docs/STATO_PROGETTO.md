@@ -12,6 +12,7 @@ Va aggiornato a ogni sessione. Se una funzione non è elencata come «verificata
 | Nucleo Rust `tardis-core` | **91 test superati, 0 falliti** | `cargo test -p tardis-core --lib` su Linux |
 | Interfaccia React/TypeScript | tipi corretti, **9 test superati**, build di produzione riuscita | `npm run typecheck`, `npm test`, `npm run build` |
 | Interfaccia a schermo | 11 sezioni + tema chiaro del Dashboard osservate in un vero browser, nessun errore in console | Playwright + Chrome, collegato al nucleo reale tramite `examples/devbridge.rs` |
+| Compilazione su Windows (GitHub Actions, 2026-12-19) | **riuscita**: 91 test del nucleo superati su Windows, sintassi di tutti gli script PowerShell corretta, guscio Tauri compilato, sensori C# compilati (0 errori), PresentMon 2.3.1 scaricato, installer NSIS e MSI prodotti | workflow `build-windows` (un test usava un percorso Linux ed è stato corretto) |
 | Dati reali del sistema | CPU, RAM, dischi, processi letti dal sistema Linux del sandbox; le sezioni solo-Windows risultano onestamente «non disponibile» | devbridge |
 
 Il punteggio di salute sul sandbox Linux è «Ottimo (dati parziali)» con copertura 40 %: sono misurabili solo
@@ -21,17 +22,18 @@ Prestazioni e Archiviazione; il resto non viene inventato né sottratto dal punt
 
 - **Tutto il codice che parla con Windows**: gli script PowerShell in `crates/tardis-core/src/scripts/` (inventario,
   driver, Windows Update, stabilità/WHEA, servizi, avvio automatico, app, azioni dell'Optimizer). Non sono mai stati
-  eseguiti, **nemmeno controllati con il parser di PowerShell** (il controllo è stato tentato e non è stato
-  autorizzato; è ora automatizzato in CI: `scripts/check-powershell-syntax.ps1`).
-- **Guscio Tauri** (`src-tauri/`): scritto ma non compilato (nel sandbox manca webkit2gtk). Il percorso
+  eseguiti su un Windows reale. La **sintassi** è corretta (controllo del parser PowerShell in CI), ma questo non
+  prova che restituiscano i dati giusti.
+- **Guscio Tauri** (`src-tauri/`): compila in CI, ma l'app installata non è mai stata avviata. Il percorso
   `invoke("tardis_call")` e l'evento `tardis://sample` non sono stati provati in un vero WebView2.
-- **Sidecar sensori** (`sidecar/TardisSensors`, C#/.NET 4.8 + LibreHardwareMonitorLib): scritto, non compilato, mai
+- **Sidecar sensori** (`sidecar/TardisSensors`, C#/.NET 4.8 + LibreHardwareMonitorLib): compila in CI, mai
   provato su hardware. L'avvio da parte del nucleo (solo se l'app è amministratore e il componente è presente) è
   coperto solo dal test di ricerca del file, non dall'avvio reale.
 - **PresentMon / FPS**: esiste il parser del CSV e la gestione del processo figlio (provati con un processo finto).
   Non è mai stato misurato un gioco vero. `scripts/fetch-presentmon.ps1` presume il nome dell'asset
   `PresentMon-<versione>-x64.exe` (da documentazione ufficiale), non verificato sul download.
-- **Installer** NSIS/MSI e workflow GitHub Actions: non eseguiti.
+- **Installer** NSIS/MSI: generati in CI ma mai installati né avviati; non è stato controllato che contengano i componenti
+  opzionali (sensori in `resources/sensors`, PresentMon).
 - **Stampa/salvataggio PDF del report** via `window.print()` di WebView2: provato solo l'HTML generato.
 - **Rilevamento giochi**: Steam, Epic, Riot sono implementati; **GOG non è implementato**.
 - **Pattern di log di League of Legends**: pattern generici curati a mano, mai confrontati con log reali di Riot;
