@@ -69,6 +69,17 @@ jobs:
           New-Item -ItemType Directory -Force dist-exe | Out-Null
           Copy-Item src-tauri/target/release/cobalto.exe dist-exe/Cobalto.exe
           (Get-Item dist-exe/Cobalto.exe).Length / 1MB | ForEach-Object { "Cobalto.exe: {0:N1} MB" -f $_ }
+      # Controllo: lo strumento NVIDIA è davvero dentro l'eseguibile (cerca l'impronta scritta da fetch-nvidia-profile-inspector.ps1).
+      - name: Componenti incorporati (controllo)
+        shell: pwsh
+        run: |
+          $f = "src-tauri/resources/nvidiaprofileinspector/npi.sha256"
+          if (Test-Path $f) {
+            $h = (Get-Content $f -Raw).Trim()
+            $bytes = [System.IO.File]::ReadAllBytes("dist-exe/Cobalto.exe")
+            $latin = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
+            "NVIDIA Profile Inspector incorporato in Cobalto.exe: " + $latin.Contains($h)
+          } else { "NVIDIA Profile Inspector non scaricato in questa compilazione: la funzione NVIDIA risulterà non disponibile." }
       # ESEGUIBILE UNICO (consigliato): nessuna installazione, alla prima apertura crea da solo la cartella Cobalto-dati.
       - uses: actions/upload-artifact@v4
         with:
