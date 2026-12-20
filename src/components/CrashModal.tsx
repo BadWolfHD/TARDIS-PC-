@@ -24,22 +24,27 @@ export function CrashModal({ onClose }: { onClose: () => void }) {
   useEffect(() => { call<Record<string, string>>("settings_get", {}).then((s) => setDone(parseDone(s.crashfix_done))).catch(() => undefined); }, []);
 
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  // Un passo aperto alla volta: di base il primo non ancora fatto; chi legge può aprirne un altro o chiudere tutto ("none").
+  const [cur, setCur] = useState<string | null>(null);
   // Un intervento riuscito segna da solo il passo come fatto (solo se non lo era già): il conteggio parte da lì.
   const autoMark = useCallback(async (id: string) => {
     const next = { ...done, [id]: Date.now() };
+    setCur(id); // il passo resta aperto: l'esito dell'intervento si legge lì sotto
     await call("settings_set", { key: "crashfix_done", value: serializeDone(next) }).then(() => setDone(next)).catch(() => undefined);
   }, [done]);
   const mark = (id: string) => run(`done:${id}`, async () => {
     const next = { ...done };
+    const marking = !next[id];
     if (next[id]) delete next[id]; else next[id] = Date.now();
     await call("settings_set", { key: "crashfix_done", value: serializeDone(next) });
     setDone(next);
+    if (marking) setCur(null); // passa da solo al primo passo non ancora fatto
   });
   const act = (s: FixStep) => {
     const a = s.action;
     if (!a) return null;
     if (a.kind === "winupdate" || a.kind === "sfc" || a.kind === "power_plan") {
-      return <Btn small variant="primary" onClick={() => setOpen({ ...open, [s.id]: !open[s.id] })} aria-expanded={!!open[s.id]}>{open[s.id] ? "Chiudi" : a.label}</Btn>;
+      return <Btn small variant={open[s.id] ? "ghost" : "primary"} onClick={() => { setOpen({ ...open, [s.id]: !open[s.id] }); setCur(s.id); }} aria-expanded={!!open[s.id]}>{open[s.id] ? "Nascondi" : a.label}</Btn>;
     }
     if (a.kind === "route") return <a className="btn primary sm" href={a.target} onClick={onClose}>{a.label}</a>;
     if (a.kind === "setting") return <Btn small variant="primary" busy={busy === `a:${s.id}`} onClick={() => void run(`a:${s.id}`, () => call("open_windows_setting", { id: a.target }), "Si è aperto lo strumento di Windows.")}>{a.label}</Btn>;
@@ -47,6 +52,8 @@ export function CrashModal({ onClose }: { onClose: () => void }) {
   };
   const since = r ? sinceLastStep(r, done, Date.now()) : null;
   const plan = r?.plan;
+  const curId = cur === "none" ? null : (cur ?? plan?.steps.find((x) => !done[x.id])?.id ?? null);
+  const doneCount = plan ? plan.steps.filter((x) => done[x.id]).length : 0;
   const anyEvents = !!r && r.bugchecks.length + r.power_losses.length + r.display_resets.length > 0;
 
   return (
@@ -70,14 +77,21 @@ export function CrashModal({ onClose }: { onClose: () => void }) {
                     </div>
                   )}
                   <p className="dim sm">{plan.caveat}</p>
+                  <p className="faint sm" aria-live="polite">{doneCount === 0 ? `${plan.steps.length} passi, dal più semplice. Se ne apre uno alla volta.` : `${doneCount} di ${plan.steps.length} passi segnati come fatti.`}</p>
                   <ol className="plain cfix-list">
                     {plan.steps.map((s, i) => {
                       const d = done[s.id];
+                      const isOpen = s.id === curId;
                       return (
-                        <li key={s.id} className={`cfix-step ${d ? "done" : ""}`}>
+                        <li key={s.id} className={`cfix-step ${d ? "done" : ""} ${isOpen ? "open" : ""}`}>
                           <span className="cfix-n" aria-hidden>{d ? "✓" : i + 1}</span>
                           <div className="cfix-body">
-                            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}><strong>{s.title}</strong><span className={`sol-tag ${s.kind}`}>{SOL_KIND[s.kind]}</span></div>
+                            <button type="button" className="cfix-head" aria-expanded={isOpen} aria-controls={`cfix-${s.id}`} onClick={() => setCur(isOpen ? "none" : s.id)}>
+                              <strong>{s.title}</strong><span className={`sol-tag ${s.kind}`}>{SOL_KIND[s.kind]}</span>
+                              <span className="faint sm cfix-state">{d ? `Fatto il ${dateTime(d)}` : `Passo ${i + 1} di ${plan.steps.length}`}</span>
+                              <span className="cfix-chev" aria-hidden>{isOpen ? "▴" : "▾"}</span>
+                            </button>
+                            {isOpen && <div className="cfix-open" id={`cfix-${s.id}`}>
                             <p className="dim sm">{s.why}</p>
                             <ul className="sm cfix-how">{s.how.map((h, k) => <li key={k}>{h}</li>)}</ul>
                             {s.caution && <p className="faint sm">{s.caution}</p>}
@@ -88,6 +102,7 @@ export function CrashModal({ onClose }: { onClose: () => void }) {
                             {open[s.id] && s.action?.kind === "winupdate" && <WinUpdatePanel onDone={() => void autoMark(s.id)} />}
                             {open[s.id] && s.action?.kind === "sfc" && <SfcPanel onDone={() => void autoMark(s.id)} />}
                             {open[s.id] && s.action?.kind === "power_plan" && <PowerPlanPanel target={s.action.target} onDone={() => void autoMark(s.id)} />}
+                            </div>}
                           </div>
                         </li>
                       );

@@ -5,6 +5,7 @@ import { Badge, Bar, Btn, Card, ErrorBox, Hint, Loading, Na, Notice, PageHeader,
 import { call } from "../lib/api";
 import { bytes, duration, freePct, pct, temp } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
+import { diskHealth } from "../lib/disks";
 import type { InventoryResponse, StorageScan } from "../lib/types";
 import { DeepClean } from "./Cleaner";
 
@@ -40,7 +41,7 @@ export default function Storage({ param }: { param?: string }) {
             const v = inv.data?.disk_verdicts?.find((x) => x.number === d.number);
             return (
               <div key={d.number} style={{ marginBottom: 12, display: "grid", gap: 6 }}>
-                <div className="row"><strong>{d.name || `Disco ${d.number}`}</strong><Badge kind="info">{d.media && d.media !== "Unspecified" ? d.media : "tipo n.d."}</Badge>{d.health && <Badge kind={d.health.toLowerCase() === "healthy" ? "ok" : "crit"}>{d.health}</Badge>}<span className="dim sm">{bytes(d.size, 0)}{d.temp != null && ` · ${temp(d.temp)}`}{d.wear != null && ` · usura ${pct(d.wear, 0)}`}</span></div>
+                <div className="row"><strong>{d.name || `Disco ${d.number}`}</strong><Badge kind="info">{d.media && d.media !== "Unspecified" ? d.media : "tipo n.d."}</Badge>{(() => { const h = diskHealth(d.health); return h && <Badge kind={h.kind} title="Stato dichiarato da Windows">{h.label}</Badge>; })()}<span className="dim sm">{bytes(d.size, 0)}{d.temp != null && ` · ${temp(d.temp)}`}{d.wear != null && ` · usura ${pct(d.wear, 0)}`}</span></div>
                 {v && (
                   <div className={`disk-verdict ${v.level}`}>
                     <div className="dv-head"><Badge kind={v.level === "ok" ? "ok" : v.level === "warn" ? "warn" : v.level === "crit" ? "crit" : "info"}>{v.level === "ok" ? "Tutto regolare" : v.level === "warn" ? "Da tenere d'occhio" : v.level === "crit" ? "Serve attenzione" : "Non valutabile"}</Badge></div>

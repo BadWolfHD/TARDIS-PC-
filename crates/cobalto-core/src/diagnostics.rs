@@ -105,9 +105,9 @@ mod tests {
 
     #[test]
     fn redacts_names_case_insensitively_inside_paths() {
-        let hide = vec!["keror".to_string(), "PC-FISSO".to_string()];
-        let t = redact(r"C:\Users\Keror\AppData\Local\x e PC-fisso e KEROR", &hide);
-        assert!(!t.to_lowercase().contains("keror") && !t.to_lowercase().contains("pc-fisso"), "{t}");
+        let hide = vec!["mario".to_string(), "PC-PROVA".to_string()];
+        let t = redact(r"C:\Users\Mario\AppData\Local\x e PC-prova e MARIO", &hide);
+        assert!(!t.to_lowercase().contains("mario") && !t.to_lowercase().contains("pc-prova"), "{t}");
         assert_eq!(redact("niente da nascondere", &hide), "niente da nascondere");
         assert_eq!(redact("ab", &["ab".to_string()]), "ab", "parole troppo corte non si oscurano");
     }
@@ -117,12 +117,12 @@ mod tests {
         let mut st = BTreeMap::new();
         st.insert("stability".to_string(), "errore: tempo scaduto".to_string());
         let log = vec![
-            LogEntry { id: 1, ts: 1_000_000, level: "warn".into(), kind: "comando".into(), message: "powershell:drivers".into(), details: r"uscita Some(1): C:\Users\keror\x non trovato".into() },
+            LogEntry { id: 1, ts: 1_000_000, level: "warn".into(), kind: "comando".into(), message: "powershell:drivers".into(), details: r"uscita Some(1): C:\Users\mario\x non trovato".into() },
             LogEntry { id: 2, ts: 1_100_000, level: "info".into(), kind: "comando".into(), message: "powershell:inventory".into(), details: "ok".into() },
         ];
-        let r = build(&ReportInput { version: "0.1.0", is_windows: true, is_admin: false, powershell: true, portable: true, os: "Windows 11 Pro 26100".into(), cpu: "i5".into(), gpus: vec!["RTX".into()], ram_gb: Some(32), scan_state: &st, presentmon: "pronto".into(), sensors: "non disponibili".into(), log: &log, hide: vec!["keror".into()], now_ms: 1_600_000 });
+        let r = build(&ReportInput { version: "0.1.0", is_windows: true, is_admin: false, powershell: true, portable: true, os: "Windows 11 Pro 26100".into(), cpu: "i5".into(), gpus: vec!["RTX".into()], ram_gb: Some(32), scan_state: &st, presentmon: "pronto".into(), sensors: "non disponibili".into(), log: &log, hide: vec!["mario".into()], now_ms: 1_600_000 });
         assert!(r.contains("Cobalto 0.1.0") && r.contains("stability: errore: tempo scaduto") && r.contains("powershell:drivers"));
-        assert!(!r.to_lowercase().contains("keror"));
+        assert!(!r.to_lowercase().contains("mario"));
         assert!(r.contains("Errori e avvisi recenti (1)") && r.contains("10 min fa"));
     }
 }

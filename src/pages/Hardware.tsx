@@ -3,6 +3,7 @@ import { Badge, Btn, Card, Empty, ErrorBox, Kv, Loading, Na, Notice, PageHeader 
 import { bytes, date, DASH, dateTime, mhz, num, pct, temp, uptime, freePct } from "../lib/format";
 import { call } from "../lib/api";
 import { useAction, useApp, useCall, useLive } from "../lib/store";
+import { diskHealth } from "../lib/disks";
 import type { Inventory, InventoryResponse } from "../lib/types";
 
 const RAM_TYPE: Record<number, string> = { 20: "DDR", 21: "DDR2", 24: "DDR3", 26: "DDR4", 34: "DDR5" };
@@ -91,7 +92,7 @@ export default function Hardware() {
                 <td><strong>{d.name || `Disco ${d.number}`}</strong><div className="faint sm">{[d.bus, d.firmware && `firmware ${d.firmware}`].filter(Boolean).join(" · ")}</div></td>
                 <td>{d.media && d.media !== "Unspecified" ? d.media : <Na />}</td>
                 <td className="num">{bytes(d.size, 0)}</td>
-                <td>{d.health ? <Badge kind={d.health.toLowerCase() === "healthy" ? "ok" : "crit"}>{d.health}</Badge> : <Na />}</td>
+                <td>{(() => { const h = diskHealth(d.health); return h ? <Badge kind={h.kind} title="Stato dichiarato da Windows">{h.label}</Badge> : <Na />; })()}</td>
                 <td className="num">{d.temp != null ? temp(d.temp) : <Na />}</td>
                 <td className="num">{d.wear != null ? pct(d.wear, 0) : <Na />}</td>
                 <td className="num">{d.poh != null ? num(d.poh) : <Na />}</td>

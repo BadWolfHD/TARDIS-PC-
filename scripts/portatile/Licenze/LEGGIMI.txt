@@ -1,0 +1,16 @@
+LICENZE DEI COMPONENTI DI TERZI
+===============================
+
+Cobalto usa, o porta con sé, software scritto da altri. Qui ci sono i testi delle loro licenze.
+
+PresentMon\               PresentMon (Intel, licenza MIT): misura i frame al secondo. Viene scaricato dalla pagina
+                          ufficiale delle versioni (https://github.com/GameTechDev/PresentMon/releases) con impronta
+                          SHA-256 controllata durante la compilazione, ed è incorporato in Cobalto.exe.
+LibreHardwareMonitor\     LibreHardwareMonitorLib 0.9.6 (licenza MPL-2.0): legge temperature e sensori. Il pacchetto è
+                          usato senza modifiche. Codice sorgente: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+Componenti-di-terzi.txt   Le librerie Rust (nucleo e guscio Tauri) e npm (interfaccia) dentro Cobalto.exe, con la licenza
+                          di ciascuna. Due di esse (cssparser, selectors) sono MPL-2.0 e usate senza modifiche; il loro
+                          sorgente è pubblicato su https://crates.io e nel progetto Servo.
+
+Non incluso: il driver PawnIO (opzionale, lo installa l'utente) e Microsoft WebView2 (di Windows).
+Il file Componenti-di-terzi.txt si genera con scripts/make-licenses.py.

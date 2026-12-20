@@ -191,7 +191,7 @@ export default function Dashboard() {
     : (verdict || (health.loading ? "Sto leggendo il tuo PC…" : undefined)) && (
         <>
           {verdict || "Sto leggendo il tuo PC…"}
-          {report && problems.length === 0 && possible.length === 0 && tips > 0 && ` Ci ${tips === 1 ? "è 1 consiglio" : `sono ${tips} consigli`} in «Cosa non va».`}
+          {report && problems.length === 0 && possible.length === 0 && tips > 0 && ` ${tips === 1 ? "C'è 1 consiglio" : `Ci sono ${tips} consigli`} in «Cosa non va».`}
           {scanDone && stepsFailed > 0 && ` ${stepsFailed} ${stepsFailed === 1 ? "passo del controllo non è riuscito" : "passi del controllo non sono riusciti"}: qualche dato può mancare.`}
         </>
       );
@@ -270,15 +270,18 @@ export default function Dashboard() {
           <span className="verdict-main">
             <span className="verdict-eyebrow">Perché il PC laggia?</span>
             <strong>{verdictQ.data.headline}</strong>
+            {verdictQ.data.kind === "unknown" && verdictQ.data.detail && <span className="dim sm">{verdictQ.data.detail}</span>}
           </span>
-          <span className="verdict-causes">
-            {verdictQ.data.causes.map((c) => (
-              <span key={c.id} className="verdict-cause">
-                <span className="dim sm">{c.label}</span>
-                <Badge kind={causeKind(c)}>{CAUSE_STATUS_LABEL[c.id][c.status]}</Badge>
-              </span>
-            ))}
-          </span>
+          {verdictQ.data.kind !== "unknown" && (
+            <span className="verdict-causes">
+              {verdictQ.data.causes.map((c) => (
+                <span key={c.id} className="verdict-cause">
+                  <span className="dim sm">{c.label}</span>
+                  <Badge kind={causeKind(c)}>{CAUSE_STATUS_LABEL[c.id][c.status]}</Badge>
+                </span>
+              ))}
+            </span>
+          )}
         </a>
       )}
 

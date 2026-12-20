@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 const P = (d: string): ReactNode => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -14,26 +14,32 @@ export const INTRO_POINTS: { title: string; text: string; icon: ReactNode }[] = 
 
 /** Scheda di benvenuto della Home: tre punti, chiudibile una volta per tutte. */
 export function HomeIntro({ onClose }: { onClose: () => void }) {
+  const [open, setOpen] = useState(false);
   return (
-    <section className="home-intro" aria-label="Cosa fa Cobalto">
+    <section className={`home-intro ${open ? "open" : "compact"}`} aria-label="Cosa fa Cobalto">
       <div className="intro-head">
         <div>
           <h2>Cosa fa Cobalto, in tre punti</h2>
-          <p className="dim sm">Tutto resta su questo PC: nessun dato viene inviato a nessuno.</p>
+          <p className="dim sm">Controlla, spiega e sistema solo se vuoi. Tutto resta su questo PC: nessun dato viene inviato a nessuno.</p>
         </div>
-        <button className="chip" onClick={onClose}>Ho capito</button>
+        <div className="row" style={{ gap: 8, flexShrink: 0 }}>
+          <button className="chip" aria-expanded={open} aria-controls="intro-points" onClick={() => setOpen(!open)}>{open ? "Nascondi i tre punti" : "Mostra i tre punti"}</button>
+          <button className="chip" onClick={onClose}>Ho capito</button>
+        </div>
       </div>
-      <ol className="intro-points">
-        {INTRO_POINTS.map((p) => (
-          <li key={p.title}>
-            <span className="intro-ic">{p.icon}</span>
-            <span>
-              <strong>{p.title}</strong>
-              <span className="dim sm">{p.text}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
+      {open && (
+        <ol className="intro-points" id="intro-points">
+          {INTRO_POINTS.map((p) => (
+            <li key={p.title}>
+              <span className="intro-ic">{p.icon}</span>
+              <span>
+                <strong>{p.title}</strong>
+                <span className="dim sm">{p.text}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
     </section>
   );
 }

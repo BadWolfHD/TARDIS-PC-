@@ -5,6 +5,7 @@ Cobalto non si installa. Questa cartella contiene tutto quello che serve:
 
   Cobalto.exe   il programma (dentro ha già gli script e gli strumenti incorporati)
   LEGGIMI.txt   questa guida
+  Licenze\      i testi delle licenze dei componenti di terzi che Cobalto usa o incorpora
 
 COME SI USA
 1. Estrai TUTTO lo zip in una cartella tua (per esempio sul Desktop o in D:\Programmi\Cobalto).
@@ -29,13 +30,17 @@ SE WINDOWS DICE CHE LA CARTELLA E' "IN USO" (non si cancella)
 Vuol dire che un programma di Cobalto e' ancora attivo. Chiudi Cobalto, poi apri Gestione attivita' (Ctrl+Maiusc+Esc),
 scheda "Dettagli", e termina Cobalto.exe, CobaltoSensori.exe e PresentMon (se ci sono) e i powershell.exe rimasti.
 Se non basta, riavvia il PC: poi la cartella si cancella.
-Cobalto non installa servizi ne' driver da solo. Solo se glielo chiedi, dalla guida "Come risolvere" degli arresti anomali, fa installare a Windows Update (Microsoft) gli aggiornamenti che scegli tu: mai firmware o BIOS, e non riavvia il PC. Per la temperatura della CPU i "sensori avanzati" usano PawnIO, un driver di
-terzi che puoi installare tu (opzionale, vedi Impostazioni > Sensori): quello e' l'unico caso in cui resta qualcosa su Windows. Le versioni piu' vecchie di Cobalto potevano lasciare
-attiva una sonda PowerShell dopo la chiusura; da questa versione la sonda si ferma da sola insieme a Cobalto.
+Cobalto non installa servizi né driver da solo. Solo se glielo chiedi, dalla guida "Come risolvere" degli arresti
+anomali, fa installare a Windows Update (Microsoft) gli aggiornamenti che scegli tu: mai firmware o BIOS, e non
+riavvia il PC. Quello che installa Windows Update resta in Windows anche se poi cancelli Cobalto.
+Per la temperatura della CPU i "sensori avanzati" usano PawnIO, un driver di terzi che puoi installare tu
+(opzionale, vedi Impostazioni > Sensori).
+Le versioni più vecchie di Cobalto potevano lasciare attiva una sonda PowerShell dopo la chiusura; da questa
+versione la sonda si ferma da sola insieme a Cobalto.
 
 PRIVACY
 Tutto resta sul tuo PC. Cobalto non invia dati o telemetria a nessuno. Si collega a internet solo se glielo chiedi
-in modo esplicito (per esempio aprendo un sito ufficiale dal tuo browser).
+in modo esplicito (per esempio aprendo un sito ufficiale dal tuo browser o cercando gli aggiornamenti di Windows).
 
 REQUISITI
 Windows 10 o 11 con Microsoft WebView2 (già presente su Windows 11 e sulla maggior parte dei Windows 10 aggiornati).

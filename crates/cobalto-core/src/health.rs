@@ -314,7 +314,7 @@ fn hardware(b: &mut Builder, i: &HealthInputs) {
         let bad: Vec<&&PhysicalDisk> = known.iter().filter(|d| !d.health.eq_ignore_ascii_case("healthy")).collect();
         let crit = bad.iter().any(|d| d.health.eq_ignore_ascii_case("unhealthy"));
         if bad.is_empty() {
-            b.add(cat, "hw_disk_health", "Stato dei dischi", CheckStatus::Ok, CheckClass::Real, format!("{} disco/i dichiarato/i «Healthy» da Windows.", known.len()), vec![], 1.0, Some("smart"), None);
+            b.add(cat, "hw_disk_health", "Stato dei dischi", CheckStatus::Ok, CheckClass::Real, format!("{} disco/i dichiarato/i «sani» da Windows (stato «Healthy»).", known.len()), vec![], 1.0, Some("smart"), None);
         } else {
             let ev = bad.iter().map(|d| format!("{}: {} ({})", d.name, d.health, d.op)).collect();
             b.add(cat, "hw_disk_health", "Stato dei dischi", if crit { CheckStatus::Critical } else { CheckStatus::Warning }, CheckClass::Real, "Windows segnala un problema di salute su almeno un disco.", ev, 1.5, Some("smart"), Some("Esegui subito un backup dei dati importanti e verifica il disco con lo strumento del produttore."));

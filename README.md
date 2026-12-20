@@ -27,7 +27,11 @@ Dettagli utili:
 
 ## Come ottenere l'eseguibile
 
-**Con GitHub Actions** (consigliato): nel repository apri la scheda *Actions* → l'ultima esecuzione di `build-windows` →
+**Dalla pagina Release** (il modo più semplice, senza account GitHub): `https://github.com/BadWolfHD/TARDIS-PC-/releases/latest` →
+scarica **Cobalto-portatile.zip** (con `SHA256.txt` per controllare il file). La Release si crea con un tag: `git tag v0.1.0 && git push origin v0.1.0`;
+il workflow `build-windows` esegue i test, compila e pubblica lo zip solo se tutto è andato bene.
+
+**Con GitHub Actions** (per le build intermedie; serve un account GitHub e i file scadono dopo un po'): nel repository apri la scheda *Actions* → l'ultima esecuzione di `build-windows` →
 in fondo, sotto *Artifacts*, scarica **Cobalto-portatile** (consigliato: `Cobalto.exe` + guida + licenze) oppure **Cobalto-exe-unico** (solo `Cobalto.exe`). C'è anche
 **Cobalto-installer** (`.exe`/`.msi`) per chi preferisce l'installazione.
 
@@ -92,4 +96,5 @@ Windows risultano «non disponibile».
 
 Il logo è originale (un cristallo blu cobalto con una linea di battito). PresentMon (MIT), LibreHardwareMonitor
 (MPL-2.0) sono componenti di terzi, scaricati/compilati a parte e incorporati nell'eseguibile al momento della
-compilazione: non sono nel repository.
+compilazione: non sono nel repository. I testi delle loro licenze e quelli delle librerie Rust e npm usate stanno in
+`scripts/portatile/Licenze/` (e nella cartella `Licenze` dello zip); `scripts/make-licenses.py` rigenera l'elenco.

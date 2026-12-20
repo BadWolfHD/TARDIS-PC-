@@ -146,7 +146,7 @@ export const LEARN: LearnEntry[] = [
     short: "Il disco controlla se stesso. «Guasto previsto» va preso sul serio: copia i dati.",
     what: "SMART è un sistema di autodiagnosi dei dischi. Windows legge lo stato di salute e, se il disco lo espone, contatori di errori e ore di funzionamento.",
     why: "È l'unico segnale d'allarme anticipato prima di perdere dati.",
-    normal: "Stato «Healthy» e nessun errore.",
+    normal: "Stato «Sano» (per Windows «Healthy») e nessun errore.",
     worry: "«Avviso»/«Non sano», errori di lettura/scrittura crescenti, o previsione di guasto.",
     todo: "Copia subito i dati importanti su un altro supporto e valuta la sostituzione del disco.",
   },
