@@ -479,6 +479,15 @@ impl Monitor {
         decimate(pts, max_points)
     }
 
+    /// Tutti i punti della finestra (senza ridurli: i picchi non si perdono), eventualmente solo da `since_ms` in poi.
+    pub fn history_range(&self, window_secs: u64, since_ms: Option<i64>) -> Vec<HistPoint> {
+        let mut pts = self.history(window_secs, 0);
+        if let Some(t) = since_ms {
+            pts.retain(|p| p.ts_ms >= t);
+        }
+        pts
+    }
+
     pub fn stats(&self, window_secs: u64) -> LiveStats {
         let now = crate::db::now_ms();
         let cutoff = now - window_secs as i64 * 1000;
@@ -497,6 +506,107 @@ impl Monitor {
     pub fn is_running(&self, exe_name: &str) -> bool {
         self.lock().proc_names.contains(&exe_name.to_lowercase())
     }
+}
+
+/// Minimo, massimo e media di una misura su una finestra, con l'ora in cui sono capitati.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Extreme {
+    pub id: String,
+    pub label: String,
+    pub unit: String,
+    pub min: f64,
+    pub max: f64,
+    pub avg: f64,
+    pub min_ts: i64,
+    pub max_ts: i64,
+    /// Quante misure vere ci sono (i secondi senza sensore non contano).
+    pub n: usize,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct Extremes {
+    pub samples: usize,
+    pub first_ms: Option<i64>,
+    pub last_ms: Option<i64>,
+    pub items: Vec<Extreme>,
+    /// Misure che in questa finestra non sono arrivate (sensore assente): non sono zeri.
+    pub missing: Vec<String>,
+}
+
+type Pick = fn(&HistPoint) -> Option<f64>;
+
+const COLUMNS: &[(&str, &str, &str, Pick)] = &[
+    ("cpu", "CPU", "%", |p| Some(p.cpu_pct)),
+    ("cpu_temp", "Temperatura CPU", "°C", |p| p.cpu_temp),
+    ("cpu_freq", "Frequenza CPU", "MHz", |p| p.cpu_freq),
+    ("cpu_power", "Consumo CPU", "W", |p| p.cpu_power),
+    ("ram", "RAM", "%", |p| Some(p.mem_pct)),
+    ("gpu", "Scheda video", "%", |p| p.gpu_util),
+    ("gpu_temp", "Temperatura scheda video", "°C", |p| p.gpu_temp),
+    ("gpu_mem", "Memoria della scheda video", "%", |p| p.gpu_mem_pct),
+    ("gpu_power", "Consumo scheda video", "W", |p| p.gpu_power),
+    ("gpu_clock", "Frequenza scheda video", "MHz", |p| p.gpu_clock),
+];
+
+/// Calcola minimo, massimo e media sui punti dati, saltando i valori assenti o non finiti.
+pub fn extremes_of(points: &[HistPoint]) -> Extremes {
+    let mut out = Extremes { samples: points.len(), first_ms: points.first().map(|p| p.ts_ms), last_ms: points.last().map(|p| p.ts_ms), ..Default::default() };
+    for (id, label, unit, pick) in COLUMNS {
+        let vals: Vec<(i64, f64)> = points.iter().filter_map(|p| pick(p).filter(|v| v.is_finite()).map(|v| (p.ts_ms, v))).collect();
+        if vals.is_empty() {
+            out.missing.push((*label).to_string());
+            continue;
+        }
+        let (mut lo, mut hi) = (vals[0], vals[0]);
+        for v in &vals {
+            if v.1 < lo.1 {
+                lo = *v;
+            }
+            if v.1 > hi.1 {
+                hi = *v;
+            }
+        }
+        let avg = vals.iter().map(|v| v.1).sum::<f64>() / vals.len() as f64;
+        out.items.push(Extreme { id: (*id).into(), label: (*label).into(), unit: (*unit).into(), min: lo.1, max: hi.1, avg, min_ts: lo.0, max_ts: hi.0, n: vals.len() });
+    }
+    out
+}
+
+fn csv_num(v: Option<f64>, digits: usize) -> String {
+    match v {
+        Some(x) if x.is_finite() => format!("{x:.digits$}").replace('.', ","),
+        _ => String::new(),
+    }
+}
+
+/// CSV «all'italiana» (separatore `;`, virgola decimale) così com'è lo apre Excel in italiano. Una misura assente è una cella vuota, mai 0.
+pub fn to_csv(points: &[HistPoint], tz_offset_min: i64) -> String {
+    let mut s = String::from("\u{feff}Ora;CPU %;Temperatura CPU °C;Frequenza CPU MHz;Consumo CPU W;RAM %;RAM usata MB;Swap usato MB;Scheda video %;Temperatura scheda video °C;Memoria scheda video %;Consumo scheda video W;Frequenza scheda video MHz;Rete in ricezione B/s;Rete in invio B/s;Disco lettura B/s;Disco scrittura B/s\r\n");
+    for p in points {
+        let t = crate::report::fmt_ts_secs(p.ts_ms, tz_offset_min);
+        let row = [
+            t,
+            csv_num(Some(p.cpu_pct), 1),
+            csv_num(p.cpu_temp, 1),
+            csv_num(p.cpu_freq, 0),
+            csv_num(p.cpu_power, 1),
+            csv_num(Some(p.mem_pct), 1),
+            csv_num(Some(p.mem_used_mb), 0),
+            csv_num(Some(p.swap_used_mb), 0),
+            csv_num(p.gpu_util, 1),
+            csv_num(p.gpu_temp, 1),
+            csv_num(p.gpu_mem_pct, 1),
+            csv_num(p.gpu_power, 1),
+            csv_num(p.gpu_clock, 0),
+            csv_num(Some(p.net_rx), 0),
+            csv_num(Some(p.net_tx), 0),
+            csv_num(Some(p.disk_r), 0),
+            csv_num(Some(p.disk_w), 0),
+        ];
+        s.push_str(&row.join(";"));
+        s.push_str("\r\n");
+    }
+    s
 }
 
 #[cfg(test)]
@@ -551,5 +661,42 @@ mod tests {
         let m = average(&a);
         assert_eq!(m.cpu_pct, 20.0);
         assert_eq!(m.cpu_temp_c.value, Some(60.0));
+    }
+
+    fn hp(ts: i64, cpu: f64, temp: Option<f64>, gpu: Option<f64>) -> HistPoint {
+        HistPoint { ts_ms: ts, cpu_pct: cpu, cpu_temp: temp, cpu_freq: None, cpu_power: None, mem_pct: 40.0, mem_used_mb: 6400.0, swap_used_mb: 0.0, gpu_util: gpu, gpu_temp: None, gpu_mem_pct: None, gpu_power: None, gpu_clock: None, net_rx: 10.0, net_tx: 5.0, disk_r: 0.0, disk_w: 0.0 }
+    }
+
+    #[test]
+    fn extremes_report_min_max_avg_with_time_and_skip_absent_sensors() {
+        let pts = vec![hp(1000, 10.0, Some(40.0), None), hp(2000, 90.0, None, None), hp(3000, 20.0, Some(60.0), None)];
+        let e = extremes_of(&pts);
+        assert_eq!(e.samples, 3);
+        let cpu = e.items.iter().find(|x| x.id == "cpu").unwrap();
+        assert_eq!((cpu.min, cpu.max, cpu.min_ts, cpu.max_ts), (10.0, 90.0, 1000, 2000));
+        assert!((cpu.avg - 40.0).abs() < 1e-9);
+        let t = e.items.iter().find(|x| x.id == "cpu_temp").unwrap();
+        assert_eq!(t.n, 2, "il secondo senza sensore non conta come una misura");
+        assert!((t.avg - 50.0).abs() < 1e-9, "la media non è tirata giù da uno zero inventato");
+        assert!(e.items.iter().all(|x| x.id != "gpu"), "senza scheda video non c'è una riga a zero");
+        assert!(e.missing.contains(&"Scheda video".to_string()));
+        assert!(extremes_of(&[]).items.is_empty());
+    }
+
+    #[test]
+    fn csv_leaves_absent_values_empty_uses_italian_separators_and_one_row_per_point() {
+        let pts = vec![hp(1_700_000_000_000, 12.34, Some(45.5), None), hp(1_700_000_001_000, 50.0, None, Some(80.0))];
+        let c = to_csv(&pts, 60);
+        let lines: Vec<&str> = c.trim_end().split("\r\n").collect();
+        assert_eq!(lines.len(), 3);
+        assert!(lines[0].starts_with('\u{feff}'), "BOM, perché Excel legga bene gli accenti");
+        let first: Vec<&str> = lines[1].split(';').collect();
+        assert_eq!(first.len(), lines[0].split(';').count(), "stesso numero di colonne dell'intestazione");
+        assert_eq!(first[1], "12,3");
+        assert_eq!(first[2], "45,5");
+        assert_eq!(first[8], "", "scheda video assente: cella vuota, non 0");
+        let second: Vec<&str> = lines[2].split(';').collect();
+        assert_eq!(second[2], "", "temperatura CPU assente");
+        assert_eq!(second[8], "80,0");
     }
 }

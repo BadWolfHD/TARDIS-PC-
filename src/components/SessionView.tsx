@@ -1,7 +1,8 @@
 import { LineChart } from "./charts";
+import { alignBySecond, compareSessions, headline } from "../lib/compare";
 import { Badge, Card, Hint, Kv, Na, Notice, Stat } from "./ui";
 import { dateTime, duration, num, pct, temp } from "../lib/format";
-import type { Diagnosis, GameSession, Hypothesis, SessionSummary } from "../lib/types";
+import type { Diagnosis, GameSession, Hypothesis } from "../lib/types";
 
 const H_LABEL: Record<Hypothesis["status"], { label: string; kind: "crit" | "na" | "ok" }> = {
   supported: { label: "Supportata dalle prove", kind: "crit" },
@@ -19,8 +20,8 @@ export function SessionView({ s, d }: { s: GameSession; d: Diagnosis | null }) {
         {!m.fps_available && <Notice kind="warn" title="FPS non misurati">{m.fps_note}</Notice>}
         <div className="grid g4" style={{ marginTop: 8 }}>
           <Stat label="FPS medi" hint="fps" value={m.avg_fps != null ? num(m.avg_fps, 0) : "—"} sub={m.min_fps != null ? `minimo ${num(m.min_fps, 0)}` : undefined} />
-          <Stat label="1% low" hint="low1" value={m.low1_fps != null ? num(m.low1_fps, 0) : "—"} sub={m.frametime_p99_ms != null ? `frame time p99 ${num(m.frametime_p99_ms, 1)} ms` : undefined} />
-          <Stat label="Scatti" hint="stutter" value={m.fps_available ? String(m.stutters) : "—"} sub={m.frametime_max_ms != null ? `picco ${num(m.frametime_max_ms, 0)} ms` : undefined} />
+          <Stat label="1% low" hint="low1" value={m.low1_fps != null ? num(m.low1_fps, 0) : "—"} sub={m.low01_fps != null ? `0,1% low ${num(m.low01_fps, 0)} · frame time p99 ${num(m.frametime_p99_ms, 1)} ms` : m.frametime_p99_ms != null ? `frame time p99 ${num(m.frametime_p99_ms, 1)} ms${m.frames < 1000 ? " · 0,1% low serve ≥1000 frame" : ""}` : undefined} />
+          <Stat label="Scatti" hint="stutter" value={m.fps_available ? String(m.stutters) : "—"} sub={m.frametime_max_ms != null ? `${m.stutter_share_pct != null ? `${num(m.stutter_share_pct, 2)}% dei frame · ` : ""}picco ${num(m.frametime_max_ms, 0)} ms` : undefined} />
           <Stat label="Cali di FPS" value={m.fps_available ? String(m.drops.length) : "—"} sub="≥3 s sotto il 60% del normale" />
         </div>
         <div className="grid g4" style={{ marginTop: 10 }}>
@@ -87,32 +88,44 @@ export function DiagnosisView({ d }: { d: Diagnosis }) {
   );
 }
 
-const METRICS: { label: string; get: (m: SessionSummary) => number | null; fmt: (v: number) => string; higherBetter: boolean | null }[] = [
-  { label: "FPS medi", get: (m) => m.avg_fps, fmt: (v) => num(v, 0), higherBetter: true },
-  { label: "1% low", get: (m) => m.low1_fps, fmt: (v) => num(v, 0), higherBetter: true },
-  { label: "FPS minimi", get: (m) => m.min_fps, fmt: (v) => num(v, 0), higherBetter: true },
-  { label: "Frame time p99 (ms)", get: (m) => m.frametime_p99_ms, fmt: (v) => num(v, 1), higherBetter: false },
-  { label: "Scatti", get: (m) => (m.fps_available ? m.stutters : null), fmt: (v) => num(v, 0), higherBetter: false },
-  { label: "Cali di FPS", get: (m) => (m.fps_available ? m.drops.length : null), fmt: (v) => num(v, 0), higherBetter: false },
-  { label: "CPU media %", get: (m) => m.cpu_avg, fmt: (v) => num(v, 0), higherBetter: null },
-  { label: "GPU media %", get: (m) => m.gpu_util_avg, fmt: (v) => num(v, 0), higherBetter: null },
-  { label: "RAM media %", get: (m) => m.ram_pct_avg, fmt: (v) => num(v, 0), higherBetter: false },
-  { label: "Temp CPU max °C", get: (m) => m.cpu_temp_max, fmt: (v) => num(v, 0), higherBetter: false },
-  { label: "Temp GPU max °C", get: (m) => m.gpu_temp_max, fmt: (v) => num(v, 0), higherBetter: false },
-];
+const STATE_LABEL = { better: "meglio", worse: "peggio", same: "simile", info: "", na: "" } as const;
 
 export function CompareView({ a, b }: { a: GameSession; b: GameSession }) {
+  const rows = compareSessions(a.summary, b.summary);
+  const head = headline(rows);
+  const sameGame = a.process.toLowerCase() === b.process.toLowerCase();
+  const both = a.summary.fps_available && b.summary.fps_available;
+  const fps = alignBySecond(a.series.map((p) => ({ t: p.t, v: p.fps })), b.series.map((p) => ({ t: p.t, v: p.fps })));
+  const ft = alignBySecond(a.series.map((p) => ({ t: p.t, v: p.ft_max })), b.series.map((p) => ({ t: p.t, v: p.ft_max })));
   return (
-    <Card title="Confronto tra sessioni" subtitle="Solo misure disponibili in entrambe vengono confrontate">
-      <table className="t"><thead><tr><th>Misura</th><th className="num">A · {dateTime(a.started_ms)}</th><th className="num">B · {dateTime(b.started_ms)}</th><th className="num">Differenza</th></tr></thead>
-        <tbody>{METRICS.map((x) => {
-          const va = x.get(a.summary), vb = x.get(b.summary);
-          const diff = va != null && vb != null ? vb - va : null;
-          const good = diff == null || x.higherBetter == null || diff === 0 ? null : (diff > 0) === x.higherBetter;
-          return <tr key={x.label}><td>{x.label}</td><td className="num">{va != null ? x.fmt(va) : "—"}</td><td className="num">{vb != null ? x.fmt(vb) : "—"}</td><td className="num">{diff == null ? "—" : <Badge kind={good == null ? "na" : good ? "ok" : "warn"}>{diff > 0 ? "+" : ""}{x.fmt(diff)}</Badge>}</td></tr>;
-        })}</tbody></table>
-      <Kv k="Nota">Sessioni diverse (mappa, modalità, ora del giorno) non sono perfettamente confrontabili: usa il confronto per verificare l'effetto di una modifica a parità di condizioni.</Kv>
-      <p className="faint sm"><Hint id="fps" /> Differenze piccole possono essere rumore di misura.</p>
-    </Card>
+    <div style={{ display: "grid", gap: 14 }}>
+      <Card title="Confronto tra sessioni" subtitle="A = la prima (di solito «prima della modifica»), B = la seconda. Si confrontano solo misure presenti in entrambe.">
+        {!sameGame && <Notice kind="warn" title="Sono giochi diversi">«{a.game}» e «{b.game}» non sono lo stesso programma: il confronto dice poco. Serve a verificare una modifica sullo stesso gioco.</Notice>}
+        <Notice kind={head.kind === "na" ? "info" : head.kind} title="In breve">{head.text}</Notice>
+        <div className="scroll-x" style={{ marginTop: 10 }}>
+          <table className="t"><thead><tr><th>Misura</th><th className="num">A · {dateTime(a.started_ms)}</th><th className="num">B · {dateTime(b.started_ms)}</th><th className="num">Differenza</th></tr></thead>
+            <tbody>{rows.map((r) => (
+              <tr key={r.metric.id}>
+                <td>{r.metric.label}</td>
+                <td className="num">{r.a != null ? num(r.a, r.metric.digits) : "—"}</td>
+                <td className="num">{r.b != null ? num(r.b, r.metric.digits) : "—"}</td>
+                <td className="num">{r.diff == null ? "—" : <Badge kind={r.state === "better" ? "ok" : r.state === "worse" ? "warn" : "na"}>{r.diff > 0 ? "+" : ""}{num(r.diff, r.metric.digits)}{r.relPct != null && r.state !== "info" ? ` (${r.relPct > 0 ? "+" : ""}${num(r.relPct, 0)}%)` : ""}{STATE_LABEL[r.state] ? ` · ${STATE_LABEL[r.state]}` : ""}</Badge>}</td>
+              </tr>
+            ))}</tbody></table>
+        </div>
+        <Kv k="Nota">Sessioni diverse (mappa, modalità, ora del giorno) non sono perfettamente confrontabili: usa il confronto per verificare l'effetto di una modifica a parità di condizioni. «Simile» = meno del 3% di differenza (2 °C per le temperature): sotto quella soglia è rumore di misura.</Kv>
+        <p className="faint sm"><Hint id="fps" /> Lo 0,1% low esiste solo con almeno 1000 frame misurati.</p>
+      </Card>
+      {both && (
+        <div className="grid g2">
+          <Card title="FPS a confronto" subtitle="Secondo per secondo dall'inizio della sessione">
+            <LineChart times={fps.times} yFmt={(v) => String(Math.round(v))} series={[{ name: "A", color: "var(--accent-2)", values: fps.a, fmt: (v) => num(v, 0) }, { name: "B", color: "var(--accent)", values: fps.b, fmt: (v) => num(v, 0) }]} />
+          </Card>
+          <Card title="Frame più lento di ogni secondo" subtitle="I picchi sono gli scatti: meno e più bassi è meglio">
+            <LineChart times={ft.times} yFmt={(v) => `${Math.round(v)} ms`} series={[{ name: "A", color: "var(--accent-2)", values: ft.a, fmt: (v) => `${num(v, 1)} ms` }, { name: "B", color: "var(--accent)", values: ft.b, fmt: (v) => `${num(v, 1)} ms` }]} />
+          </Card>
+        </div>
+      )}
+    </div>
   );
 }

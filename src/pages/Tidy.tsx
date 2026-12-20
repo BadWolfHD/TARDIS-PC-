@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Btn, Card, ErrorBox, Loading, Modal, Notice, PageHeader } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes, date } from "../lib/format";
+import { motionOn, sleep } from "../lib/motion";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { TidyExtras, TidyFile, TidyGroup, TidyScan, TidyTrashResult } from "../lib/types";
 
@@ -25,9 +26,9 @@ export function canSelect(g: TidyGroup, id: string, sel: Set<string>): boolean {
   return g.files.filter((f) => !sel.has(f.id) && f.id !== id).length >= 1;
 }
 
-function FileRow({ f, checked, disabled, onToggle, showFolder = true }: { f: TidyFile; checked: boolean; disabled?: boolean; onToggle: () => void; showFolder?: boolean }) {
+function FileRow({ f, checked, disabled, onToggle, showFolder = true, leaving }: { f: TidyFile; checked: boolean; disabled?: boolean; onToggle: () => void; showFolder?: boolean; leaving?: boolean }) {
   return (
-    <label className={`tidy-row ${checked ? "on" : ""} ${disabled ? "off" : ""}`}>
+    <label className={`tidy-row ${checked ? "on" : ""} ${disabled ? "off" : ""} ${leaving ? "leaving" : ""}`}>
       <input type="checkbox" checked={checked} disabled={disabled} onChange={onToggle} aria-label={`Scegli ${f.name}`} />
       <span className="tidy-name">
         <strong>{f.name}</strong>
@@ -46,6 +47,8 @@ export default function Tidy() {
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [ask, setAsk] = useState(false);
   const [done, setDone] = useState<TidyTrashResult | null>(null);
+  // File appena finiti davvero nel Cestino: scivolano via un istante prima che la lista si aggiorni.
+  const [leaving, setLeaving] = useState<Set<string>>(new Set());
   const extras = useCall<TidyExtras>("tidy_extras", {});
 
   const files = useMemo(() => {
@@ -63,7 +66,12 @@ export default function Tidy() {
     const r = await call<TidyTrashResult>("tidy_trash", { ids: [...sel], confirmed: true });
     setAsk(false);
     setDone(r);
+    if (r.failed.length === 0 && r.moved > 0 && motionOn()) {
+      setLeaving(new Set(sel));
+      await sleep(420);
+    }
     setSel(new Set());
+    setLeaving(new Set());
     setScan(await call<TidyScan>("tidy_scan", {}));
     return r;
   });
@@ -98,7 +106,7 @@ export default function Tidy() {
           <section aria-label="File grandi">
             <h2 className="shelf-title">File grandi in Download e Scrivania</h2>
             {scan.big.length === 0 ? <p className="dim sm">Nessun file da 100 MB in su in queste due cartelle.</p> : (
-              <div className="tidy-list">{scan.big.map((f) => <FileRow key={f.id} f={f} checked={sel.has(f.id)} onToggle={() => toggle(f.id)} />)}</div>
+              <div className="tidy-list">{scan.big.map((f) => <FileRow key={f.id} f={f} checked={sel.has(f.id)} leaving={leaving.has(f.id)} onToggle={() => toggle(f.id)} />)}</div>
             )}
             <p className="faint sm">La data è quella dell'ultima modifica, non dell'ultimo uso: un file vecchio può servire ancora.</p>
           </section>
@@ -113,7 +121,7 @@ export default function Tidy() {
                   <strong>{g.files.length} copie identiche · {bytes(g.size)} ciascuna</strong>
                   <button className="chip" onClick={() => setSel((s) => { const n = new Set(s); extraCopies(g).forEach((id) => n.add(id)); return n; })}>Scegli le copie in più (tieni la più vecchia)</button>
                 </div>
-                {g.files.map((f) => <FileRow key={f.id} f={f} checked={sel.has(f.id)} disabled={!canSelect(g, f.id, sel)} onToggle={() => toggle(f.id)} />)}
+                {g.files.map((f) => <FileRow key={f.id} f={f} checked={sel.has(f.id)} leaving={leaving.has(f.id)} disabled={!canSelect(g, f.id, sel)} onToggle={() => toggle(f.id)} />)}
               </div>
             ))}
           </section>

@@ -55,7 +55,8 @@ export interface Inventory {
   volumes: Volume[]; board: BoardInfo; network: NetAdapter[]; security: SecurityInfo; power: PowerInfo; gaming: GamingSettings;
   notes: { section: string; message: string }[];
 }
-export interface InventoryResponse { inventory: Inventory | null; collected_ms?: number | null; remote: boolean; scan_state?: Record<string, string> }
+export interface DiskVerdict { number: string; name: string; level: "ok" | "warn" | "crit" | "unknown"; sentence: string; reasons: string[]; not_reported: string[] }
+export interface InventoryResponse { inventory: Inventory | null; collected_ms?: number | null; remote: boolean; scan_state?: Record<string, string>; disk_verdicts?: DiskVerdict[] }
 
 export interface GpuLive { name: string; vendor: string; util_pct: number | null; temp_c: number | null; mem_used_mb: number | null; mem_total_mb: number | null; core_mhz: number | null; power_w: number | null; fan_pct: number | null; temp_slowdown_c: number | null; temp_max_operating_c: number | null; throttle_reasons: string[]; source: string; note: string | null }
 export interface LiveSample {
@@ -112,8 +113,8 @@ export interface SeriesPoint { t: number; fps: number | null; ft_avg: number | n
 export interface FpsDrop { start_s: number; duration_s: number; min_fps: number; baseline_fps: number; cpu: number; gpu_util: number | null; cpu_temp: number | null; gpu_temp: number | null; ram_pct: number }
 export interface SessionSummary {
   duration_s: number; fps_available: boolean; fps_note: string; frames: number;
-  avg_fps: number | null; min_fps: number | null; low1_fps: number | null;
-  frametime_avg_ms: number | null; frametime_p99_ms: number | null; frametime_max_ms: number | null; stutters: number;
+  avg_fps: number | null; min_fps: number | null; low1_fps: number | null; low01_fps?: number | null;
+  frametime_avg_ms: number | null; frametime_p99_ms: number | null; frametime_max_ms: number | null; stutters: number; stutter_share_pct?: number | null;
   cpu_avg: number; cpu_max: number; cpu_core_max_avg: number; gpu_util_avg: number | null; gpu_util_max: number | null;
   ram_pct_avg: number; ram_pct_max: number; swap_peak_mb: number; cpu_temp_max: number | null; gpu_temp_max: number | null; cpu_freq_avg: number | null;
   gpu_throttle: string[]; gpu_slowdown_c: number | null; gpu_max_operating_c: number | null; drops: FpsDrop[]; anomalies: string[];
@@ -244,3 +245,14 @@ export interface CareGuide {
   reminder: string | null;
   laptop_only: boolean;
 }
+
+export interface Extreme { id: string; label: string; unit: string; min: number; max: number; avg: number; min_ts: number; max_ts: number; n: number }
+export interface Extremes { samples: number; first_ms: number | null; last_ms: number | null; items: Extreme[]; missing: string[] }
+
+export interface ReliabilityDay { date: string; ts: number; index: number | null; app: number; windows: number; installs: number }
+export interface ReliabilityEvent { ts: number; date: string; kind: "app" | "windows" | "install" | "altro"; source: string; product: string; summary: string }
+export interface ReliabilityReport { available: boolean; reason: string | null; window_days: number; days: ReliabilityDay[]; events: ReliabilityEvent[]; latest_index: number | null; lowest_index: number | null; lowest_date: string | null; days_with_app_failures: number; days_with_windows_failures: number; coincidences: string[]; summary: string; generated_ms: number }
+export interface BootCulprit { file: string; friendly: string; kind: "app" | "driver" | "service"; kind_label: string; times: number; avg_lost_s: number; max_lost_s: number; last_ms: number }
+export interface BootSlowReport { available: boolean; reason: string | null; window_days: number; reports: number; culprits: BootCulprit[]; summary: string; generated_ms: number }
+export interface SigItemInfo { path: string; status: "valid" | "unsigned" | "invalid" | "unknown" | "missing"; signer: string; detail: string }
+export interface StartupSigs { items: SigItemInfo[]; checked_ms: number | null }

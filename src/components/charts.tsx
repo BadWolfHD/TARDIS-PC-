@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { time as fmtTime } from "../lib/format";
+import { useTween } from "../lib/motion";
+import { squarify } from "../lib/treemap";
 
 const nz = (v: number | null | undefined): v is number => v != null && Number.isFinite(v);
 
@@ -30,6 +32,16 @@ export function Sparkline({ values, min = 0, max, color = "var(--accent)", heigh
       <path d={d} fill="none" stroke={color} strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
     </svg>
   );
+}
+
+/** Oltre questa durata (circa un giorno e mezzo) l'asse del tempo mostra i giorni, non le ore. */
+const LONG_SPAN_MS = 1.3e8;
+const fmtDay = (ms: number) => new Date(ms).toLocaleDateString("it-IT", { day: "2-digit", month: "short" });
+const fmtDayTime = (ms: number) => new Date(ms).toLocaleString("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+/** Etichetta dell'asse orizzontale: ora del giorno per le finestre brevi, giorno per quelle lunghe, secondi per le sessioni di gioco. */
+export function xLabel(t: number, t0: number, t1: number): string {
+  if (t1 > 1e11) return t1 - t0 > LONG_SPAN_MS ? fmtDay(t) : fmtTime(t);
+  return t1 - t0 > 1e7 ? t.toFixed(0) : `${Math.round(t)} s`;
 }
 
 export interface Series {
@@ -119,7 +131,7 @@ export function LineChart({ times, series, yMin = 0, yMax, height = 170, marks =
           const t = t0 + (t1 - t0) * f;
           return (
             <text key={f} x={padL + f * (w - padL - padR)} y={height - 6} textAnchor={f === 0 ? "start" : f === 1 ? "end" : "middle"} className="axis">
-              {t1 - t0 > 1e7 ? t.toFixed(0) : t1 > 1e11 ? fmtTime(t) : `${Math.round(t)} s`}
+              {xLabel(t, t0, t1)}
             </text>
           );
         })}
@@ -143,7 +155,7 @@ export function LineChart({ times, series, yMin = 0, yMax, height = 170, marks =
       </svg>
       {hover != null && (
         <div className="tip" style={{ left: Math.min(hx + 12, w - 170), top: 26 }}>
-          <div className="dim">{t1 > 1e11 ? fmtTime(times[hover]) : `${Math.round(times[hover])} s`}</div>
+          <div className="dim">{t1 > 1e11 ? (t1 - t0 > LONG_SPAN_MS ? fmtDayTime(times[hover]) : fmtTime(times[hover])) : `${Math.round(times[hover])} s`}</div>
           {series.map((s) => (
             <div key={s.name}>
               <i style={{ background: s.color }} /> {s.name}: <b>{nz(s.values[hover]) ? (s.fmt ?? fy)(s.values[hover] as number) : "n.d."}</b>
@@ -160,19 +172,43 @@ export function ScoreRing({ value, label, size = 168 }: { value: number | null; 
   const r = 54;
   const c = 2 * Math.PI * r;
   const v = value ?? 0;
+  const shown = useTween(value);
   const color = value == null ? "var(--na)" : value >= 90 ? "var(--ok)" : value >= 75 ? "var(--accent-2)" : value >= 55 ? "var(--warn)" : "var(--crit)";
   return (
     <div className="ring" style={{ width: size, height: size }}>
       <svg viewBox="0 0 128 128" width={size} height={size} role="img" aria-label={value == null ? "Punteggio non disponibile" : `Punteggio ${value} su 100`}>
         <circle cx="64" cy="64" r={r} fill="none" stroke="var(--border)" strokeWidth="9" />
-        <circle cx="64" cy="64" r={r} fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90 64 64)" className="ring-arc" />
+        <circle cx="64" cy="64" r={r} fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(v / 100) * c} ${c}`} transform="rotate(-90 64 64)" className="ring-arc" style={{ "--c": c } as React.CSSProperties} />
       </svg>
       <div className="ring-text">
         <div className="ring-num" style={{ color }}>
-          {value ?? "—"}
+          {shown ?? "—"}
         </div>
         <div className="ring-label">{label}</div>
       </div>
+    </div>
+  );
+}
+
+/** Mappa a blocchi: l'area di ogni blocco è proporzionale allo spazio realmente occupato. */
+export function Treemap({ items, fmt, onOpen }: { items: { id: string; label: string; value: number; sub?: string; dir?: boolean }[]; fmt: (v: number) => string; onOpen?: (id: string) => void }) {
+  const W = 100, H = 38;
+  const rects = squarify(items, W, H);
+  const total = items.reduce((s, i) => s + (i.value > 0 ? i.value : 0), 0);
+  if (!rects.length) return <p className="dim sm">Niente da mostrare: la cartella è vuota o non si riesce a leggere.</p>;
+  return (
+    <div className="treemap" style={{ aspectRatio: `${W} / ${H}` }} role="list" aria-label="Mappa dello spazio occupato">
+      {rects.map((r, k) => {
+        const big = r.w > 14 && r.h > 9, mid = r.w > 8 && r.h > 6;
+        const share = total > 0 ? (r.item.value / total) * 100 : 0;
+        const open = r.item.dir && onOpen;
+        const style = { left: `${(r.x / W) * 100}%`, top: `${(r.y / H) * 100}%`, width: `${(r.w / W) * 100}%`, height: `${(r.h / H) * 100}%`, "--i": k } as React.CSSProperties;
+        const title = `${r.item.label} · ${fmt(r.item.value)} (${share.toFixed(share < 10 ? 1 : 0)}%)${r.item.sub ? ` · ${r.item.sub}` : ""}${open ? " · clic per entrare" : ""}`;
+        const body = (<>{mid && <span className="tm-name">{r.item.label}</span>}{big && <span className="tm-size">{fmt(r.item.value)}</span>}</>);
+        return open
+          ? <button key={r.item.id} role="listitem" className={`tm-cell dir lv${Math.min(4, k)}`} style={style} title={title} onClick={() => onOpen!(r.item.id)}>{body}</button>
+          : <div key={r.item.id} role="listitem" className={`tm-cell file lv${Math.min(4, k)}`} style={style} title={title}>{body}</div>;
+      })}
     </div>
   );
 }

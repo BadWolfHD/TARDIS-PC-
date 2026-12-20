@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { useTween } from "../lib/motion";
 import { HeroArt } from "./Shelf";
 
 export type StepState = "wait" | "run" | "ok" | "fail";
@@ -55,6 +56,8 @@ export function StatusHero({ score, title, sub, scanning, done, steps, actions, 
   const r = 54;
   const c = 2 * Math.PI * r;
   const col = ringColor(score);
+  // Quando il voto cambia dopo un controllo o un intervento, il numero scorre dal valore di prima a quello misurato.
+  const shown = useTween(score);
   return (
     <section className={`hero status-hero ${scanning ? "scanning" : ""} ${done && !scanning ? "done" : ""}`} aria-label={title}>
       <HeroArt />
@@ -69,10 +72,10 @@ export function StatusHero({ score, title, sub, scanning, done, steps, actions, 
         <span className="radar" aria-hidden />
         <svg viewBox="0 0 128 128" aria-hidden>
           <circle className="track" cx="64" cy="64" r={r} fill="none" strokeWidth="8" />
-          <circle className="arc" cx="64" cy="64" r={r} fill="none" stroke={col} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${((score ?? 0) / 100) * c} ${c}`} transform="rotate(-90 64 64)" />
+          <circle className="arc" cx="64" cy="64" r={r} fill="none" stroke={col} strokeWidth="8" strokeLinecap="round" strokeDasharray={`${((score ?? 0) / 100) * c} ${c}`} transform="rotate(-90 64 64)" style={{ "--c": c } as CSSProperties} />
         </svg>
         <span className="ring-center">
-          <b>{score ?? "—"}</b>
+          <b>{shown ?? "—"}</b>
           <span>Salute del PC</span>
         </span>
         {delta != null && delta > 0 && <span className="ring-delta" role="status">+{delta}</span>}

@@ -491,7 +491,8 @@ impl Core {
                     });
                 }
                 let st = self.st();
-                Ok(json!({ "inventory": st.inv, "collected_ms": st.inv.as_ref().map(|i| i.collected_ms), "remote": false, "scan_state": st.scan_state }))
+                let verdicts = st.inv.as_ref().map(|i| crate::diskverdict::verdicts(&i.disks, &crate::health::Thresholds::default())).unwrap_or_default();
+                Ok(json!({ "inventory": st.inv, "collected_ms": st.inv.as_ref().map(|i| i.collected_ms), "remote": false, "scan_state": st.scan_state, "disk_verdicts": verdicts }))
             }
             "inventory_refresh" => {
                 self.require_local(a)?;
@@ -586,6 +587,21 @@ impl Core {
             // ───────── monitoraggio ─────────
             "live_latest" => Ok(serde_json::to_value(self.monitor.latest())?),
             "live_history" => Ok(serde_json::to_value(self.monitor.history(a["window_secs"].as_u64().unwrap_or(300), a["max_points"].as_u64().unwrap_or(300) as usize))?),
+            "live_extremes" => Ok(serde_json::to_value(crate::monitor::extremes_of(&self.monitor.history_range(a["window_secs"].as_u64().unwrap_or(300), a["since_ms"].as_i64())))?),
+            "live_export_csv" => {
+                self.require_local(a)?;
+                let pts = self.monitor.history_range(a["window_secs"].as_u64().unwrap_or(300), a["since_ms"].as_i64());
+                if pts.is_empty() {
+                    bail!("Non ci sono ancora misure da salvare in questa finestra.");
+                }
+                let tz = a["tz_offset_min"].as_i64().unwrap_or(0);
+                std::fs::create_dir_all(&self.paths.exports_dir)?;
+                let filename = format!("Cobalto_misure_{}.csv", report::fmt_ts_secs(now_ms(), tz).replace([' ', ':'], "-"));
+                let path = self.paths.exports_dir.join(&filename);
+                std::fs::write(&path, crate::monitor::to_csv(&pts, tz))?;
+                self.log.info("sistema", &format!("Misure del monitor salvate in CSV: {} ({} righe)", path.display(), pts.len()));
+                Ok(json!({ "path": path, "filename": filename, "rows": pts.len() }))
+            }
             "live_stats" => Ok(serde_json::to_value(self.monitor.stats(a["window_secs"].as_u64().unwrap_or(300)))?),
             "top_processes" => Ok(serde_json::to_value(self.monitor.top_processes())?),
             "sensors_status" => {
@@ -652,6 +668,10 @@ impl Core {
             "care_guides" => Ok(serde_json::to_value(crate::care::visible(self.has_battery()))?),
             "history_get" => self.cmd_history_get(a),
             "history_clear" => self.cmd_history_clear(a),
+            "reliability_get" => self.cmd_reliability_get(a),
+            "bootslow_get" => self.cmd_bootslow_get(a),
+            "startup_signatures_get" => self.cmd_startup_sig_get(a),
+            "startup_signatures_run" => self.cmd_startup_sig_run(a),
             "battery_get" => self.cmd_battery_get(a),
             "integrity_get" => self.cmd_integrity_get(a),
             "integrity_start" => self.cmd_integrity_start(a),
@@ -1002,7 +1022,8 @@ impl Core {
                 scripts::INVENTORY, scripts::PROBE, scripts::STABILITY, scripts::DRIVERS, scripts::WINUPDATE, scripts::STARTUP, scripts::APPS, scripts::SERVICES,
                 scripts::ACT_REGISTRY, scripts::ACT_STARTUP, scripts::ACT_SERVICE, scripts::ACT_POWER, scripts::ACT_GROUP, scripts::FILEVER, scripts::STEAMREQ,
                 scripts::ACT_CLEAN, scripts::ACT_RESTOREPOINT, scripts::CRASHES, scripts::DISPLAYS, scripts::ACT_NVIDIAAPP, scripts::ACT_GPUPREF,
-                scripts::BATTERY, scripts::BOOT, scripts::INTEGRITY, scripts::ACT_INTEGRITY, scripts::ACT_TRASH
+                scripts::BATTERY, scripts::BOOT, scripts::INTEGRITY, scripts::ACT_INTEGRITY, scripts::ACT_TRASH,
+                scripts::RELIABILITY, scripts::BOOTSLOW, scripts::STARTUP_SIG
             ]
             .iter()
             .map(|x| json!({ "name": x.name, "description": x.description, "body": x.body, "modifies_system": x.name.starts_with("act_") }))
@@ -1086,6 +1107,34 @@ mod tests {
         assert!(set("improve,improve,improve,improve,improve,improve,improve,improve,improve,improve").is_err());
         let s = core.dispatch("settings_get", &json!({})).unwrap();
         assert_eq!(s["dashboard_sections"], json!("none"));
+    }
+
+    #[test]
+    fn stability_boot_and_signature_commands_are_honest_and_ask_before_any_network_lookup() {
+        let d = tempfile::tempdir().unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        // La firma può far contattare a Windows i server dei certificati: senza conferma non si parte, ovunque.
+        let e = core.dispatch("startup_signatures_run", &json!({})).unwrap_err().to_string();
+        assert!(e.contains("conferma esplicita"), "{e}");
+        // Mai controllate: l'elenco è vuoto e lo dice (nessuna firma inventata).
+        let g = core.dispatch("startup_signatures_get", &json!({})).unwrap();
+        assert!(g["items"].as_array().unwrap().is_empty());
+        assert!(g["checked_ms"].is_null());
+        // Su un altro dispositivo non si esegue nulla.
+        assert!(core.dispatch("startup_signatures_run", &json!({"confirmed": true, "device_id": "altro"})).is_err());
+        assert!(core.dispatch("reliability_get", &json!({"device_id": "altro"})).is_err());
+        // Senza Windows non esiste una cronologia: «non disponibile», mai un periodo tranquillo inventato.
+        // (Su Windows, anche in CI, gli stessi comandi leggerebbero davvero il registro eventi del computer di prova.)
+        if !core.ps.available() {
+            let r = core.dispatch("reliability_get", &json!({})).unwrap();
+            assert_eq!(r["available"], json!(false));
+            assert!(r["days"].as_array().unwrap().is_empty());
+            let b = core.dispatch("bootslow_get", &json!({})).unwrap();
+            assert_eq!(b["available"], json!(false));
+            assert!(b["culprits"].as_array().unwrap().is_empty());
+            let e = core.dispatch("startup_signatures_run", &json!({"confirmed": true})).unwrap_err().to_string();
+            assert!(e.contains("richiede Windows"), "{e}");
+        }
     }
 
     #[test]

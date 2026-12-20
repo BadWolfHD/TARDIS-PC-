@@ -94,11 +94,18 @@ pub struct SessionSummary {
     pub min_fps: Option<f64>,
     /// 1% low = 1000 / (99° percentile dei tempi di frame)
     pub low1_fps: Option<f64>,
+    /// 0,1% low = 1000 / (99,9° percentile dei tempi di frame). Solo con almeno 1000 frame: con meno, il valore
+    /// dipenderebbe da uno o due frame e non direbbe nulla.
+    #[serde(default)]
+    pub low01_fps: Option<f64>,
     pub frametime_avg_ms: Option<f64>,
     pub frametime_p99_ms: Option<f64>,
     pub frametime_max_ms: Option<f64>,
     /// Frame più lenti di max(3 × mediana, 50 ms): scatti visibili.
     pub stutters: u32,
+    /// Quota di frame che sono scatti, in percentuale dei frame totali.
+    #[serde(default)]
+    pub stutter_share_pct: Option<f64>,
     pub cpu_avg: f64,
     pub cpu_max: f64,
     pub cpu_core_max_avg: f64,
@@ -165,6 +172,9 @@ pub fn find_drops(series: &[SeriesPoint]) -> Vec<Drop> {
     out
 }
 
+/// Sotto questo numero di frame lo 0,1% low non si calcola: sarebbe il valore di un solo frame.
+pub const MIN_FRAMES_FOR_LOW01: usize = 1000;
+
 /// Costruisce il riepilogo. `frame_buckets[s]` = tempi di frame (ms) del secondo `s`.
 pub fn summarize(series: &[SeriesPoint], frames_ms: &[f64], fps_available: bool, fps_note: &str) -> SessionSummary {
     let mut s = SessionSummary { duration_s: series.len() as u32, fps_available, fps_note: fps_note.into(), ..Default::default() };
@@ -198,6 +208,10 @@ pub fn summarize(series: &[SeriesPoint], frames_ms: &[f64], fps_available: bool,
         s.frametime_max_ms = ft.last().copied();
         let limit = (median * 3.0).max(50.0);
         s.stutters = ft.iter().filter(|x| **x > limit).count() as u32;
+        s.stutter_share_pct = Some(s.stutters as f64 * 100.0 / ft.len() as f64);
+        if ft.len() >= MIN_FRAMES_FOR_LOW01 {
+            s.low01_fps = percentile(&ft, 0.999).filter(|p| *p > 0.0).map(|p| 1000.0 / p);
+        }
         let fp: Vec<f64> = series.iter().filter_map(|p| p.fps).collect();
         s.min_fps = fp.iter().cloned().fold(None, |a, x| Some(a.map_or(x, |y: f64| y.min(x))));
         s.drops = find_drops(series);
@@ -656,6 +670,35 @@ mod tests {
         assert!(none.avg_fps.is_none() && none.min_fps.is_none(), "nessun FPS inventato");
         assert!(none.anomalies[0].contains("FPS non disponibili"));
         assert_eq!(none.gpu_util_avg, Some(50.0), "carico e temperature restano registrati");
+    }
+
+    #[test]
+    fn low_01_needs_enough_frames_and_stutter_share_is_a_real_percentage() {
+        let series: Vec<SeriesPoint> = (0..5).map(|t| pt(t, Some(100.0), Some(50.0), Some(60.0))).collect();
+        // 2000 frame da 10 ms e 4 da 200 ms: gli scatti sono lo 0,2% dei frame, e l'1% low li ignora ma lo 0,1% low no.
+        let mut frames = vec![10.0; 2000];
+        frames.extend([200.0; 4]);
+        let s = summarize(&series, &frames, true, "");
+        assert_eq!(s.stutters, 4);
+        assert!((s.stutter_share_pct.unwrap() - 4.0 * 100.0 / 2004.0).abs() < 1e-9);
+        assert!((s.low1_fps.unwrap() - 100.0).abs() < 1e-9, "l'1% low non vede 4 frame su 2004");
+        assert!((s.low01_fps.unwrap() - 5.0).abs() < 1e-9, "lo 0,1% low vede gli scatti peggiori: 1000/200");
+        // Con meno di 1000 frame lo 0,1% low non si inventa, ma la quota di scatti sì.
+        let few = summarize(&series, &vec![10.0; 500], true, "");
+        assert!(few.low01_fps.is_none());
+        assert_eq!(few.stutter_share_pct, Some(0.0));
+        // Senza FPS non c'è nessuna delle due.
+        let none = summarize(&series, &[], false, "x");
+        assert!(none.low01_fps.is_none() && none.stutter_share_pct.is_none());
+    }
+
+    #[test]
+    fn summaries_saved_by_older_versions_still_load() {
+        let mut v = serde_json::to_value(summarize(&[pt(0, Some(60.0), None, None)], &[16.0; 10], true, "")).unwrap();
+        v.as_object_mut().unwrap().remove("low01_fps");
+        v.as_object_mut().unwrap().remove("stutter_share_pct");
+        let s: SessionSummary = serde_json::from_value(v).unwrap();
+        assert!(s.low01_fps.is_none() && s.stutter_share_pct.is_none(), "un campo che non c'era resta vuoto, non diventa zero");
     }
 
     #[test]

@@ -2,7 +2,7 @@
 //! I controlli sono lavori in sottofondo (possono durare decine di minuti): l'interfaccia li avvia e poi ne legge lo stato.
 
 use super::*;
-use crate::{battery, history, integrity};
+use crate::{battery, bootslow, history, integrity, reliability, signatures};
 
 impl Core {
     /// Registra le misure lente che non vengono dal monitor: usura dei dischi e spazio libero.
@@ -70,6 +70,97 @@ impl Core {
         let mut out = serde_json::to_value(&b)?;
         out["available"] = json!(true);
         Ok(out)
+    }
+
+    // ───────── stabilità di Windows, rallentamenti all'avvio, firme digitali ─────────
+
+    /// Una scansione lenta già fatta di recente, se esiste ed è ancora fresca.
+    fn fresh_cache(&self, key: &str, max_age_ms: i64) -> Option<Value> {
+        let (ts, j) = self.db.cache_get(key).ok().flatten()?;
+        if now_ms() - ts > max_age_ms {
+            return None;
+        }
+        serde_json::from_str(&j).ok()
+    }
+
+    pub(super) fn cmd_reliability_get(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        if !self.ps.available() {
+            return Ok(serde_json::to_value(reliability::unavailable("Questi dati li tiene Windows: su questo sistema non ci sono.", now_ms()))?);
+        }
+        let days = a["days"].as_u64().unwrap_or(30).clamp(7, 90);
+        let key = format!("reliability:{days}");
+        if !flag(a, "refresh") {
+            if let Some(v) = self.fresh_cache(&key, 30 * 60 * 1000) {
+                return Ok(v);
+            }
+        }
+        let rep = match self.ps.run_json(&scripts::RELIABILITY, Some(&json!({ "days": days })), Duration::from_secs(90)) {
+            Ok(v) => reliability::parse(&v, now_ms()),
+            Err(e) => reliability::unavailable(&format!("Non sono riuscito a leggere la cronologia di stabilità: {e:#}"), now_ms()),
+        };
+        let out = serde_json::to_value(&rep)?;
+        // Un errore non si memorizza: la volta dopo si riprova.
+        if rep.available {
+            let _ = self.db.cache_set(&key, &out.to_string());
+        }
+        Ok(out)
+    }
+
+    pub(super) fn cmd_bootslow_get(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        if !self.ps.available() {
+            let r = bootslow::BootSlow { available: false, reason: Some("Questi dati li tiene Windows: su questo sistema non ci sono.".into()), generated_ms: now_ms(), ..Default::default() };
+            return Ok(serde_json::to_value(r)?);
+        }
+        let days = a["days"].as_u64().unwrap_or(60).clamp(7, 180);
+        let key = format!("bootslow:{days}");
+        if !flag(a, "refresh") {
+            if let Some(v) = self.fresh_cache(&key, 30 * 60 * 1000) {
+                return Ok(v);
+            }
+        }
+        let rep = match self.ps.run_json(&scripts::BOOTSLOW, Some(&json!({ "days": days })), Duration::from_secs(90)) {
+            Ok(v) => bootslow::parse(&v, now_ms()),
+            Err(e) => bootslow::BootSlow { available: false, reason: Some(format!("Non sono riuscito a leggere i rallentamenti all'avvio: {e:#}")), window_days: days as u32, generated_ms: now_ms(), ..Default::default() },
+        };
+        let out = serde_json::to_value(&rep)?;
+        if rep.available {
+            let _ = self.db.cache_set(&key, &out.to_string());
+        }
+        Ok(out)
+    }
+
+    /// Ultimo controllo delle firme (o niente, se non è mai stato fatto).
+    pub(super) fn cmd_startup_sig_get(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        match self.db.cache_get("startup_sig")? {
+            Some((ts, j)) => {
+                let mut v: Value = serde_json::from_str(&j)?;
+                v["checked_ms"] = json!(ts);
+                Ok(v)
+            }
+            None => Ok(json!({ "items": [], "checked_ms": null })),
+        }
+    }
+
+    /// Controlla le firme dei programmi all'avvio. Windows può contattare i server dei certificati per farlo:
+    /// per questo parte solo con la conferma esplicita dell'utente.
+    pub(super) fn cmd_startup_sig_run(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        if !flag(a, "confirmed") {
+            bail!("Serve la conferma esplicita: per controllare le firme Windows può contattare i server dei certificati.");
+        }
+        if !self.ps.available() {
+            bail!("Il controllo delle firme richiede Windows.");
+        }
+        let entries = crate::lists::list_startup(&self.ps)?;
+        let paths = signatures::candidate_paths(&entries);
+        let v = self.ps.run_json(&scripts::STARTUP_SIG, Some(&json!({ "paths": paths })), Duration::from_secs(240))?;
+        let items = signatures::parse(&v, &paths);
+        self.db.cache_set("startup_sig", &json!({ "items": items }).to_string())?;
+        self.log.info("azione", &format!("Firme digitali controllate su richiesta: {} file di avvio", items.len()));
+        self.cmd_startup_sig_get(a)
     }
 
     // ───────── controlli di integrità ─────────

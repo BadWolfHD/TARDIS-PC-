@@ -42,6 +42,12 @@ pub fn fmt_ts(ms: i64, offset_min: i64) -> String {
     format!("{y:04}-{m:02}-{d:02} {:02}:{:02}", rem / 3600, (rem % 3600) / 60)
 }
 
+/// Come `fmt_ts` ma con i secondi: `aaaa-mm-gg hh:mm:ss`.
+pub fn fmt_ts_secs(ms: i64, offset_min: i64) -> String {
+    let secs = ms.div_euclid(1000) + offset_min * 60;
+    format!("{}:{:02}", fmt_ts(ms, offset_min), secs.rem_euclid(60))
+}
+
 fn gb(b: u64) -> String {
     format!("{:.1} GB", b as f64 / 1_073_741_824.0)
 }

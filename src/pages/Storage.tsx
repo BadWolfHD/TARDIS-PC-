@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BarList } from "../components/charts";
+import { BarList, Treemap } from "../components/charts";
 import { RestorePointBar } from "../components/RestorePoint";
 import { Badge, Bar, Btn, Card, ErrorBox, Hint, Loading, Na, Notice, PageHeader, Tabs } from "../components/ui";
 import { call } from "../lib/api";
@@ -36,10 +36,23 @@ export default function Storage({ param }: { param?: string }) {
           })}
         </Card>
         <Card title="Stato dei dischi" hint="smart">
-          {!i ? <Loading /> : i.disks.length === 0 ? <Na why={i.is_windows ? "Windows non ha restituito dischi" : "disponibile solo su Windows"} /> : i.disks.map((d) => (
-            <div key={d.number} style={{ marginBottom: 10 }}><div className="row"><strong>{d.name || `Disco ${d.number}`}</strong><Badge kind="info">{d.media && d.media !== "Unspecified" ? d.media : "tipo n.d."}</Badge>{d.health && <Badge kind={d.health.toLowerCase() === "healthy" ? "ok" : "crit"}>{d.health}</Badge>}</div>
-              <div className="dim sm">{bytes(d.size, 0)}{d.temp != null && ` · ${temp(d.temp)}`}{d.wear != null && ` · usura ${pct(d.wear, 0)}`}</div></div>
-          ))}
+          {!i ? <Loading /> : i.disks.length === 0 ? <Na why={i.is_windows ? "Windows non ha restituito dischi" : "disponibile solo su Windows"} /> : i.disks.map((d) => {
+            const v = inv.data?.disk_verdicts?.find((x) => x.number === d.number);
+            return (
+              <div key={d.number} style={{ marginBottom: 12, display: "grid", gap: 6 }}>
+                <div className="row"><strong>{d.name || `Disco ${d.number}`}</strong><Badge kind="info">{d.media && d.media !== "Unspecified" ? d.media : "tipo n.d."}</Badge>{d.health && <Badge kind={d.health.toLowerCase() === "healthy" ? "ok" : "crit"}>{d.health}</Badge>}<span className="dim sm">{bytes(d.size, 0)}{d.temp != null && ` · ${temp(d.temp)}`}{d.wear != null && ` · usura ${pct(d.wear, 0)}`}</span></div>
+                {v && (
+                  <div className={`disk-verdict ${v.level}`}>
+                    <div className="dv-head"><Badge kind={v.level === "ok" ? "ok" : v.level === "warn" ? "warn" : v.level === "crit" ? "crit" : "info"}>{v.level === "ok" ? "Tutto regolare" : v.level === "warn" ? "Da tenere d'occhio" : v.level === "crit" ? "Serve attenzione" : "Non valutabile"}</Badge></div>
+                    <span>{v.sentence}</span>
+                    {v.reasons.length > 0 && <ul className="plain sm">{v.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
+                    {v.not_reported.length > 0 && <span className="faint sm">Il disco non comunica: {v.not_reported.join(", ")}. Non è un problema, ma Cobalto non può giudicarlo.</span>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {i && i.disks.length > 0 && <p className="faint sm">Il giudizio usa solo ciò che il disco dichiara a Windows. Non prevede quanto durerà: nessun programma può farlo davvero.</p>}
         </Card>
       </div>
 
@@ -49,6 +62,8 @@ export default function Storage({ param }: { param?: string }) {
             {!res ? <p className="dim">Scegli una cartella e premi «Analizza». Puoi entrare in una sottocartella cliccandola.</p> : (
               <div style={{ display: "grid", gap: 14 }}>
                 <p className="dim sm"><span className="mono">{res.path}</span> · {bytes(res.total_bytes)} in {res.scanned_files.toLocaleString("it-IT")} file · {duration(res.elapsed_ms / 1000)}{res.partial && <Badge kind="warn" title="L'analisi si è fermata al limite di tempo">risultato parziale</Badge>}</p>
+                <Treemap fmt={(v) => bytes(v)} onOpen={(p) => analyze(p)} items={res.entries.filter((e) => e.bytes != null && e.bytes > 0).slice(0, 40).map((e) => ({ id: e.path, label: e.name, value: e.bytes ?? 0, dir: e.is_dir, sub: e.is_dir ? `${e.files.toLocaleString("it-IT")} file` : undefined }))} />
+                {res.entries.some((e) => e.bytes == null) && <p className="faint sm">Alcune voci non sono state misurate entro il tempo limite e non compaiono nella mappa.</p>}
                 <BarList fmt={(v) => bytes(v)} items={res.entries.filter((e) => e.bytes != null).slice(0, 15).map((e) => ({ label: e.name, value: e.bytes ?? 0, sub: e.is_dir ? `${e.files.toLocaleString("it-IT")} file` : undefined }))} />
                 <div className="row">{res.entries.filter((e) => e.is_dir).slice(0, 10).map((e) => <button key={e.path} className="chip" onClick={() => analyze(e.path)}>↳ {e.name}</button>)}</div>
                 {res.big_files.length > 0 && <div><strong>File più grandi</strong><table className="t"><tbody>{res.big_files.slice(0, 10).map((f) => <tr key={f.path}><td className="mono" style={{ wordBreak: "break-all" }}>{f.path}</td><td className="num">{bytes(f.bytes)}</td></tr>)}</tbody></table></div>}

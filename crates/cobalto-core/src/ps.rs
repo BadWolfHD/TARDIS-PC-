@@ -62,6 +62,9 @@ pub mod scripts {
     script!(INTEGRITY, "integrity", true, "Controlli di integrità di Windows in sola lettura: stato dell'immagine, sfc /verifyonly, chkdsk senza correzione");
     script!(ACT_INTEGRITY, "act_integrity", true, "Riparazioni di Windows (immagine e sfc /scannow): solo su conferma, dopo un controllo che ha trovato un problema");
     script!(ACT_TRASH, "act_trash", true, "Sposta nel Cestino i file scelti dall'utente (non li elimina per sempre)");
+    script!(RELIABILITY, "reliability", true, "Cronologia della stabilità di Windows: indice 1–10 ed eventi di affidabilità, come li tiene il Monitor affidabilità (sola lettura)");
+    script!(BOOTSLOW, "bootslow", true, "Programmi, driver e servizi che hanno rallentato l'avvio, dal registro eventi di Windows (sola lettura)");
+    script!(STARTUP_SIG, "startup_sig", true, "Firma digitale dei programmi all'avvio (sola lettura, solo su richiesta: Windows può contattare i server dei certificati)");
     script!(STEAMREQ, "steamreq", true, "Requisiti di sistema di un gioco da Steam (rete, solo con consenso esplicito)");
 }
 

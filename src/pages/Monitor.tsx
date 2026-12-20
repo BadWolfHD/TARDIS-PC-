@@ -3,19 +3,22 @@ import { LineChart, type Series } from "../components/charts";
 import { PawnIoHelp, PawnIoRow } from "../components/PawnIoHint";
 import { Badge, Btn, Card, ErrorBox, Kv, Loading, Modal, Na, Notice, PageHeader, PROC_CLASS, SensorText, Stat, Tabs } from "../components/ui";
 import { call } from "../lib/api";
-import { bytes, mhz, pct, rate, temp, watts, num } from "../lib/format";
+import { bytes, mhz, pct, rate, temp, watts, num, time } from "../lib/format";
 import { useAction, useApp, useCall, useLive } from "../lib/store";
-import type { HistPoint, LiveStats, ProcInfo, SensorsStatusResp } from "../lib/types";
+import type { Extremes, HistPoint, LiveStats, ProcInfo, SensorsStatusResp } from "../lib/types";
 
 type Win = "300" | "900" | "3600" | "0";
 const WINS: { id: Win; label: string }[] = [{ id: "300", label: "5 min" }, { id: "900", label: "15 min" }, { id: "3600", label: "1 ora" }, { id: "0", label: "Sessione" }];
 
 export default function Monitor() {
-  const { info, toast } = useApp();
+  const { info, toast, tzOffsetMin } = useApp();
   const { live } = useLive();
   const [win, setWin] = useState<Win>("300");
   const hist = useCall<HistPoint[]>("live_history", { window_secs: Number(win), max_points: 240 }, { every: 2000 });
   const stats = useCall<LiveStats>("live_stats", { window_secs: Number(win) || 86400 }, { every: 4000 });
+  // «Azzera»: da quel momento in poi minimi, massimi e medie ricominciano (utile prima di un test o di una partita).
+  const [since, setSince] = useState<number | null>(null);
+  const ext = useCall<Extremes>("live_extremes", { window_secs: Number(win), since_ms: since }, { every: 4000 });
   const procs = useCall<ProcInfo[]>("top_processes", {}, { every: 3000 });
   const sens = useCall<SensorsStatusResp>("sensors_status", {}, { every: 10000 });
   const { busy, run } = useAction();
@@ -87,6 +90,30 @@ export default function Monitor() {
           <LineChart times={times} yFmt={(v) => bytes(v, 0)} series={[{ name: "Lettura", color: "var(--ok)", values: col((p) => p.disk_r), fmt: rate }, { name: "Scrittura", color: "var(--warn)", values: col((p) => p.disk_w), fmt: rate }]} />
         </Card>
       </div>
+
+      <Card
+        title="Minimi, massimi e medie"
+        subtitle={since != null ? `Da quando hai azzerato (${time(since)}). Ogni riga è una misura vera: quando il sensore manca la riga non c'è.` : `Nella finestra scelta in alto. Il picco è il valore più alto davvero misurato, non una media.`}
+        actions={<>
+          <Btn small onClick={() => setSince(Date.now())} title="Ricomincia da adesso: lancia un gioco o un test e guarda cosa succede">Azzera da adesso</Btn>
+          {since != null && <Btn small onClick={() => setSince(null)}>Torna alla finestra</Btn>}
+          <Btn small busy={busy === "csv"} onClick={() => run("csv", () => call<{ path: string; rows: number }>("live_export_csv", { window_secs: Number(win), since_ms: since, tz_offset_min: tzOffsetMin }), (r) => `Salvate ${r.rows} righe in: ${r.path}`)}>Salva in CSV</Btn>
+        </>}
+      >
+        {!ext.data ? <Loading /> : ext.data.items.length === 0 ? (
+          <p className="dim sm">Ancora nessuna misura {since != null ? "dopo l'azzeramento" : "in questa finestra"}: aspetta qualche secondo.</p>
+        ) : (
+          <>
+            <div className="scroll-x"><table className="t"><thead><tr><th>Misura</th><th className="num">Minimo</th><th className="num">Massimo</th><th className="num">Media</th><th className="num">Misure</th></tr></thead>
+              <tbody>{ext.data.items.map((x) => {
+                const f = (v: number) => (x.unit === "MHz" ? `${num(v, 0)} MHz` : x.unit === "°C" ? temp(v) : x.unit === "W" ? watts(v) : pct(v, 0));
+                return <tr key={x.id}><td>{x.label}</td><td className="num">{f(x.min)}</td><td className="num">{f(x.max)} <span className="faint sm">alle {time(x.max_ts)}</span></td><td className="num">{f(x.avg)}</td><td className="num faint">{x.n}</td></tr>;
+              })}</tbody></table></div>
+            {ext.data.missing.length > 0 && <p className="faint sm">Non misurati ora: {ext.data.missing.join(", ")}. Un sensore assente non è un problema del PC.</p>}
+            <p className="faint sm">Il file CSV si apre con Excel (separatore «;», virgola decimale). Le celle vuote sono misure che non c'erano.</p>
+          </>
+        )}
+      </Card>
 
       <Card title="Programmi che usano più risorse" subtitle="Raggruppati per nome. Chiudere un programma lo ferma subito: salva prima il lavoro.">
         {!procs.data ? <Loading /> : (

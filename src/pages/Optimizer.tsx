@@ -6,7 +6,7 @@ import { Badge, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Na, Notice, Pa
 import { call } from "../lib/api";
 import { bytes, dateTime } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
-import type { ActionInfo, AppEntry, BackupRecord, OptHistoryRow, ScanOutput, ServiceInfo, StartupEntry } from "../lib/types";
+import type { ActionInfo, AppEntry, BackupRecord, OptHistoryRow, ScanOutput, ServiceInfo, StartupEntry, StartupSigs } from "../lib/types";
 
 type Tab = "actions" | "startup" | "services" | "apps" | "history";
 
@@ -47,11 +47,18 @@ function matchAction(actions: ActionInfo[], id: string, targetPrefix: string): A
 
 function Startup({ actions, onDone }: { actions: ActionInfo[]; onDone: () => void }) {
   const list = useCall<StartupEntry[]>("startup_list", {});
+  const sigs = useCall<StartupSigs>("startup_signatures_get", {});
+  const { busy, run } = useAction();
   const [sel, setSel] = useState<ActionInfo | null>(null);
+  const [askSig, setAskSig] = useState(false);
   if (list.error && !list.data) return <ErrorBox error={list.error} onRetry={list.reload} />;
   if (!list.data) return <Loading />;
+  const sigOf = (exe: string) => sigs.data?.items.find((x) => x.path.toLowerCase() === exe.toLowerCase());
+  const checked = sigs.data?.checked_ms != null;
   return (
-    <Card title="Programmi che partono con Windows" hint="startup" subtitle="Disattivare una voce NON la elimina: puoi riattivarla dalla Cronologia. Le voci di sistema, sicurezza e driver non sono mai proponibili." flush>
+    <Card title="Programmi che partono con Windows" hint="startup" subtitle="Disattivare una voce NON la elimina: puoi riattivarla dalla Cronologia. Le voci di sistema, sicurezza e driver non sono mai proponibili."
+      actions={<Btn small busy={busy === "sig"} onClick={() => setAskSig(true)} title="Controlla se i programmi all'avvio hanno una firma digitale">{checked ? "Ricontrolla le firme" : "Controlla le firme"}</Btn>} flush>
+      {checked && <div style={{ padding: "0 16px 8px" }}><p className="faint sm">Firme controllate il {dateTime(sigs.data!.checked_ms)}. «Non firmato» non vuol dire pericoloso: molti programmi piccoli e legittimi non sono firmati. Vuol solo dire che Windows non può dirti chi li ha fatti.</p></div>}
       <div className="scroll-x"><table className="t"><thead><tr><th>Programma</th><th>Tipo</th><th>Stato</th><th>Editore</th><th /></tr></thead>
         <tbody>{list.data.map((e) => {
           const a = matchAction(actions, "startup_disable", `${e.id}::`);
@@ -60,12 +67,21 @@ function Startup({ actions, onDone }: { actions: ActionInfo[]; onDone: () => voi
               <td><strong>{e.name}</strong><div className="faint sm mono" title={e.command}>{e.exe || e.command}</div>{e.note && <div className="faint sm">{e.note}</div>}</td>
               <td><Badge kind={e.class === "system" || e.class === "security" || e.class === "driver" ? "info" : "na"}>{e.class_label || e.class}</Badge></td>
               <td>{e.enabled == null ? <Na /> : e.enabled ? <Badge kind="warn">attivo</Badge> : <Badge kind="ok">disattivato</Badge>}{e.exists === false && <Badge kind="crit" title="Il file indicato non esiste più">file mancante</Badge>}</td>
-              <td className="sm">{e.publisher || <Na />}</td>
+              <td className="sm">{e.publisher || <Na />}{(() => { const g = e.exe ? sigOf(e.exe) : undefined; if (!g) return null; return g.status === "valid" ? <div><Badge kind="ok" title={g.detail}>Firmato{g.signer ? ` da ${g.signer}` : ""}</Badge></div> : g.status === "unsigned" ? <div><Badge kind="na" title="Il file non ha una firma digitale: non significa che sia pericoloso">Non firmato</Badge></div> : g.status === "invalid" ? <div><Badge kind="warn" title={g.detail}>Firma non valida</Badge></div> : g.status === "missing" ? null : <div><Badge kind="na" title={g.detail}>Firma non verificabile</Badge></div>; })()}</td>
               <td className="num">{a ? <Btn small onClick={() => setSel(a)}>Disattiva…</Btn> : e.candidate ? <span className="faint sm">{e.candidate_reason}</span> : <span className="faint sm">non proponibile</span>}</td>
             </tr>
           );
         })}</tbody></table></div>
       {sel && <Modal title="Disattivare la voce di avvio" wide onClose={() => setSel(null)}><ActionCard a={sel} onDone={() => { setSel(null); onDone(); list.reload(); }} /></Modal>}
+      {askSig && (
+        <Modal title="Controllare le firme dei programmi?" onClose={() => setAskSig(false)} footer={<>
+          <Btn onClick={() => setAskSig(false)}>Annulla</Btn>
+          <Btn variant="primary" busy={busy === "sig"} onClick={() => void run("sig", async () => { await call("startup_signatures_run", { confirmed: true }); setAskSig(false); await sigs.reload(); }, "Firme controllate.")}>Controlla</Btn>
+        </>}>
+          <p>Per verificare una firma digitale, Windows può collegarsi a internet e contattare i server dei certificati. Cobalto non invia nulla di suo e non carica i tuoi file da nessuna parte.</p>
+          <p className="dim sm">Il controllo legge soltanto i programmi che partono con Windows. Non modifica nulla e può richiedere qualche decina di secondi.</p>
+        </Modal>
+      )}
     </Card>
   );
 }

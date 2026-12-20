@@ -42,6 +42,16 @@
   un solo lavoro alla volta, l'esito resta in `cache` (`integrity:<op>`) e l'interfaccia lo rilegge; «Fai spazio»
   tiene in memoria il registro dell'ultima ricerca e l'interfaccia manda solo id: il nucleo ricontrolla ogni file
   (cartelle cercate, stesso peso e data, almeno una copia per gruppo di doppioni) prima di spostarlo nel Cestino.
+- **Letture di ciò che Windows sa già** (`reliability`, `bootslow`, `signatures`, `diskverdict`): tre script PowerShell in
+  sola lettura (`reliability.ps1`, `bootslow.ps1`, `startup_sig.ps1`) restituiscono JSON grezzo; il nucleo lo ripulisce in
+  moduli puri e testabili senza Windows (`parse` ignora ciò che non è stato chiesto e non trasforma mai un dato ignoto in
+  un valore). Gli esiti stanno in `cache` (`reliability:<giorni>`, `bootslow:<giorni>`, `startup_sig`). Le firme partono
+  solo con `confirmed`, perché Windows può contattare i server dei certificati. Il verdetto dei dischi si calcola dal
+  nucleo con le soglie di `health::Thresholds` e viaggia dentro `inventory_get` (`disk_verdicts`).
+- **Monitor e interfaccia** (`monitor::extremes_of`, `monitor::to_csv`, `src/lib/treemap.ts`, `src/lib/motion.ts`): minimo,
+  massimo e media si calcolano sui punti non decimati; il CSV lascia vuote le misure assenti; la mappa a blocchi è un
+  layout «squarified» puro (testato per area proporzionale e assenza di sovrapposizioni); le animazioni leggono
+  `data-anim` e `prefers-reduced-motion`, e Esc imposta per un attimo `data-motion="skip"`.
 - **Punteggio di salute trasparente** (`health.rs`): 6 categorie con pesi configurabili (Hardware 15, Temperatura 20,
   Prestazioni 20, Archiviazione 20, Software e driver 15, Sicurezza 10); ogni controllo ha stato
   (ok/info/warning/critical/non disponibile) e classe (reale/possibile/non disponibile). I dati non disponibili non

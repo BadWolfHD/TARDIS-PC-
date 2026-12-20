@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Sparkline } from "../components/charts";
+import { BootSlowCard, StabilityCard } from "../components/Stability";
 import { Badge, Btn, Card, ErrorBox, Loading, Modal, Notice, PageHeader } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes as fmtBytes, date, num } from "../lib/format";
@@ -97,6 +98,8 @@ export default function Trends() {
           </section>
         );
       })}
+      <StabilityCard />
+      <BootSlowCard />
       {d.missing.length > 0 && (
         <Card title="Cosa non sto registrando" subtitle="Non sono problemi: sono misure che oggi non ho.">
           <ul className="plain dim sm" style={{ listStyle: "disc" }}>{d.missing.map((t, i) => <li key={i}>{t}</li>)}</ul>
