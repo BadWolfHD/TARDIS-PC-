@@ -13,6 +13,7 @@ use crate::diagnose::Diagnosis;
 use crate::health::{Check, CheckClass, CheckStatus, HealthReport};
 use crate::model::Inventory;
 use crate::session::SessionSummary;
+use crate::solutions::{self, Solution};
 use crate::thermal::ryzen_model;
 use serde::{Deserialize, Serialize};
 
@@ -88,6 +89,8 @@ pub struct Verdict {
     /// Passi che l'utente può fare subito per avere un verdetto più completo:
     /// "stability_scan" (leggere il registro eventi di Windows) e "record_session" (registrare una partita).
     pub actions: Vec<String>,
+    /// «Cosa fare»: soluzioni concrete (subito, manutenzione, hardware) legate alle prove.
+    pub solutions: Vec<Solution>,
     pub generated_ms: i64,
 }
 
@@ -464,17 +467,17 @@ pub fn build(i: &VerdictInput) -> Verdict {
 
     // Verdetto complessivo
     let (kind, headline, mut detail) = match (wear.status.as_str(), limit.status.as_str(), fixable.status.as_str()) {
-        ("supported", _, _) => ("fault", "Ci sono segni di guasto o usura".to_string(), format!("{}. Non è detto che siano la causa dei lag, ma vanno controllati per primi.", titles(&wear, true))),
-        (_, "supported", "supported") => ("mixed", "L'hardware è al limite, ma qualcosa si può migliorare".to_string(), format!("Nella partita di {game}: {}. Intanto si può sistemare: {}.", titles(&limit, true), titles(&fixable, true))),
-        (_, "supported", _) => ("limit", "Il limite è la potenza dell'hardware".to_string(), format!("Nella partita di {game}: {}. Non è un guasto: per più FPS servono impostazioni più basse o componenti più potenti.", titles(&limit, true))),
+        ("supported", _, _) => ("fault", "Ci sono segni di guasto o usura".to_string(), format!("{}. Da controllare per primi.", titles(&wear, true))),
+        (_, "supported", "supported") => ("mixed", "L'hardware è al limite, ma qualcosa si può migliorare".to_string(), format!("Al limite: {}. Da sistemare: {}.", titles(&limit, true), titles(&fixable, true))),
+        (_, "supported", _) => ("limit", "Il limite è la potenza dell'hardware".to_string(), format!("{}. Non è un guasto: servono impostazioni più basse o hardware più potente.", titles(&limit, true))),
         (_, _, "supported") => ("fixable", "Il PC non è rotto: si può migliorare".to_string(), format!("{}.", titles(&fixable, true))),
         ("possible", _, _) | (_, _, "possible") => {
             let t = [&wear, &fixable].iter().filter(|c| c.status == "possible").map(|c| titles(c, false)).collect::<Vec<_>>().join("; ");
-            ("check", "Qualche segnale da verificare".to_string(), format!("{t}. Sono indizi, non prove."))
+            ("check", "Qualche segnale da verificare".to_string(), format!("{t}. Indizi, non prove."))
         }
-        (w, l, _) if (w == "not_supported" || !wear.ok.is_empty()) && sess.is_some() && l == "not_supported" => ("fine", "Il PC sta reggendo bene".to_string(), format!("Nella partita di {game} non trovo cause: né guasti, né limiti di potenza, né cose da correggere.")),
-        (w, _, _) if w == "not_supported" || !wear.ok.is_empty() => ("fine", "Nessun segno di guasto".to_string(), "Per capire se è una questione di potenza serve registrare una partita.".to_string()),
-        _ => ("unknown", "Dati insufficienti".to_string(), "Aggiorna l'analisi e, se puoi, avvia Cobalto come amministratore: molti controlli di salute lo richiedono.".to_string()),
+        (w, l, _) if (w == "not_supported" || !wear.ok.is_empty()) && sess.is_some() && l == "not_supported" => ("fine", "Il PC sta reggendo bene".to_string(), "Nessun guasto, nessun limite di potenza, niente da correggere.".to_string()),
+        (w, _, _) if w == "not_supported" || !wear.ok.is_empty() => ("fine", "Nessun segno di guasto".to_string(), "Per sapere se è la potenza, registra una partita.".to_string()),
+        _ => ("unknown", "Dati insufficienti".to_string(), "Avvia Cobalto come amministratore: molti controlli lo richiedono.".to_string()),
     };
     if kind == "fine" && !wear.missing.is_empty() {
         detail.push_str(" Controlli non eseguiti: vedi «Guasto o usura».");
@@ -503,7 +506,8 @@ pub fn build(i: &VerdictInput) -> Verdict {
         fps_available: s.summary.fps_available,
         used: s.summary.duration_s >= MIN_SESSION_S,
     });
-    Verdict { kind: kind.into(), headline, detail, causes: vec![wear, limit, fixable], components: comps, session, notes, actions, generated_ms: i.now_ms }
+    let solutions = solutions::build(i.health, i.inv, sess.map(|s| s.diagnosis));
+    Verdict { kind: kind.into(), headline, detail, causes: vec![wear, limit, fixable], components: comps, session, notes, actions, solutions, generated_ms: i.now_ms }
 }
 
 #[cfg(test)]
@@ -565,7 +569,7 @@ mod tests {
         assert!(!v.actions.contains(&"stability_scan".to_string()));
         assert_eq!(cause(&v, "wear").status, "not_supported");
         assert_eq!(cause(&v, "limit").status, "unknown", "senza partita la potenza non si può giudicare");
-        assert!(v.detail.contains("registrare una partita"));
+        assert!(v.detail.contains("registra una partita"));
         assert!(v.notes.iter().any(|n| n.contains("non può prevedere")));
     }
 
@@ -588,7 +592,7 @@ mod tests {
         let v = run(&report(c), &inv(), None);
         assert_eq!(cause(&v, "wear").status, "possible");
         assert_eq!(v.kind, "check");
-        assert!(v.detail.contains("indizi, non prove"));
+        assert!(v.detail.contains("Indizi, non prove"));
     }
 
     #[test]
@@ -621,7 +625,7 @@ mod tests {
         assert_eq!(v.kind, "limit");
         assert_eq!(cause(&v, "limit").status, "supported");
         assert_eq!(cause(&v, "wear").status, "not_supported");
-        assert!(v.detail.contains("Fortnite") && v.detail.contains("Non è un guasto"));
+        assert!(v.detail.contains("Non è un guasto") && cause(&v, "limit").summary.contains("Fortnite"));
     }
 
     #[test]

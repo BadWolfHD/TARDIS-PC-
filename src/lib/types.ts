@@ -186,4 +186,11 @@ export interface VerdictCause { id: "wear" | "limit" | "fixable"; label: string;
 export interface VerdictComponent { kind: "cpu" | "gpu" | "ram" | "disk" | "board"; name: string; details: string[]; age_label: string | null; year: number | null; years_old: number | null }
 export interface VerdictSession { id: string; game: string; ended_ms: number; duration_s: number; avg_fps: number | null; fps_available: boolean; used: boolean }
 export type VerdictKind = "fault" | "mixed" | "limit" | "fixable" | "check" | "fine" | "unknown";
-export interface Verdict { kind: VerdictKind; headline: string; detail: string; causes: VerdictCause[]; components: VerdictComponent[]; session: VerdictSession | null; notes: string[]; actions: ("stability_scan" | "record_session")[]; generated_ms: number }
+export interface Verdict { kind: VerdictKind; headline: string; detail: string; causes: VerdictCause[]; components: VerdictComponent[]; session: VerdictSession | null; notes: string[]; actions: ("stability_scan" | "record_session")[]; solutions: Solution[]; generated_ms: number }
+
+// ───────── Cosa fare, Aggiornamenti, Manutenzione ─────────
+export interface Solution { id: string; kind: "subito" | "manutenzione" | "hardware"; title: string; why: string; details: string[]; route: string | null; route_label: string | null; severity: "critical" | "warning" | "info"; real: boolean; basis: string[] }
+export interface OverviewItem { id: "bios" | "cpu" | "gpu" | "chipset" | "audio" | "network" | "windows"; label: string; value: string; date_ms: number | null; age_years: number | null; status: "ok" | "check" | "info" | "unknown"; note: string; details: string[] }
+export interface OfficialSource { label: string; vendor: string; url: string; note: string }
+export interface UpdatesOverview { items: OverviewItem[]; model: string; official: OfficialSource | null; gpu_sources: OfficialSource[]; bios_precautions: string[]; drivers_scanned_ms: number | null; generated_ms: number }
+export interface MaintItem { id: "dust" | "paste" | "backup" | "updates"; title: string; hint: string; months: number; last_ms: number | null; due_ms: number | null; months_ago: number | null; state: "never" | "ok" | "due" }

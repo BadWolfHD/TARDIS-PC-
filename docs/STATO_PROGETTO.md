@@ -111,6 +111,16 @@ Risponde a «guasto o usura / limite della potenza / si sistema» con prove, dat
 (179 in tutto), 3 dell'interfaccia (12 in tutto), prova in browser reale con 4 scenari simulati SOLO per l'impaginazione. Da controllare su Windows reale:
 tutti i controlli di salute da cui dipende (dischi, SMART, WHEA, arresti anomali) sono scritti ma mai eseguiti su un PC vero; le soglie degli indizi
 (8 GB, 4 GB di memoria video, 4 thread, 8 anni, partita di almeno 120 s) sono scelte mie, non misure.
+Cosa fare, Aggiornamenti, Manutenzione e logo grande (20-12-2026): richiesta dell'utente di un programma meno prolisso e con soluzioni reali, anche non software.
+Nuovi moduli `solutions.rs` (soluzioni Subito / Manutenzione / Hardware legate a una prova, dentro `verdict_get`), `updates_overview.rs` (comando
+`updates_overview`: BIOS, processore, scheda video, chipset, audio, rete, Windows) e `maintenance.rs` (comandi `maintenance_*`, date inserite dall'utente).
+Nuove pagine «Aggiornamenti» e «Manutenzione», «Cosa fare» in Diagnosi e in Home (3 righe di default), logo 46 px nella barra e grande e trasparente nelle schede,
+testi delle intestazioni accorciati. 33 test nuovi del nucleo (212 in tutto) e 12 dell'interfaccia; prova in browser reale (uitest2-6) con risposte simulate SOLO per
+l'impaginazione. Da controllare su Windows reale: (1) la lettura del microcode dal registro (`Update Revision`, decodifica scelta da me: metà alta o bassa a 32 bit,
+mostrata solo come informazione); (2) il riconoscimento dei driver «di Windows» dal campo produttore/editore; (3) il testo «Kernel-Power» nelle prove degli arresti
+anomali, da cui dipende il consiglio sull'alimentatore; (4) slot liberi e massimo di RAM, letti da `Win32_PhysicalMemoryArray` (alcuni portatili li dichiarano male);
+(5) le soglie degli indizi (8 GB di RAM, scheda video integrata) e dei promemoria (6 e 12 mesi) sono scelte mie, non misure. Le indicazioni «Come si fa» della
+Manutenzione sono consigli generali scritti a mano, non dipendono dalle misure del PC.
 Interfaccia a hub, stile Apple TV (19-12-2026): barra in alto con pulsanti a pillola al posto del menu laterale; Home con grande scheda in
 evidenza (gioco da ottimizzare o messaggio sulla salute), locandine dei giochi, «Cosa fare ora» e riquadri; voto 0–100 dentro il tondo della
 scheda (apre il dettaglio); «Il mio PC» e «Altro» come pagine a riquadri; «Giochi» a locandine. Solo interfaccia: il nucleo Rust non è cambiato

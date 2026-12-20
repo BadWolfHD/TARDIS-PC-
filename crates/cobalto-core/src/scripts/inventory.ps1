@@ -25,9 +25,20 @@ Section 'cpu' {
   $c = $all[0]
   $cores = ($all | Measure-Object -Property NumberOfCores -Sum).Sum
   $threads = ($all | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
+  # Revisione del microcode, solo lettura del registro: se non c'è o non è leggibile resta vuota.
+  $mc = $null
+  try {
+    $r = (Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0' -ErrorAction Stop).'Update Revision'
+    if ($r -is [byte[]] -and $r.Length -ge 8) {
+      $lo = [BitConverter]::ToUInt32($r, 0); $hi = [BitConverter]::ToUInt32($r, 4)
+      if ($hi -ne 0 -and $lo -eq 0) { $mc = ('0x{0:X}' -f $hi) }
+      elseif ($lo -ne 0 -and $hi -eq 0) { $mc = ('0x{0:X}' -f $lo) }
+      elseif ($lo -ne 0 -and $hi -ne 0) { $mc = ('0x{0:X8}{1:X8}' -f $hi, $lo) }
+    }
+  } catch {}
   @{ name=([string]$c.Name).Trim(); manufacturer=$c.Manufacturer; cores=$cores; threads=$threads;
      max_mhz=$c.MaxClockSpeed; l2_kb=$c.L2CacheSize; l3_kb=$c.L3CacheSize; socket=$c.SocketDesignation;
-     arch_code=$c.Architecture; virtualization=$c.VirtualizationFirmwareEnabled; sockets=$all.Count }
+     arch_code=$c.Architecture; virtualization=$c.VirtualizationFirmwareEnabled; sockets=$all.Count; microcode=$mc }
 }
 
 Section 'gpus' {

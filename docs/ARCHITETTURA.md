@@ -139,3 +139,19 @@ Ripiego su `%LOCALAPPDATA%\Cobalto` (e report in Documenti) quando l'eseguibile 
   GT/GTX/RTX, Radeon RX); nome non riconosciuto → nessuna età. Non esiste (e non va aggiunta) una stima della «fine vita».
 - Comando: `verdict_get` in `app.rs` (solo PC locale). Interfaccia: `src/pages/Diagnosis.tsx`, `src/lib/verdict.ts` (colori ed etichette),
   striscia in `Dashboard.tsx`. «Prestazioni di gioco» (registrazione) sta sotto la scheda Diagnosi.
+
+## Cosa fare, Aggiornamenti, Manutenzione
+- `solutions.rs`: `build(health, inv, diagnosi)` produce le **soluzioni** (`Solution{kind subito|manutenzione|hardware, title, why, details, route, severity, real, basis}`)
+  dentro `Verdict.solutions`. Ogni regola parte da un controllo di salute segnalato (`temp_*`, `perf_ram`, `stor_media`, `hw_*`, `sw_*`), da un'ipotesi
+  «supportata» dell'ultima partita (`gpu_limit`, `cpu_limit`, `ram`, `temperatures`) o da un dato dichiarato (RAM ≤ 8 GB, solo grafica integrata).
+  Sensori assenti o dati mancanti non producono consigli. Le soluzioni con prova solo «possibile» hanno `real: false` e l'interfaccia scrive «da verificare».
+  `basis` elenca i controlli usati: la Home non li ripete come avvisi a parte. Per la RAM `ram_details` aggiunge tipo, velocità, slot liberi e massimo
+  dichiarato dalla scheda madre. Un test controlla che i testi non contengano prezzi, marche o promesse di FPS.
+- `updates_overview.rs` (comando `updates_overview`): una riga per BIOS, processore, scheda video, chipset, audio, rete, Windows. Solo lettura da inventario,
+  ultima scansione driver e controlli di salute. Giudizio ("da controllare") solo per scheda video e Windows, con le stesse soglie del punteggio; i driver forniti
+  da Windows (Microsoft) non hanno data utile e non si giudicano. `CpuInfo.microcode` è letto dal registro (`Update Revision`) e mostrato senza giudizio.
+  Il modello da cercare viene dal PC (se è un prodotto finito) o dalla scheda madre; i segnaposto del produttore («System Product Name»…) sono scartati.
+- `maintenance.rs` (comandi `maintenance_get`, `maintenance_mark`, `maintenance_clear`): date inserite dall'utente, salvate come impostazioni locali `maint.<id>`.
+  Voce mai segnata = nessun promemoria. Le date prima del 2000 o nel futuro sono rifiutate.
+- Interfaccia: `components/Solutions.tsx` (lista con prove su richiesta), `pages/Updates.tsx`, `pages/Maintenance.tsx`. `NavItem.hidden` nasconde dalla pagina a riquadri
+  «Driver & Windows», che resta raggiungibile da Aggiornamenti («Elenco completo dei driver»). Il logo (`HeroArt`) è l'immagine `logo.svg` trasparente dentro ogni scheda in evidenza.

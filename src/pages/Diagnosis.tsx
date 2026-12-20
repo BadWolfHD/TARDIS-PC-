@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Hero, ShelfHead } from "../components/Shelf";
+import { SolutionList } from "../components/Solutions";
 import { Badge, ErrorBox, Loading, Notice } from "../components/ui";
 import { call } from "../lib/api";
 import { dateTime, duration } from "../lib/format";
@@ -121,9 +122,14 @@ export default function Diagnosis() {
       )}
       {s && !s.used && (
         <Notice kind="warn" title="L'ultima partita è troppo breve">
-          La registrazione di {s.game} dura {duration(s.duration_s)}: ne servono almeno 2 minuti per dire qualcosa sulla potenza. <a href="#/gaming">Registrane una più lunga</a>
+          {s.game} dura {duration(s.duration_s)}: ne servono almeno 2 minuti. <a href="#/gaming">Registrane una più lunga</a>
         </Notice>
       )}
+
+      <section aria-label="Cosa fare">
+        <ShelfHead title="Cosa fare" />
+        {d.solutions.length > 0 ? <SolutionList items={d.solutions} limit={5} /> : <p className="dim">Nessuna azione necessaria adesso. Per la manutenzione periodica apri <a href="#/maintenance">Manutenzione</a>.</p>}
+      </section>
 
       <section>
         <ShelfHead title="Le tre domande" />
@@ -141,10 +147,11 @@ export default function Diagnosis() {
         </section>
       )}
 
-      <section className="diag-notes">
+      <details className="diag-notes">
+        <summary className="dim sm">Note e limiti</summary>
         {d.notes.map((n, i) => <p key={i} className="dim sm">{n}</p>)}
         <p className="dim sm">L'età di un componente è un indizio, non un guasto: un PC vecchio ma ben tenuto può andare bene. Cobalto non dichiara «a fine vita» nulla che non abbia misurato.</p>
-      </section>
+      </details>
     </div>
   );
 }

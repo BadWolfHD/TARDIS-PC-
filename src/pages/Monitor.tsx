@@ -36,7 +36,7 @@ export default function Monitor() {
 
   return (
     <div className="page">
-      <PageHeader title="Monitoraggio" subtitle="Misure dal vivo con storico dell'ultima sessione. I valori assenti restano lacune nel grafico: non sono disegnati come zero." actions={<Tabs tabs={WINS} value={win} onChange={setWin} />} />
+      <PageHeader title="Monitoraggio" subtitle="Misure dal vivo. Un dato assente resta vuoto: non viene disegnato come zero." actions={<Tabs tabs={WINS} value={win} onChange={setWin} />} />
 
       <div className="grid g4">
         <Card><Stat label="CPU" hint="cpu_usage" value={pct(live?.cpu_pct, 0)} sub={s ? `media ${pct(s.cpu_avg, 0)} · picco ${pct(s.cpu_peak, 0)}` : undefined} /></Card>

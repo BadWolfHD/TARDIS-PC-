@@ -15,17 +15,9 @@ export function gameStatus(g: CleanGame): { label: string; tone: "ok" | "todo" }
   return g.tuned ? { label: "Ottimizzato", tone: "ok" } : { label: "Da ottimizzare", tone: "todo" };
 }
 
+/** Il logo di Cobalto, grande e trasparente, dietro il testo della scheda in evidenza. */
 export function HeroArt() {
-  return (
-    <svg className="hero-art" aria-hidden viewBox="0 0 540 540">
-      <g fill="none" stroke="rgba(255,255,255,.14)" strokeWidth="2">
-        <circle cx="270" cy="270" r="260" />
-        <circle cx="270" cy="270" r="200" />
-        <circle cx="270" cy="270" r="140" />
-        <circle cx="270" cy="270" r="80" />
-      </g>
-    </svg>
-  );
+  return <img className="hero-art" src="/logo.svg" alt="" aria-hidden />;
 }
 
 /** Grande scheda in evidenza (stile Apple TV): una cosa sola, con uno o due pulsanti. */

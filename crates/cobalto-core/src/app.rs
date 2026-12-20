@@ -32,6 +32,7 @@ use crate::stability::StabilityReport;
 use crate::storage;
 use crate::thermal;
 use crate::verdict;
+use crate::{maintenance, updates_overview};
 use anyhow::{anyhow, bail, Context, Result};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -502,6 +503,43 @@ impl Core {
                     _ => None,
                 };
                 Ok(serde_json::to_value(verdict::build(&verdict::VerdictInput { health: &health, inv: &inv, session, now_ms: now_ms() }))?)
+            }
+            "updates_overview" => {
+                self.require_local(a)?;
+                let health = self.compute_health()?;
+                let inv = self.inventory()?;
+                let (drv, upd) = {
+                    let st = self.st();
+                    (st.drivers.clone(), st.updates.clone())
+                };
+                Ok(serde_json::to_value(updates_overview::build(&inv, drv.as_ref(), upd.as_ref(), &health, now_ms()))?)
+            }
+            "maintenance_get" => {
+                self.require_local(a)?;
+                Ok(serde_json::to_value(maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now_ms()))?)
+            }
+            "maintenance_mark" => {
+                self.require_local(a)?;
+                let id = s(a, "id")?;
+                if !maintenance::is_known(id) {
+                    bail!("Voce di manutenzione sconosciuta.");
+                }
+                let now = now_ms();
+                let when = match a["date_ms"].as_i64() {
+                    Some(d) => maintenance::check_date(d, now).map_err(|e| anyhow!(e))?,
+                    None => now,
+                };
+                self.db.setting_set(&maintenance::key(id), &when.to_string())?;
+                Ok(serde_json::to_value(maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now))?)
+            }
+            "maintenance_clear" => {
+                self.require_local(a)?;
+                let id = s(a, "id")?;
+                if !maintenance::is_known(id) {
+                    bail!("Voce di manutenzione sconosciuta.");
+                }
+                self.db.setting_set(&maintenance::key(id), "")?;
+                Ok(serde_json::to_value(maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now_ms()))?)
             }
             "health_history" => {
                 let id = a["device_id"].as_str().unwrap_or(&self.local.id);
@@ -1008,6 +1046,32 @@ mod tests {
         assert!(set("improve,improve,improve,improve,improve,improve,improve,improve,improve,improve").is_err());
         let s = core.dispatch("settings_get", &json!({})).unwrap();
         assert_eq!(s["dashboard_sections"], json!("none"));
+    }
+
+    #[test]
+    fn maintenance_log_is_local_validated_and_reversible() {
+        let d = tempfile::tempdir().unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        let state = |v: &Value, id: &str| v.as_array().unwrap().iter().find(|i| i["id"] == id).unwrap().clone();
+        let v = core.dispatch("maintenance_get", &json!({})).unwrap();
+        assert_eq!(state(&v, "dust")["state"], json!("never"));
+        // oggi
+        let v = core.dispatch("maintenance_mark", &json!({"id": "dust"})).unwrap();
+        assert_eq!(state(&v, "dust")["state"], json!("ok"));
+        // una data lontana nel passato fa scadere il promemoria
+        let old = now_ms() - 400 * 86_400_000;
+        let v = core.dispatch("maintenance_mark", &json!({"id": "backup", "date_ms": old})).unwrap();
+        assert_eq!(state(&v, "backup")["state"], json!("due"));
+        // voci o date non valide vengono rifiutate e non cambiano nulla
+        assert!(core.dispatch("maintenance_mark", &json!({"id": "../x"})).is_err());
+        assert!(core.dispatch("maintenance_mark", &json!({"id": "dust", "date_ms": now_ms() + 10 * 86_400_000})).is_err());
+        assert!(core.dispatch("maintenance_mark", &json!({"id": "dust", "date_ms": 5})).is_err());
+        let v = core.dispatch("maintenance_get", &json!({})).unwrap();
+        assert_eq!(state(&v, "dust")["state"], json!("ok"));
+        // si può togliere
+        let v = core.dispatch("maintenance_clear", &json!({"id": "dust"})).unwrap();
+        assert_eq!(state(&v, "dust")["state"], json!("never"));
+        assert!(core.dispatch("maintenance_clear", &json!({"id": "nope"})).is_err());
     }
 
     #[test]

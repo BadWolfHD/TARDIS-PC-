@@ -15,6 +15,8 @@ const pages: Record<string, LazyExoticComponent<ComponentType<{ param: string }>
   gaming: lazy(() => import("./pages/Gaming")),
   lol: lazy(() => import("./pages/Lol")),
   drivers: lazy(() => import("./pages/Drivers")),
+  updates: lazy(() => import("./pages/Updates")),
+  maintenance: lazy(() => import("./pages/Maintenance")),
   storage: lazy(() => import("./pages/Storage")),
   report: lazy(() => import("./pages/Report")),
   learn: lazy(() => import("./pages/Learn")),

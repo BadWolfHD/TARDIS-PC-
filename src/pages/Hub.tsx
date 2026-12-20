@@ -6,7 +6,7 @@ import { useApp } from "../lib/store";
 function Hub({ tab }: { tab: "pc" | "more" }) {
   const { isLocal } = useApp();
   const t = TABS.find((x) => x.id === tab)!;
-  const items = NAV.filter((n) => n.tab === tab && (isLocal || !n.localOnly));
+  const items = NAV.filter((n) => n.tab === tab && !n.hidden && (isLocal || !n.localOnly));
   return (
     <div className="page">
       <PageHeader title={t.label} subtitle={t.blurb} />

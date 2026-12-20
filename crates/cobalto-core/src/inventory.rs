@@ -217,7 +217,7 @@ mod tests {
 
     const SAMPLE: &str = r#"{
       "os": {"caption":"Microsoft Windows 11 Pro","version":"10.0.22631","build":"22631","arch":"64-bit","hostname":"PC-DANIELE","user":"daniele","last_boot_ms":1766000000000,"is_laptop":false,"manufacturer":"ASUS","model":"System Product Name"},
-      "cpu": {"name":"AMD Ryzen 5 5600X 6-Core Processor","manufacturer":"AuthenticAMD","cores":6,"threads":12,"max_mhz":3701,"l2_kb":3072,"l3_kb":32768,"socket":"AM4","arch_code":9,"virtualization":true,"sockets":1},
+      "cpu": {"name":"AMD Ryzen 5 5600X 6-Core Processor","manufacturer":"AuthenticAMD","cores":6,"threads":12,"max_mhz":3701,"l2_kb":3072,"l3_kb":32768,"socket":"AM4","arch_code":9,"virtualization":true,"sockets":1,"microcode":"0xA201016"},
       "gpus": {"name":"NVIDIA GeForce RTX 3060","vendor":"NVIDIA","driver_version":"32.0.15.6094","driver_date_ms":1730000000000,"vram_bytes":12884901888,"adapter_ram":4293918720,"h_res":2560,"v_res":1440,"refresh_hz":165,"pnp":"PCI\\VEN_10DE","status":"OK"},
       "memory": {"modules":[{"slot":"DIMM_A2","capacity":17179869184,"speed":3600,"configured":3600,"manufacturer":"Corsair","part":"CMK32GX4M2D3600C18 ","smbios_type":26},{"slot":"DIMM_B2","capacity":"17179869184","speed":3600,"configured":3600,"smbios_type":26}],"slots":4,"max_kb":134217728},
       "board": {"manufacturer":"ASUSTeK COMPUTER INC.","product":"TUF GAMING B550-PLUS","bios_version":"3607","bios_date_ms":1700000000000},
@@ -238,6 +238,7 @@ mod tests {
         apply_inventory_json(&mut inv, &root);
         assert_eq!(inv.cpu.name, "AMD Ryzen 5 5600X 6-Core Processor");
         assert_eq!(inv.cpu.architecture_label(), "x64");
+        assert_eq!(inv.cpu.microcode, "0xA201016");
         assert_eq!(inv.gpus.len(), 1);
         assert_eq!(inv.gpus[0].vram_bytes, Some(12884901888));
         assert_eq!(inv.gpus[0].is_integrated, Some(false));

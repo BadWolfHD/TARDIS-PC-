@@ -7,7 +7,7 @@ const I = (d: string): ReactNode => (
 );
 
 export type TabId = "dashboard" | "diagnosis" | "games" | "nvidia" | "pc" | "more";
-export interface NavItem { id: string; label: string; icon: ReactNode; tab: TabId; blurb: string; localOnly?: boolean }
+export interface NavItem { id: string; label: string; icon: ReactNode; tab: TabId; blurb: string; localOnly?: boolean; /** Raggiungibile da un link ma senza riquadro nella pagina «Il mio PC». */ hidden?: boolean }
 
 /** Le sei voci della barra in alto. «Il mio PC» e «Altro» aprono una pagina a riquadri. */
 export const TABS: { id: TabId; label: string; blurb: string }[] = [
@@ -15,7 +15,7 @@ export const TABS: { id: TabId; label: string; blurb: string }[] = [
   { id: "diagnosis", label: "Diagnosi", blurb: "Perché i giochi laggano: guasto, limite o rimedio" },
   { id: "games", label: "Giochi", blurb: "Ottimizza e ripristina ogni gioco" },
   { id: "nvidia", label: "NVIDIA", blurb: "DLSS, Reflex e driver della scheda" },
-  { id: "pc", label: "Il mio PC", blurb: "Hardware, dischi, driver e interventi sul PC" },
+  { id: "pc", label: "Il mio PC", blurb: "Hardware, dischi, aggiornamenti e manutenzione" },
   { id: "more", label: "Altro", blurb: "Report, spiegazioni e impostazioni" },
 ];
 
@@ -30,7 +30,9 @@ export const NAV: NavItem[] = [
   { id: "monitor", label: "Monitoraggio", tab: "pc", blurb: "Uso e temperature dal vivo", localOnly: true, icon: I("M3 12h4l3-8 4 16 3-8h4") },
   { id: "storage", label: "Archiviazione", tab: "pc", blurb: "Dischi e pulizia profonda di Windows", icon: I("M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3Zm0 0v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3") },
   { id: "optimizer", label: "Ottimizzazione", tab: "pc", blurb: "Interventi sicuri, uno alla volta", localOnly: true, icon: I("M4 6h10M18 6h2M4 12h2m4 0h10M4 18h12m4 0h0M14 4v4M8 10v4M16 16v4") },
-  { id: "drivers", label: "Driver & Windows", tab: "pc", blurb: "Controllo di driver e aggiornamenti", localOnly: true, icon: I("M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z") },
+  { id: "updates", label: "Aggiornamenti", tab: "pc", blurb: "BIOS, driver, processore e Windows", localOnly: true, icon: I("M12 4v10m0 0-3.5-3.5M12 14l3.5-3.5M5 19h14") },
+  { id: "maintenance", label: "Manutenzione", tab: "pc", blurb: "Pulizia, pasta termica, backup: segna e ricorda", localOnly: true, icon: I("M14.7 6.3a4 4 0 0 0-5 5L4 17l3 3 5.7-5.7a4 4 0 0 0 5-5l-2.4 2.4-2.3-.6-.6-2.3 2.3-2.5Z") },
+  { id: "drivers", label: "Driver & Windows", tab: "pc", hidden: true, blurb: "Elenco completo dei driver e Windows Update", localOnly: true, icon: I("M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z") },
   { id: "report", label: "Report", tab: "more", blurb: "Rapporto da stampare o salvare", icon: I("M7 3h8l4 4v14H7V3Zm8 0v4h4M10 12h6m-6 4h6m-6-8h2") },
   { id: "learn", label: "Learn Mode", tab: "more", blurb: "Spiegazioni semplici, senza gergo", icon: I("M3 8l9-4 9 4-9 4-9-4Zm4 3v5c0 1 2.2 2.5 5 2.5s5-1.5 5-2.5v-5") },
   { id: "settings", label: "Impostazioni", tab: "more", blurb: "Aspetto, privacy e punteggio", icon: I("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-2a7.6 7.6 0 0 0 0-2l2-1.5-2-3.4-2.3.9a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 2l-2 1.5 2 3.4 2.3-.9c.5.4 1.1.7 1.7 1l.4 2.5h4l.4-2.5c.6-.3 1.2-.6 1.7-1l2.3.9 2-3.4-2-1.5Z") },

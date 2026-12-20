@@ -34,7 +34,7 @@ export default function Lol() {
 
   return (
     <div className="page">
-      <PageHeader title="League of Legends" subtitle="Analizzatore dei cali improvvisi di FPS. Trova la causa con prove misurate e guida la riparazione dal passo meno invasivo al più invasivo: la reinstallazione non è mai automatica." actions={<Btn onClick={an.reload} busy={an.loading}>Rianalizza</Btn>} />
+      <PageHeader title="League of Legends" subtitle="Trova la causa dei cali di FPS e ripara dal passo meno invasivo. Non reinstalla mai da solo." actions={<Btn onClick={an.reload} busy={an.loading}>Rianalizza</Btn>} />
       {!r.found && <Notice kind="warn" title="Installazione non trovata">L'app cerca League of Legends nei file del Riot Client e in <span className="mono">C:\Riot Games</span>. {info && !info.is_windows ? "Questo non è un PC Windows." : "Apri il Riot Client almeno una volta, oppure verifica l'installazione."}</Notice>}
 
       <Card title="Come si trova il problema" subtitle="I cali a metà partita che ti costringono a reinstallare hanno cause diverse: l'app le distingue invece di indovinare.">

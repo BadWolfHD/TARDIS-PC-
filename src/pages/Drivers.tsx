@@ -17,7 +17,7 @@ export default function Drivers() {
 
   return (
     <div className="page">
-      <PageHeader title="Driver & Windows" subtitle="Controllo in sola lettura. Cobalto non scarica né installa driver e non aggiorna mai il BIOS: ti porta ai siti ufficiali dei produttori." actions={<Btn onClick={() => run("drv", async () => { await call("drivers_scan", {}); await drv.reload(); }, "Scansione driver completata.")} busy={busy === "drv"} disabled={!info?.is_windows}>Riesegui la scansione</Btn>} />
+      <PageHeader title="Driver & Windows" subtitle="Elenco dei driver installati e di Windows Update. Solo lettura." actions={<Btn onClick={() => run("drv", async () => { await call("drivers_scan", {}); await drv.reload(); }, "Scansione driver completata.")} busy={busy === "drv"} disabled={!info?.is_windows}>Riesegui la scansione</Btn>} />
       {info && !info.is_windows && <Notice kind="warn" title="Solo su Windows">Driver e Windows Update si leggono soltanto su Windows.</Notice>}
 
       <div className="grid g2">

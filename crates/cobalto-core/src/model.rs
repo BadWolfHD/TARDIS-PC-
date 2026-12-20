@@ -92,6 +92,9 @@ pub struct CpuInfo {
     pub virtualization: Option<bool>,
     #[serde(with = "lu")]
     pub sockets: Option<u64>,
+    /// Revisione del microcode letta dal registro di Windows (testo esadecimale); vuota se non leggibile.
+    #[serde(with = "ls")]
+    pub microcode: String,
 }
 
 impl CpuInfo {
