@@ -173,3 +173,18 @@ Ripiego su `%LOCALAPPDATA%\Cobalto` (e report in Documenti) quando l'eseguibile 
   Voce mai segnata = nessun promemoria. Le date prima del 2000 o nel futuro sono rifiutate.
 - Interfaccia: `components/Solutions.tsx` (lista con prove su richiesta), `pages/Updates.tsx`, `pages/Maintenance.tsx`. `NavItem.hidden` nasconde dalla pagina a riquadri
   «Driver & Windows», che resta raggiungibile da Aggiornamenti («Elenco completo dei driver»). Il logo (`HeroArt`) è l'immagine `logo.svg` trasparente dentro ogni scheda in evidenza.
+
+## Arresti anomali: guida «Come risolvere» (20-12-2026)
+
+- `crashes::fix_plan(&CrashReport, is_admin) -> FixPlan{steps, suspects, caveat}` è una funzione pura (testata senza Windows). Gli **indizi** (`Suspect`) contano, per area
+  (scheda video, driver, RAM, disco, alimentazione/hardware, BIOS), quante segnalazioni puntano lì: un codice può contare per più aree, i riavvii improvvisi contano come
+  «alimentazione e hardware», i reset del driver video come «scheda video». I **passi** (`FixStep{id, kind, title, why, how, caution, action}`) compaiono solo se i dati
+  li giustificano e sono ordinati: prima quelli che valgono sempre (amministratore se manca, aggiornamenti), poi quelli specifici per numero di indizi, poi il dump (se
+  esistono minidump) e «se dopo tutto continua». Se non c'è nessun arresto il piano è vuoto.
+- Ogni azione punta a qualcosa che esiste: `route` (pagine di Cobalto `#/updates`, `#/integrity`, `#/storage`, `#/monitor`), `setting` (solo `memory_diagnostic`, già nell'elenco
+  chiuso di `open_windows_setting`) o `elevate` (`restart_elevated`). Un test controlla che nessun passo abbia azioni diverse. Il testo non nomina mai un colpevole.
+- `crashes_scan` aggiunge `plan` alla risposta (`is_admin` dal processo). I passi segnati «L'ho fatto» sono nell'impostazione locale `crashfix_done` (`id:ms,id:ms`,
+  validata: solo id noti di `crashes::STEP_IDS`, uno per passo, al massimo 300 caratteri). L'interfaccia (`src/lib/crashfix.ts`) conta gli arresti con data **successiva**
+  all'ultimo passo segnato e lo dice con tre stati: «è presto» (meno di 7 giorni), «nessun arresto da allora» (con l'avviso che non prova nulla) e «continuano».
+- Interfaccia: `components/CrashModal.tsx` (schede «Come risolvere» e «Cosa è successo»); il pulsante compare nel risultato «Arresti anomali» di Diagnosi, nelle voci di «Cosa fare»
+  con `basis` `hw_crashes` e nel controllo in Home, solo su Windows e sul PC locale.

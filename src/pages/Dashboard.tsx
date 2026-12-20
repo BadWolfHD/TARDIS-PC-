@@ -456,7 +456,7 @@ export function CheckModal({ check, onClose, onCrash }: { check: Check; onClose:
   const e = learnEntry(check.learn_id);
   const kind: Kind = check.status === "critical" ? "crit" : check.status === "warning" ? "warn" : check.status === "ok" ? "ok" : "na";
   return (
-    <Modal title={check.title} onClose={onClose} footer={<>{onCrash && <Btn variant="primary" onClick={onCrash}>Vedi cosa è successo</Btn>}{e && <Btn onClick={() => { window.location.hash = `#/learn/${e.id}`; onClose(); }}>Approfondisci in «Spiegazioni»</Btn>}</>}>
+    <Modal title={check.title} onClose={onClose} footer={<>{onCrash && <Btn variant="primary" onClick={onCrash}>Come risolvere</Btn>}{e && <Btn onClick={() => { window.location.hash = `#/learn/${e.id}`; onClose(); }}>Approfondisci in «Spiegazioni»</Btn>}</>}>
       <div className="row"><StatusBadge status={check.status} cls={check.class} /><Badge kind={kind === "na" ? "na" : "accent"}>{CLASS_LABEL[check.class]}</Badge>{check.penalty > 0 && <Badge kind="warn">−{num(check.penalty, 1)} punti</Badge>}</div>
       <p>{check.summary}</p>
       {check.evidence.length > 0 && <div><strong>Prove misurate</strong><ul className="mini-list">{check.evidence.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}

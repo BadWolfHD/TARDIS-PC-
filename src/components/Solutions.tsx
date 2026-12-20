@@ -1,10 +1,16 @@
 import { useState } from "react";
+import { useApp } from "../lib/store";
+import { SOL_KIND } from "../lib/verdict";
 import type { Solution } from "../lib/types";
+import { CrashModal } from "./CrashModal";
 
-export const SOL_KIND: Record<Solution["kind"], string> = { subito: "Subito", manutenzione: "Manutenzione", hardware: "Hardware" };
+export { SOL_KIND };
 
 function Row({ s }: { s: Solution }) {
   const [open, setOpen] = useState(false);
+  const [crash, setCrash] = useState(false);
+  const { info, isLocal } = useApp();
+  const crashGuide = s.basis.includes("hw_crashes") && !!info?.is_windows && isLocal;
   return (
     <li className={`sol ${s.severity}`}>
       <span className={`sol-tag ${s.kind}`}>{SOL_KIND[s.kind]}</span>
@@ -16,9 +22,11 @@ function Row({ s }: { s: Solution }) {
         )}
       </div>
       <div className="sol-act">
+        {crashGuide && <button className="btn primary sm" onClick={() => setCrash(true)}>Come risolvere</button>}
         {s.route && <a className="btn ghost sm" href={s.route}>{s.route_label ?? "Apri"}</a>}
         {s.details.length > 0 && <button className="chip" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Nascondi" : "Vedi le prove"}</button>}
       </div>
+      {crash && <CrashModal onClose={() => setCrash(false)} />}
     </li>
   );
 }

@@ -1,5 +1,8 @@
 import type { Kind } from "../components/ui";
-import type { CauseStatus, VerdictCause, VerdictKind } from "./types";
+import type { CauseStatus, Solution, VerdictCause, VerdictKind } from "./types";
+
+/** Il tipo di una soluzione, con il nome che vede l'utente. */
+export const SOL_KIND: Record<Solution["kind"], string> = { subito: "Subito", manutenzione: "Manutenzione", hardware: "Hardware" };
 
 // Un colore per esito: rosso = guasto, arancio = da controllare, blu = potenza, verde acqua = si sistema, verde = tutto bene.
 export const VERDICT_COLOR: Record<VerdictKind, string> = { fault: "#8c2234", mixed: "#8f4f0c", limit: "#1d4f91", fixable: "#0e6262", check: "#8f4f0c", fine: "#3f6b1f", unknown: "#3a3a46" };

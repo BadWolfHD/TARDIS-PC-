@@ -80,6 +80,21 @@ pub struct Core {
 fn s<'a>(a: &'a Value, k: &str) -> Result<&'a str> {
     a[k].as_str().ok_or_else(|| anyhow!("Parametro mancante: {k}"))
 }
+/// «id:ms,id:ms»: i passi della guida agli arresti anomali segnati come fatti, con la data in millisecondi. Solo id noti, uno per passo.
+fn crashfix_done_valid(v: &str) -> bool {
+    if v.is_empty() {
+        return true;
+    }
+    if v.len() > 300 {
+        return false;
+    }
+    let mut seen = std::collections::HashSet::new();
+    v.split(',').all(|it| match it.split_once(':') {
+        Some((id, ms)) => crate::crashes::STEP_IDS.contains(&id) && seen.insert(id) && (10..=14).contains(&ms.len()) && ms.bytes().all(|b| b.is_ascii_digit()),
+        None => false,
+    })
+}
+
 fn flag(a: &Value, k: &str) -> bool {
     a[k].as_bool().unwrap_or(false)
 }
@@ -626,6 +641,7 @@ impl Core {
                     "anim" => matches!(v, "vivid" | "calm"),
                     "monitor_window" => matches!(v, "300" | "900" | "3600" | "0"),
                     "steam_requirements_optin" | "learn_hints" | "tutorial_done" | "home_intro_dismissed" => matches!(v, "0" | "1"),
+                    "crashfix_done" => crashfix_done_valid(v),
                     "dashboard_sections" => v.len() <= 64 && v.split(',').all(|x| matches!(x, "improve" | "live" | "disks" | "procs" | "unavail" | "none")),
                     _ => false,
                 };
@@ -925,7 +941,8 @@ impl Core {
                 }
                 let days = a["days"].as_u64().unwrap_or(90).clamp(1, 365);
                 let v = self.ps.run_json(&scripts::CRASHES, Some(&json!({ "days": days })), Duration::from_secs(120))?;
-                let r = CrashReport::from_json(&v, now);
+                let mut r = CrashReport::from_json(&v, now);
+                r.plan = Some(crate::crashes::fix_plan(&r, self.is_admin));
                 self.st().crashes = Some(r.clone());
                 Ok(serde_json::to_value(r)?)
             }
@@ -1107,6 +1124,20 @@ mod tests {
         assert!(set("improve,improve,improve,improve,improve,improve,improve,improve,improve,improve").is_err());
         let s = core.dispatch("settings_get", &json!({})).unwrap();
         assert_eq!(s["dashboard_sections"], json!("none"));
+    }
+
+    #[test]
+    fn crash_guide_progress_is_stored_locally_and_only_for_known_steps() {
+        let d = tempfile::tempdir().unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        let set = |v: &str| core.dispatch("settings_set", &json!({"key": "crashfix_done", "value": v}));
+        assert!(set("updates:1797800000000,memory:1797800100000").is_ok());
+        assert!(set("").is_ok(), "si può azzerare");
+        assert!(set("evil:1797800000000").is_err(), "id sconosciuto");
+        assert!(set("updates:1797800000000,updates:1797800000001").is_err(), "un solo segno per passo");
+        assert!(set("updates:abc").is_err());
+        assert!(set("updates").is_err());
+        assert!(set(&"updates:1797800000000,".repeat(40)).is_err());
     }
 
     #[test]

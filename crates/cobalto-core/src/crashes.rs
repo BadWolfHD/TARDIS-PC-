@@ -38,7 +38,49 @@ pub struct CrashReport {
     pub summary: String,
     pub note: String,
     pub errors: Vec<(String, String)>,
+    /// Passi per risolvere, nell'ordine in cui conviene farli (calcolati dai dati sopra).
+    #[serde(default)]
+    pub plan: Option<FixPlan>,
 }
+
+/// Cosa il pulsante di un passo fa davvero: apre una pagina di Cobalto, una finestra di Windows o riavvia Cobalto da amministratore.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct FixAction {
+    /// "route" (pagina di Cobalto, `#/…`) | "setting" (strumento di Windows, id di `open_windows_setting`) | "elevate"
+    pub kind: String,
+    pub target: String,
+    pub label: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct FixStep {
+    pub id: String,
+    /// "subito" | "manutenzione" | "hardware"
+    pub kind: String,
+    pub title: String,
+    /// Perché è nell'elenco, con i numeri dei tuoi dati.
+    pub why: String,
+    pub how: Vec<String>,
+    pub caution: Option<String>,
+    pub action: Option<FixAction>,
+}
+
+/// Quante segnalazioni puntano a un'area. Un codice può indicare più aree: sono indizi, non una diagnosi.
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+pub struct Suspect {
+    pub area: String,
+    pub count: usize,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct FixPlan {
+    pub steps: Vec<FixStep>,
+    pub suspects: Vec<Suspect>,
+    pub caveat: String,
+}
+
+/// Gli id dei passi che l'utente può segnare come «fatti» (servono a validare l'impostazione salvata).
+pub const STEP_IDS: &[&str] = &["admin", "updates", "gpu_clean", "memory", "files", "disk", "heat", "power", "oc", "dump", "last"];
 
 /// (nome, significato, area probabile) dei codici più comuni.
 pub fn explain(code: u32) -> Option<(&'static str, &'static str, &'static str)> {
@@ -122,7 +164,7 @@ impl CrashReport {
             }
         }
         let days = v.get("days").and_then(|d| d.as_u64()).unwrap_or(90);
-        let mut r = CrashReport { scanned_ms: now_ms, days, bugchecks, power_losses, display_resets, minidumps, summary: String::new(), note: "Il codice indica la categoria del problema, non il componente colpevole: per il driver preciso serve analizzare il file di dump (per esempio con WinDbg). Cobalto non lo fa.".into(), errors };
+        let mut r = CrashReport { scanned_ms: now_ms, days, bugchecks, power_losses, display_resets, minidumps, summary: String::new(), note: "Il codice indica la categoria del problema, non il componente colpevole: per il driver preciso serve analizzare il file di dump (per esempio con WinDbg). Cobalto non lo fa.".into(), errors, plan: None };
         r.summary = r.make_summary();
         r
     }
@@ -159,6 +201,125 @@ impl CrashReport {
         }
         counts.into_iter().max_by_key(|(_, n)| *n)
     }
+}
+
+const A_VIDEO: &str = "Scheda video";
+const A_DRIVER: &str = "Driver";
+const A_RAM: &str = "Memoria (RAM)";
+const A_DISK: &str = "Disco";
+const A_HW: &str = "Alimentazione e hardware";
+const A_BIOS: &str = "BIOS";
+
+/// Le aree a cui punta il testo «area probabile» di un codice (può essere più d'una).
+fn areas_of(area: &str) -> Vec<&'static str> {
+    let mut v = Vec::new();
+    if area.contains("scheda video") || area.contains("driver video") {
+        v.push(A_VIDEO);
+    }
+    if area.replace("driver video", "").contains("driver") {
+        v.push(A_DRIVER);
+    }
+    if area.contains("RAM") {
+        v.push(A_RAM);
+    }
+    if area.contains("disco") || area.contains("SSD") || area.contains("archiviazione") {
+        v.push(A_DISK);
+    }
+    if area.contains("alimentazione") || area.contains("overclock") || area.contains("hardware") || area.contains("CPU") || area.contains("scheda madre") {
+        v.push(A_HW);
+    }
+    if area.contains("BIOS") {
+        v.push(A_BIOS);
+    }
+    v
+}
+
+/// Il piano per risolvere: passi dal più semplice e sicuro al più impegnativo. Cobalto non sa QUALE componente è colpevole:
+/// i passi sono scelti e ordinati dagli indizi dei dati (codici, riavvii improvvisi, reset del driver video), non da una diagnosi.
+pub fn fix_plan(r: &CrashReport, is_admin: bool) -> FixPlan {
+    let mut counts: Vec<(&'static str, usize)> = Vec::new();
+    let mut bump = |a: &'static str, n: usize| match counts.iter_mut().find(|(x, _)| *x == a) {
+        Some(c) => c.1 += n,
+        None => counts.push((a, n)),
+    };
+    for b in &r.bugchecks {
+        for a in areas_of(&b.area) {
+            bump(a, 1);
+        }
+    }
+    bump(A_VIDEO, r.display_resets.len());
+    bump(A_HW, r.power_losses.len());
+    let n = |a: &str| counts.iter().find(|(x, _)| *x == a).map(|c| c.1).unwrap_or(0);
+    let (video, driver, ram, disk, hw, bios) = (n(A_VIDEO), n(A_DRIVER), n(A_RAM), n(A_DISK), n(A_HW), n(A_BIOS));
+    let (bsod, power, tdr) = (r.bugchecks.len(), r.power_losses.len(), r.display_resets.len());
+    let mut suspects: Vec<Suspect> = counts.iter().filter(|(_, c)| *c > 0).map(|(a, c)| Suspect { area: (*a).to_string(), count: *c }).collect();
+    suspects.sort_by(|a, b| b.count.cmp(&a.count).then(a.area.cmp(&b.area)));
+    suspects.truncate(5);
+
+    let caveat = "Cobalto non può dire quale componente è il colpevole: i passi vanno dal più semplice e sicuro al più impegnativo, ordinati dagli indizi dei tuoi dati. Cambia una cosa alla volta e usa il PC qualche giorno tra un passo e l'altro: se ne cambi molte insieme, non saprai cosa ha funzionato.".to_string();
+    if bsod + power + tdr == 0 {
+        return FixPlan { steps: vec![], suspects, caveat: "Non ci sono arresti anomali da risolvere negli ultimi giorni letti.".into() };
+    }
+    let step = |id: &str, kind: &str, title: &str, why: String, how: &[&str], caution: Option<&str>, action: Option<FixAction>| FixStep { id: id.into(), kind: kind.into(), title: title.into(), why, how: how.iter().map(|x| x.to_string()).collect(), caution: caution.map(String::from), action };
+    let route = |t: &str, l: &str| Some(FixAction { kind: "route".into(), target: t.into(), label: l.into() });
+    let plural = |n: usize, one: &str, many: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {many}") };
+
+    // Prima i passi che valgono sempre (e costano poco); poi quelli specifici, ordinati dagli indizi; in fondo quelli per chi vuole andare a fondo.
+    let mut first: Vec<FixStep> = Vec::new();
+    if !is_admin {
+        first.push(step("admin", "subito", "Riavvia Cobalto come amministratore", "Senza i permessi di amministratore Windows non lascia leggere i contatori dei dischi e alcuni errori hardware: il quadro resta incompleto.".into(),
+            &["Premi il pulsante: Windows chiede conferma.", "Poi riapri questa guida: le letture mancanti compaiono da sole."], None,
+            Some(FixAction { kind: "elevate".into(), target: String::new(), label: "Riavvia come amministratore".into() })));
+    }
+    first.push(step("updates", "subito", "Aggiorna Windows e i driver", format!("Tra gli arresti letti ci sono {}: un aggiornamento è il primo tentativo, gratuito e di solito sicuro.", [(bsod > 0).then(|| plural(bsod, "schermata blu", "schermate blu")), (power > 0).then(|| plural(power, "riavvio improvviso", "riavvii improvvisi")), (tdr > 0).then(|| plural(tdr, "ripristino del driver video", "ripristini del driver video"))].into_iter().flatten().collect::<Vec<_>>().join(", ")),
+        &["Windows Update: installa anche gli aggiornamenti facoltativi dei driver.", "Scheda video, chipset e rete: scaricali solo dal sito ufficiale del produttore (Cobalto non scarica driver).", "BIOS: solo se il produttore indica una correzione per il tuo problema, e seguendo le precauzioni della pagina Aggiornamenti."], None, route("#/updates", "Apri Aggiornamenti")));
+
+    // (fit, ordine di base, passo): più indizi = prima; a parità, il più semplice prima.
+    let mut mid: Vec<(usize, usize, FixStep)> = Vec::new();
+    if video > 0 {
+        mid.push((video, 0, step("gpu_clean", "subito", "Reinstalla il driver video da zero", format!("{} puntano alla scheda video o al suo driver.", plural(video, "segnalazione", "segnalazioni")),
+            &["Scarica l'ultima versione dal sito del produttore (NVIDIA, AMD o Intel).", "Durante l'installazione scegli quella «pulita» (NVIDIA: «Esegui un'installazione pulita»; AMD: «Ripristino impostazioni di fabbrica»).", "Riavvia e usa il PC come al solito per qualche giorno.", "Se i problemi sono cominciati dopo un aggiornamento del driver, prova la versione precedente."], None, route("#/updates", "Apri Aggiornamenti"))));
+    }
+    if ram > 0 || bsod >= 2 {
+        mid.push((ram, 1, step("memory", "subito", "Prova la memoria con lo strumento di Windows", if ram > 0 { format!("{} indicano la memoria (RAM) tra le cause possibili.", plural(ram, "schermata blu", "schermate blu")) } else { format!("Con {bsod} schermate blu e cause non chiare, una RAM difettosa è possibile e la prova è gratuita.") },
+            &["Salva il lavoro: il PC si riavvia per fare la prova.", "Nella finestra scegli «Riavvia ora e verifica la presenza di problemi».", "Dura circa 10-20 minuti; l'esito compare dopo l'accesso a Windows, in una notifica.", "Se nel BIOS hai attivato XMP o EXPO, prova anche a disattivarlo per qualche giorno: è una causa frequente di instabilità."],
+            Some("Un esito «nessun problema» non esclude del tutto la RAM: la prova rapida di Windows non trova tutto."),
+            Some(FixAction { kind: "setting".into(), target: "memory_diagnostic".into(), label: "Avvia la prova della memoria".into() }))));
+    }
+    if bsod >= 1 {
+        mid.push((bsod.min(driver + disk), 2, step("files", "subito", "Controlla i file di sistema", format!("Con {} i file di Windows danneggiati sono una causa possibile; il controllo è in sola lettura.", plural(bsod, "schermata blu", "schermate blu")),
+            &["Apri «Controlli di Windows» ed esegui il controllo rapido dell'immagine e SFC.", "Se un controllo propone una riparazione, decidi tu se farla."], None, route("#/integrity", "Apri Controlli di Windows"))));
+    }
+    if disk > 0 {
+        mid.push((disk, 3, step("disk", "subito", "Controlla il disco e fai una copia dei dati", format!("{} puntano al disco o al suo controller.", plural(disk, "segnalazione", "segnalazioni")),
+            &["Fai prima una copia dei file importanti.", "Guarda lo stato dei dischi in Archiviazione: con Cobalto come amministratore compaiono usura ed errori.", "Se è un PC fisso, a PC spento e scollegato controlla che cavi e connettori del disco siano ben inseriti."], None, route("#/storage", "Apri Archiviazione"))));
+    }
+    if power + tdr + hw > 0 {
+        mid.push((power + tdr + hw, 4, step("heat", "manutenzione", "Controlla le temperature sotto sforzo", "Un PC che si surriscalda si spegne o si blocca di colpo per proteggersi.".to_string(),
+            &["Apri il Monitor e fai partire un gioco o un lavoro pesante: guarda la temperatura di processore e scheda video.", "Se sono alte, pulisci dalla polvere ventole e filtri e controlla che le ventole girino."], None, route("#/monitor", "Apri Monitor"))));
+    }
+    if power > 0 {
+        mid.push((power, 5, step("power", "hardware", "Controlla alimentazione e cavi", format!("{} senza schermata blu: il PC si è spento di colpo, e spesso dipende da alimentazione, calore o un blocco totale più che da un driver.", plural(power, "riavvio improvviso", "riavvii improvvisi")),
+            &["Per qualche giorno collega il PC direttamente alla presa a muro, senza ciabatta o prolunga di dubbia qualità.", "A PC spento e scollegato, controlla che i cavi di alimentazione della scheda madre e della scheda video siano ben inseriti.", "Prova a disattivare l'avvio rapido: Pannello di controllo → Opzioni risparmio energia → «Specifica cosa fare quando si preme il pulsante di alimentazione» → togli la spunta a «Attiva avvio rapido».", "Se hai un altro alimentatore di potenza adeguata, provarlo è la prova più chiara: se gli spegnimenti spariscono, l'alimentatore era con ogni probabilità la causa."],
+            Some("Non aprire l'alimentatore: dentro ci sono tensioni pericolose anche a PC spento. Cobalto non può sapere se l'avvio rapido c'entri: è una prova."), None)));
+    }
+    if hw > 0 || bios > 0 {
+        mid.push((hw.saturating_sub(power) + bios + power / 2, 6, step("oc", "subito", "Togli overclock, undervolt e profili di memoria per una prova", format!("{} (arresti improvvisi e codici hardware) sono compatibili con hardware o impostazioni spinte oltre i valori standard.", plural(hw + bios, "segnalazione", "segnalazioni")),
+            &["Entra nel BIOS (di solito Canc o F2 all'avvio).", "Scegli «Load Optimized Defaults» (o simile) e salva.", "Disattiva XMP/EXPO e ogni undervolt, anche quelli fatti con programmi in Windows.", "Usa il PC qualche giorno: se gli arresti spariscono, riattiva una cosa alla volta."], Some("Il nome delle voci cambia da scheda madre a scheda madre: se non sei sicuro, cerca il modello sul sito del produttore."), None)));
+    }
+    mid.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+
+    let mut last: Vec<FixStep> = Vec::new();
+    if !r.minidumps.is_empty() {
+        last.push(step("dump", "subito", "Fai leggere il file di dump (per chi se la sente)", format!("Windows ha salvato {} nel momento delle schermate blu: può indicare il driver colpevole, ma Cobalto non lo analizza.", plural(r.minidumps.len(), "file di dump", "file di dump")),
+            &["I file sono in C:\\Windows\\Minidump (servono i permessi di amministratore per aprirli).", "WinDbg, lo strumento gratuito di Microsoft (Microsoft Store), apre il file; il comando «!analyze -v» indica il modulo probabile.", "Oppure mandalo a un tecnico o a un forum di assistenza di cui ti fidi."],
+            Some("Un dump è piccolo e contiene soprattutto dati tecnici, ma può includere frammenti della memoria: condividilo solo con persone di cui ti fidi."), None));
+    }
+    last.push(step("last", "hardware", "Se dopo tutto continua", "Se gli arresti proseguono dopo i passi sopra, l'ipotesi hardware diventa più probabile.".to_string(),
+        &["Se hai più moduli di RAM, prova con uno alla volta.", "Prova un altro alimentatore o fai controllare il PC da un tecnico.", "Come ultima prova software, una reinstallazione pulita di Windows (dopo un backup) separa i problemi di software da quelli di hardware."], None, None));
+
+    let steps: Vec<FixStep> = first.into_iter().chain(mid.into_iter().map(|m| m.2)).chain(last).collect();
+    FixPlan { steps, suspects, caveat }
 }
 
 #[cfg(test)]
@@ -202,5 +363,85 @@ mod tests {
         assert_eq!(r.errors.len(), 1);
         let empty = CrashReport::from_json(&json!({"days": 30}), 1);
         assert!(empty.summary.contains("Nessun arresto anomalo"));
+    }
+
+    fn report(codes: &[&str], power: usize, tdr: usize, dumps: usize) -> CrashReport {
+        let v = json!({
+            "days": 90,
+            "bugchecks": codes.iter().enumerate().map(|(i, c)| json!({"ms": 1000 + i as i64, "code": c})).collect::<Vec<_>>(),
+            "kernel_power": (0..power).map(|i| json!({"ms": 10 + i as i64, "bugcheck": 0})).collect::<Vec<_>>(),
+            "display_resets": (0..tdr).map(|i| json!({"ms": 5 + i as i64})).collect::<Vec<_>>(),
+            "minidumps": (0..dumps).map(|i| json!({"name": format!("d{i}.dmp"), "size": 1, "ms": 1})).collect::<Vec<_>>()
+        });
+        CrashReport::from_json(&v, 1)
+    }
+
+    fn ids(p: &FixPlan) -> Vec<&str> {
+        p.steps.iter().map(|s| s.id.as_str()).collect()
+    }
+
+    #[test]
+    fn no_events_means_no_steps_and_no_invented_problem() {
+        let p = fix_plan(&report(&[], 0, 0, 0), true);
+        assert!(p.steps.is_empty());
+        assert!(p.caveat.contains("Non ci sono arresti"));
+    }
+
+    #[test]
+    fn many_sudden_restarts_lead_with_power_heat_and_defaults_not_with_drivers() {
+        // Il caso reale: 3 schermate blu e 20 riavvii improvvisi senza schermata blu.
+        let p = fix_plan(&report(&["0x0000001A", "0x00000124", "0x0000003B"], 20, 0, 3), false);
+        let order = ids(&p);
+        assert_eq!(&order[..2], &["admin", "updates"], "prima i passi che valgono sempre");
+        let pos = |id: &str| order.iter().position(|x| *x == id).unwrap();
+        assert!(pos("heat") < pos("memory") && pos("power") < pos("memory"), "con 20 riavvii improvvisi alimentazione e calore vengono prima della RAM: {order:?}");
+        assert!(pos("power") < pos("oc"), "i controlli semplici (presa, cavi) prima di entrare nel BIOS: {order:?}");
+        assert!(order.contains(&"oc") && order.contains(&"dump") && *order.last().unwrap() == "last");
+        assert!(!order.contains(&"gpu_clean") && !order.contains(&"disk"), "nessun indizio sulla scheda video o sul disco: nessun passo inventato");
+        assert!(p.steps.iter().all(|s| STEP_IDS.contains(&s.id.as_str())), "ogni id è tra quelli salvabili");
+    }
+
+    #[test]
+    fn video_resets_put_the_clean_driver_install_first_among_the_specific_steps() {
+        let p = fix_plan(&report(&["0x00000116"], 0, 4, 0), true);
+        let order = ids(&p);
+        assert_eq!(order[0], "updates", "amministratore: nessun passo «admin»");
+        assert_eq!(order[1], "gpu_clean");
+        assert!(!order.contains(&"power"), "nessun riavvio improvviso: niente guida sull'alimentatore");
+        assert!(!order.contains(&"dump"), "nessun dump trovato: niente passo sul dump");
+    }
+
+    #[test]
+    fn disk_codes_add_the_backup_step() {
+        let p = fix_plan(&report(&["0x0000007A", "0x0000007A"], 0, 0, 0), true);
+        let d = p.steps.iter().find(|s| s.id == "disk").expect("passo sul disco");
+        assert!(d.how[0].contains("copia"), "prima di tutto la copia dei dati");
+    }
+
+    #[test]
+    fn suspects_count_each_area_a_code_points_to_and_are_sorted() {
+        let p = fix_plan(&report(&["0x00000116", "0x00000116", "0x0000001E"], 0, 1, 0), true);
+        let top = &p.suspects[0];
+        assert_eq!(top.area, "Scheda video");
+        assert_eq!(top.count, 3, "due codici video + un ripristino del driver");
+        assert!(p.suspects.windows(2).all(|w| w[0].count >= w[1].count));
+        assert!(p.caveat.contains("non può dire quale componente"));
+    }
+
+    #[test]
+    fn actions_only_point_to_things_that_exist() {
+        let p = fix_plan(&report(&["0x0000007A", "0x00000116", "0x0000001A"], 2, 2, 1), false);
+        for s in &p.steps {
+            if let Some(a) = &s.action {
+                match a.kind.as_str() {
+                    "route" => assert!(["#/updates", "#/integrity", "#/storage", "#/monitor"].contains(&a.target.as_str()), "pagina sconosciuta: {}", a.target),
+                    "setting" => assert_eq!(a.target, "memory_diagnostic"),
+                    "elevate" => assert_eq!(s.id, "admin"),
+                    k => panic!("azione sconosciuta {k}"),
+                }
+                assert!(!a.label.is_empty());
+            }
+            assert!(!s.how.is_empty(), "ogni passo dice come si fa");
+        }
     }
 }

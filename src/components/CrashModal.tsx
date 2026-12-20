@@ -1,38 +1,117 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { call } from "../lib/api";
-import { dateTime } from "../lib/format";
-import { bytes } from "../lib/format";
-import { useAction } from "../lib/store";
-import type { CrashReport } from "../lib/types";
-import { Badge, Btn, ErrorBox, Loading, Modal, Notice } from "./ui";
-import { useEffect } from "react";
+import { dateTime, bytes } from "../lib/format";
+import { parseDone, serializeDone, sinceLastStep } from "../lib/crashfix";
+import { useAction, useApp } from "../lib/store";
+import { SOL_KIND } from "../lib/verdict";
+import type { CrashReport, FixStep } from "../lib/types";
+import { Badge, Btn, ErrorBox, Loading, Modal, Notice, Tabs } from "./ui";
 
-/** Dettaglio degli arresti anomali: codici di errore con il loro significato, riavvii imprevisti e file di dump. */
+
+type Tab = "fix" | "what";
+
+/** Arresti anomali: i passi per risolvere (dal più semplice) e il dettaglio di cosa è successo. */
 export function CrashModal({ onClose }: { onClose: () => void }) {
+  const { info } = useApp();
   const [r, setR] = useState<CrashReport | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState<Record<string, number>>({});
+  const [tab, setTab] = useState<Tab>("fix");
   const { busy, run } = useAction();
   const load = () => { setErr(null); call<CrashReport>("crashes_scan", { days: 90 }).then(setR).catch((e) => setErr(e instanceof Error ? e.message : String(e))); };
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { call<Record<string, string>>("settings_get", {}).then((s) => setDone(parseDone(s.crashfix_done))).catch(() => undefined); }, []);
+
+  const mark = (id: string) => run(`done:${id}`, async () => {
+    const next = { ...done };
+    if (next[id]) delete next[id]; else next[id] = Date.now();
+    await call("settings_set", { key: "crashfix_done", value: serializeDone(next) });
+    setDone(next);
+  });
+  const act = (s: FixStep) => {
+    const a = s.action;
+    if (!a) return null;
+    if (a.kind === "route") return <a className="btn primary sm" href={a.target} onClick={onClose}>{a.label}</a>;
+    if (a.kind === "setting") return <Btn small variant="primary" busy={busy === `a:${s.id}`} onClick={() => void run(`a:${s.id}`, () => call("open_windows_setting", { id: a.target }), "Si è aperto lo strumento di Windows.")}>{a.label}</Btn>;
+    return <Btn small variant="primary" busy={busy === `a:${s.id}`} onClick={() => void run(`a:${s.id}`, () => call("restart_elevated", {}), "Conferma la richiesta di Windows, poi riapri qui la guida.")}>{a.label}</Btn>;
+  };
+  const since = r ? sinceLastStep(r, done, Date.now()) : null;
+  const plan = r?.plan;
+  const anyEvents = !!r && r.bugchecks.length + r.power_losses.length + r.display_resets.length > 0;
+
   return (
-    <Modal title="Arresti anomali: cosa è successo" wide onClose={onClose} footer={<><Btn onClick={() => run("again", async () => load())} busy={busy === "again"}>Rileggi</Btn><Btn variant="primary" onClick={onClose}>Chiudi</Btn></>}>
+    <Modal title="Arresti anomali" wide onClose={onClose} footer={<><Btn onClick={() => run("again", async () => load())} busy={busy === "again"}>Rileggi</Btn><Btn variant="primary" onClick={onClose}>Chiudi</Btn></>}>
       {err ? <ErrorBox error={err} onRetry={load} /> : !r ? <Loading label="Leggo il registro eventi di Windows (ultimi 90 giorni)…" /> : (
         <div style={{ display: "grid", gap: 12 }}>
-          <Notice kind={r.bugchecks.length + r.power_losses.length === 0 ? "ok" : "warn"} title="Riepilogo">{r.summary}</Notice>
-          {r.bugchecks.length > 0 && (
-            <div>
-              <strong>Schermate blu (BSOD)</strong>
-              <table className="t"><thead><tr><th>Quando</th><th>Codice</th><th>Significato</th></tr></thead>
-                <tbody>{r.bugchecks.map((b, i) => (
-                  <tr key={i}><td>{dateTime(b.ms)}</td><td className="mono">{b.code}{b.name && <div className="faint sm">{b.name}</div>}</td><td>{b.meaning || <span className="dim">Codice non in elenco: cercalo su Microsoft.</span>}{b.area && <div><Badge kind="info">area probabile: {b.area}</Badge></div>}</td></tr>
-                ))}</tbody></table>
+          <Notice kind={anyEvents ? "warn" : "ok"} title="Riepilogo">{r.summary}</Notice>
+          <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "fix", label: "Come risolvere" }, { id: "what", label: "Cosa è successo" }]} />
+
+          {tab === "fix" && (
+            <div className="cfix">
+              {!plan || plan.steps.length === 0 ? <p className="dim">{plan?.caveat ?? "Nessun passo da proporre."}</p> : (
+                <>
+                  {plan.suspects.length > 0 && (
+                    <div>
+                      <strong>Cosa indicano i tuoi dati</strong>
+                      <div className="row" style={{ flexWrap: "wrap", gap: 6, marginTop: 6 }}>
+                        {plan.suspects.map((s) => <Badge key={s.area} kind="info">{s.area}: {s.count}</Badge>)}
+                      </div>
+                      <p className="faint sm">Un codice può puntare a più aree: sono indizi, non una diagnosi.</p>
+                    </div>
+                  )}
+                  <p className="dim sm">{plan.caveat}</p>
+                  <ol className="plain cfix-list">
+                    {plan.steps.map((s, i) => {
+                      const d = done[s.id];
+                      return (
+                        <li key={s.id} className={`cfix-step ${d ? "done" : ""}`}>
+                          <span className="cfix-n" aria-hidden>{d ? "✓" : i + 1}</span>
+                          <div className="cfix-body">
+                            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}><strong>{s.title}</strong><span className={`sol-tag ${s.kind}`}>{SOL_KIND[s.kind]}</span></div>
+                            <p className="dim sm">{s.why}</p>
+                            <ul className="sm cfix-how">{s.how.map((h, k) => <li key={k}>{h}</li>)}</ul>
+                            {s.caution && <p className="faint sm">{s.caution}</p>}
+                            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+                              {act(s)}
+                              <Btn small busy={busy === `done:${s.id}`} onClick={() => void mark(s.id)}>{d ? `Fatto il ${dateTime(d)} · annulla` : "L'ho fatto"}</Btn>
+                            </div>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  {since && (
+                    <Notice kind={since.state === "again" ? "warn" : since.state === "quiet" ? "ok" : "info"} title={`Da quando hai segnato l'ultimo passo (${dateTime(since.since)})`}>
+                      {since.count === 0 ? "Nessun arresto registrato" : `${since.count} ${since.count === 1 ? "arresto registrato" : "arresti registrati"}`} in {since.days === 0 ? "meno di un giorno" : since.days === 1 ? "1 giorno" : `${since.days} giorni`}.{" "}
+                      {since.state === "early" && "È presto per dire se è servito: servono almeno una o due settimane di uso normale."}
+                      {since.state === "quiet" && "È un buon segno, ma non prova che il problema sia risolto: un PC che si riavvia di rado può restare stabile per caso."}
+                      {since.state === "again" && "Gli arresti sono continuati: passa al passo successivo."}
+                    </Notice>
+                  )}
+                </>
+              )}
             </div>
           )}
-          {r.power_losses.length > 0 && <div><strong>Riavvii senza schermata blu ({r.power_losses.length})</strong><p className="dim sm" style={{ margin: "4px 0" }}>Il PC si è spento o riavviato di colpo: alimentazione, blocco totale o reset forzato. Date: {r.power_losses.slice(0, 8).map((m) => dateTime(m)).join(" · ")}{r.power_losses.length > 8 ? " …" : ""}</p></div>}
-          {r.display_resets.length > 0 && <div><strong>Reset del driver video ({r.display_resets.length})</strong><p className="dim sm" style={{ margin: "4px 0" }}>Il driver della scheda video ha smesso di rispondere ed è stato riavviato da Windows. Date: {r.display_resets.slice(0, 8).map((m) => dateTime(m)).join(" · ")}{r.display_resets.length > 8 ? " …" : ""}</p></div>}
-          {r.minidumps.length > 0 && <div><strong>File di dump salvati da Windows</strong><ul className="mini-list">{r.minidumps.slice(0, 10).map((d) => <li key={d.name} className="mono">{d.name} · {bytes(d.size)}{d.ms ? ` · ${dateTime(d.ms)}` : ""}</li>)}</ul></div>}
-          <p className="dim sm">{r.note}</p>
-          {r.errors.length > 0 && <p className="faint sm">Letture non riuscite: {r.errors.map(([k, v]) => `${k} (${v})`).join("; ")}</p>}
+
+          {tab === "what" && (
+            <>
+              {r.bugchecks.length > 0 && (
+                <div>
+                  <strong>Schermate blu (BSOD)</strong>
+                  <table className="t"><thead><tr><th>Quando</th><th>Codice</th><th>Significato</th></tr></thead>
+                    <tbody>{r.bugchecks.map((b, i) => (
+                      <tr key={i}><td>{dateTime(b.ms)}</td><td className="mono">{b.code}{b.name && <div className="faint sm">{b.name}</div>}</td><td>{b.meaning || <span className="dim">Codice non in elenco: cercalo su Microsoft.</span>}{b.area && <div><Badge kind="info">area probabile: {b.area}</Badge></div>}</td></tr>
+                    ))}</tbody></table>
+                </div>
+              )}
+              {r.power_losses.length > 0 && <div><strong>Riavvii senza schermata blu ({r.power_losses.length})</strong><p className="dim sm" style={{ margin: "4px 0" }}>Il PC si è spento o riavviato di colpo: alimentazione, blocco totale o reset forzato. Date: {r.power_losses.slice(0, 8).map((m) => dateTime(m)).join(" · ")}{r.power_losses.length > 8 ? " …" : ""}</p></div>}
+              {r.display_resets.length > 0 && <div><strong>Reset del driver video ({r.display_resets.length})</strong><p className="dim sm" style={{ margin: "4px 0" }}>Il driver della scheda video ha smesso di rispondere ed è stato riavviato da Windows. Date: {r.display_resets.slice(0, 8).map((m) => dateTime(m)).join(" · ")}{r.display_resets.length > 8 ? " …" : ""}</p></div>}
+              {r.minidumps.length > 0 && <div><strong>File di dump salvati da Windows</strong><ul className="mini-list">{r.minidumps.slice(0, 10).map((d) => <li key={d.name} className="mono">{d.name} · {bytes(d.size)}{d.ms ? ` · ${dateTime(d.ms)}` : ""}</li>)}</ul></div>}
+              <p className="dim sm">{r.note}</p>
+              {r.errors.length > 0 && <p className="faint sm">Letture non riuscite: {r.errors.map(([k, v]) => `${k} (${v})`).join("; ")}</p>}
+              {!info?.is_admin && <p className="faint sm">Cobalto non è avviato come amministratore: alcune letture (dump, errori hardware) possono mancare.</p>}
+            </>
+          )}
         </div>
       )}
     </Modal>

@@ -1,16 +1,20 @@
 import { useState } from "react";
+import { CrashModal } from "../components/CrashModal";
 import { Hero, ShelfHead } from "../components/Shelf";
 import { SolutionList } from "../components/Solutions";
 import { Badge, ErrorBox, Loading, Notice } from "../components/ui";
 import { call } from "../lib/api";
 import { dateTime, duration } from "../lib/format";
-import { useAction, useCall } from "../lib/store";
+import { useAction, useApp, useCall } from "../lib/store";
 import { causeKind, CAUSE_STATUS_LABEL, VERDICT_COLOR } from "../lib/verdict";
 import type { Verdict, VerdictCause, VerdictComponent, VerdictFinding } from "../lib/types";
 
 const KIND_LABEL: Record<VerdictComponent["kind"], string> = { cpu: "Processore", gpu: "Scheda video", ram: "Memoria", disk: "Disco", board: "Scheda madre" };
 
 function FindingRow({ f }: { f: VerdictFinding }) {
+  const [crash, setCrash] = useState(false);
+  const { info, isLocal } = useApp();
+  const crashGuide = f.id === "hw_crashes" && !!info?.is_windows && isLocal;
   return (
     <li className="finding">
       <div className="finding-head">
@@ -27,6 +31,8 @@ function FindingRow({ f }: { f: VerdictFinding }) {
       {f.todo.length > 0 && (
         <p className="sm"><b>Cosa fare:</b> {f.todo.join(" ")}</p>
       )}
+      {crashGuide && <div><button className="btn primary sm" onClick={() => setCrash(true)}>Come risolvere, passo per passo</button></div>}
+      {crash && <CrashModal onClose={() => setCrash(false)} />}
     </li>
   );
 }

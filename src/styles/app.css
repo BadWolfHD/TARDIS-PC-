@@ -842,3 +842,14 @@ kbd { font: inherit; font-size: 12px; font-weight: 600; padding: 1px 7px; border
 [data-anim="vivid"] .tidy-row.leaving { animation: slide-away .4s var(--ease) both; pointer-events: none; }
 [data-motion="skip"] *, [data-motion="skip"] *::before, [data-motion="skip"] *::after { animation-duration: .001ms !important; animation-delay: 0s !important; transition-duration: .001ms !important; }
 @media (prefers-reduced-motion: reduce) { .status-ring .arc, .ring-arc, .tidy-row.leaving { animation: none !important; transition: none !important; } }
+
+/* Guida «Come risolvere» agli arresti anomali */
+.cfix-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.cfix-step { display: grid; grid-template-columns: 34px 1fr; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--bg-1); border: 1px solid var(--border); }
+.cfix-step.done { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); background: color-mix(in srgb, var(--ok) 6%, var(--bg-1)); }
+.cfix-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--accent-soft); color: var(--accent-2); }
+.cfix-step.done .cfix-n { background: color-mix(in srgb, var(--ok) 20%, transparent); color: var(--ok); }
+.cfix-body { display: grid; gap: 6px; min-width: 0; }
+.cfix-how { margin: 0; padding-left: 18px; list-style: disc; display: grid; gap: 3px; }
+.cfix-how li { padding-left: 2px; }
+.cfix-step .sol-tag { margin-top: 0; }

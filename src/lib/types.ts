@@ -144,7 +144,10 @@ export interface CleanRun { results: CleanItemResult[]; freed_bytes: number; fai
 export interface CleanGame { id: string; name: string; install_dir: string; launcher: string; custom: boolean; usable: boolean; running: boolean; tuned: boolean }
 export interface CleanGameScan { game: { id: string; name: string; install_dir: string }; entries: CleanEntry[]; running: string | null }
 export interface Bugcheck { ms: number | null; code: string; params: string[]; name: string; meaning: string; area: string; dump: string }
-export interface CrashReport { scanned_ms: number; days: number; bugchecks: Bugcheck[]; power_losses: number[]; display_resets: number[]; minidumps: { name: string; size: number; ms: number | null }[]; summary: string; note: string; errors: [string, string][] }
+export interface FixAction { kind: "route" | "setting" | "elevate"; target: string; label: string }
+export interface FixStep { id: string; kind: "subito" | "manutenzione" | "hardware"; title: string; why: string; how: string[]; caution: string | null; action: FixAction | null }
+export interface FixPlan { steps: FixStep[]; suspects: { area: string; count: number }[]; caveat: string }
+export interface CrashReport { scanned_ms: number; days: number; bugchecks: Bugcheck[]; power_losses: number[]; display_resets: number[]; minidumps: { name: string; size: number; ms: number | null }[]; summary: string; note: string; errors: [string, string][]; plan?: FixPlan | null }
 export interface TuneItem { id: string; title: string; state: "ok" | "suggest" | "info" | "unavailable"; summary: string; evidence: string[]; steps: string[]; setting: string | null }
 
 // ───────── impostazioni consigliate per gioco ─────────
