@@ -1112,16 +1112,20 @@ mod tests {
         let e = core.dispatch("integrity_start", &json!({"op": "sfc_repair", "confirmed": true})).unwrap_err().to_string();
         assert!(e.contains("Prima fai il controllo"), "{e}");
         assert!(core.dispatch("integrity_start", &json!({"op": "format_c", "confirmed": true})).is_err());
-        // Un controllo in sola lettura, senza Windows, dice perché non parte.
-        let e = core.dispatch("integrity_start", &json!({"op": "sfc"})).unwrap_err().to_string();
-        assert!(e.contains("solo su Windows"), "{e}");
-        // Dopo un controllo che ha proposto la riparazione, la riparazione diventa possibile (ma serve ancora Windows).
-        core.db.cache_set("integrity:sfc", &json!({"op":"sfc","state":"unknown","repair":"sfc_repair"}).to_string()).unwrap();
-        let e = core.dispatch("integrity_start", &json!({"op": "sfc_repair", "confirmed": true})).unwrap_err().to_string();
-        assert!(e.contains("solo su Windows"), "{e}");
-        // La batteria: senza Windows non si inventa nulla.
-        let b = core.dispatch("battery_get", &json!({})).unwrap();
-        assert_eq!(b["available"], json!(false));
+        // Il resto vale solo dove PowerShell non c'è: su Windows (come in CI, dove si è amministratori) questi comandi
+        // lancerebbero davvero DISM, SFC o chkdsk sul computer che esegue i test, e un test non deve farlo.
+        if !core.ps.available() {
+            // Un controllo in sola lettura, senza Windows, dice perché non parte.
+            let e = core.dispatch("integrity_start", &json!({"op": "sfc"})).unwrap_err().to_string();
+            assert!(e.contains("solo su Windows"), "{e}");
+            // Dopo un controllo che ha proposto la riparazione, la riparazione diventa possibile (ma serve ancora Windows).
+            core.db.cache_set("integrity:sfc", &json!({"op":"sfc","state":"unknown","repair":"sfc_repair"}).to_string()).unwrap();
+            let e = core.dispatch("integrity_start", &json!({"op": "sfc_repair", "confirmed": true})).unwrap_err().to_string();
+            assert!(e.contains("solo su Windows"), "{e}");
+            // La batteria: senza Windows non si inventa nulla.
+            let b = core.dispatch("battery_get", &json!({})).unwrap();
+            assert_eq!(b["available"], json!(false));
+        }
     }
 
     #[test]
@@ -1135,10 +1139,12 @@ mod tests {
         let e = core.dispatch("tidy_trash", &json!({"ids": ["f1"], "confirmed": true})).unwrap_err().to_string();
         assert!(e.contains("non presente"), "{e}");
         assert!(core.dispatch("tidy_trash", &json!({"ids": [], "confirmed": true})).is_err());
-        // Senza Windows i programmi pesanti non si inventano.
-        let x = core.dispatch("tidy_extras", &json!({})).unwrap();
-        assert_eq!(x["apps_available"], json!(false));
-        assert!(x["hidden"].as_array().unwrap().is_empty());
+        // Senza Windows i programmi pesanti non si inventano (su Windows la risposta dipende dal PC e non si controlla qui).
+        if !core.ps.available() {
+            let x = core.dispatch("tidy_extras", &json!({})).unwrap();
+            assert_eq!(x["apps_available"], json!(false));
+            assert!(x["hidden"].as_array().unwrap().is_empty());
+        }
         // Le guide di cura sono dati veri e il desktop non vede quella della batteria.
         let g = core.dispatch("care_guides", &json!({})).unwrap();
         assert!(g.as_array().unwrap().len() >= 7);
