@@ -9,14 +9,17 @@ const ASK = "Nessuna modifica parte senza la tua conferma.";
 export const HELP: Record<string, HelpPage> = {
   dashboard: {
     title: "Home",
-    intro: "Riassume la salute del PC con un voto da 0 a 100 e dice cosa fare ora.",
+    intro: "Dice cosa va e cosa no nel PC, con un voto da 0 a 100, e ti fa sistemare da qui le cose sicure.",
     items: [
-      { label: "Scheda grande in alto", text: "Mostra un gioco ancora da ottimizzare oppure lo stato di salute. «Ottimizza per questo PC» apre la finestra del gioco: non cambia nulla finché non confermi lì." },
+      { label: "Controlla il PC", text: "Rilegge hardware, dischi e impostazioni e cerca cosa si può sistemare. Ogni passo si spunta solo quando è davvero finito; se uno non riesce, lo dice. Non cambia nulla nel sistema." },
       { label: "Voto nel tondo", text: "Toccalo per vedere il punteggio diviso per categoria e come viene calcolato. Se mancano dati il voto non viene inventato." },
-      { label: "Cosa fare ora", text: "Le azioni consigliate, dalla più importante. Ogni riga ha un pulsante che apre la pagina giusta; da lì scegli tu se procedere." },
+      { label: "Cosa non va", text: "Problemi misurati e consigli, dal più importante. «Sistema» apre una finestra che mostra cosa cambia: parte solo se confermi e salva com'era prima. Dove da software non c'è un rimedio sicuro (un disco che si consuma, per dire) Cobalto lo spiega e non mette un pulsante." },
+      { label: "Sistema N cose", text: "Compare quando ci sono almeno due interventi sicuri e annullabili. Mostra l'elenco, chiede conferma e li applica uno alla volta, dicendo l'esito di ognuno." },
+      { label: "Cosa va bene", text: "I controlli misurati e a posto. Toccane uno per vedere le prove." },
+      { label: "Dati dal vivo", text: "CPU, RAM, scheda video, temperature, dischi e programmi più attivi: sono solo letture. Quanti ne vedi lo scegli con «Personalizza»." },
+      { label: "Perché il PC laggia?", text: "Apre la Diagnosi: guasto, limite dell'hardware o qualcosa da sistemare, con le prove misurate." },
       { label: "Aggiorna dati", text: "Rilegge le misure del PC. Non cambia nulla nel sistema." },
       { label: "Salva questa analisi", text: "Salva una fotografia dello stato attuale nello storico, solo su questo PC." },
-      { label: "Personalizza", text: "Scegli quali sezioni mostrare nella Home." },
     ],
   },
   diagnosis: {
@@ -195,7 +198,7 @@ export const HELP: Record<string, HelpPage> = {
     title: "Impostazioni",
     intro: "Aspetto, punteggio, dispositivi, sensori e privacy.",
     items: [
-      { label: "Generale", text: "Tema chiaro o scuro, suggerimenti «?», tutorial e dove stanno i dati." },
+      { label: "Generale", text: "Tema chiaro o scuro, animazioni vivaci o sobrie, suggerimenti «?», tutorial e dove stanno i dati." },
       { label: "Punteggio", text: "Pesi e soglie del voto di salute. Puoi tornare ai valori predefiniti." },
       { label: "Dispositivi", text: "Importa il pacchetto .cobalto di un altro PC per guardarlo qui in sola lettura." },
       { label: "Sensori", text: "Stato delle fonti di temperatura e dei sensori avanzati." },
@@ -205,7 +208,7 @@ export const HELP: Record<string, HelpPage> = {
   default: {
     title: "Cobalto",
     intro: "Spiega cosa succede nel PC e cosa si può fare, senza modificare nulla senza la tua conferma.",
-    items: [{ label: "Barra in alto", text: "Home, Diagnosi, Giochi, NVIDIA, Il mio PC e Altro." }],
+    items: [{ label: "Barra in alto", text: "Home, Giochi, Il mio PC e Altro. La Diagnosi si apre dalla Home, NVIDIA dai Giochi." }],
   },
 };
 
@@ -221,7 +224,7 @@ export interface TutorialStep { title: string; text: string; icon: string }
 /** Le schermate del tutorial iniziale. */
 export const TUTORIAL: TutorialStep[] = [
   { icon: "logo", title: "Benvenuto in Cobalto", text: "Capisce cosa rallenta il tuo PC e ti dice cosa fare. Tutto resta su questo PC: nulla viene inviato a nessuno." },
-  { icon: "diagnosis", title: "Home e Diagnosi", text: "La Home dà un voto alla salute del PC e le cose da fare. La Diagnosi dice perché i giochi laggano: guasto, limite dell'hardware o qualcosa da sistemare. Solo con prove misurate: se non può misurare, lo dice." },
+  { icon: "diagnosis", title: "Home e Diagnosi", text: "La Home controlla il PC, dice cosa va e cosa no e ti fa sistemare da lì le cose sicure, sempre con la tua conferma. La Diagnosi, che si apre dalla Home, dice perché i giochi laggano: guasto, limite dell'hardware o qualcosa da sistemare. Solo con prove misurate: se non può misurare, lo dice." },
   { icon: "games", title: "Giochi e NVIDIA", text: "«Ottimizza per questo PC» ti mostra cosa cambierebbe e aspetta la tua conferma. «Ripristina com'era prima» riporta il gioco a com'era prima di Cobalto. NVIDIA spiega cosa sa fare la tua scheda." },
   { icon: "pc", title: "Il mio PC", text: "Hardware, dischi e pulizia, aggiornamenti e manutenzione. Cobalto non scarica driver e non aggiorna il BIOS: ti indica dove cercarli. In Manutenzione segni tu quando pulisci o fai un backup." },
   { icon: "help", title: "Decidi tu", text: "Nulla cambia senza la tua conferma e, dove si può, c'è il ripristino (la pulizia dei file invece non si annulla, e lo dice prima). In alto trovi il «?»: spiega ogni pagina e ogni pulsante. Si naviga anche con le frecce, Invio per aprire ed Esc per tornare." },

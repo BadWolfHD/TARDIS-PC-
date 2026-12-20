@@ -588,6 +588,7 @@ impl Core {
                 let (k, v) = (s(a, "key")?, s(a, "value")?);
                 let ok = match k {
                     "theme" => matches!(v, "dark" | "light"),
+                    "anim" => matches!(v, "vivid" | "calm"),
                     "monitor_window" => matches!(v, "300" | "900" | "3600" | "0"),
                     "steam_requirements_optin" | "learn_hints" | "tutorial_done" => matches!(v, "0" | "1"),
                     "dashboard_sections" => v.len() <= 64 && v.split(',').all(|x| matches!(x, "improve" | "live" | "disks" | "procs" | "unavail" | "none")),
@@ -1289,6 +1290,10 @@ mod tests {
         // impostazioni: solo chiavi note
         assert!(core.dispatch("settings_set", &json!({ "key": "theme", "value": "light" })).is_ok());
         assert!(core.dispatch("settings_set", &json!({ "key": "evil", "value": "1" })).is_err());
+        // Intensità delle animazioni: solo i due valori previsti.
+        assert!(core.dispatch("settings_set", &json!({ "key": "anim", "value": "calm" })).is_ok());
+        assert!(core.dispatch("settings_set", &json!({ "key": "anim", "value": "turbo" })).is_err());
+        assert_eq!(core.dispatch("settings_get", &json!({})).unwrap()["anim"], "calm");
         // Il tutorial iniziale si segna come visto con "1"; qualunque altro valore è rifiutato.
         assert!(core.dispatch("settings_set", &json!({ "key": "tutorial_done", "value": "1" })).is_ok());
         assert!(core.dispatch("settings_set", &json!({ "key": "tutorial_done", "value": "si" })).is_err());

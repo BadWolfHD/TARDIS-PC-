@@ -28,7 +28,9 @@ const pages: Record<string, LazyExoticComponent<ComponentType<{ param: string }>
 };
 
 // Dove torna la freccia «‹» in alto nelle sezioni che stanno dentro una pagina a riquadri.
-const PARENT: Partial<Record<TabId, string>> = { diagnosis: "Diagnosi", games: "Giochi", pc: "Il mio PC", more: "Altro" };
+const PARENT: Partial<Record<TabId, string>> = { dashboard: "Home", diagnosis: "Diagnosi", games: "Giochi", pc: "Il mio PC", more: "Altro" };
+// «Prestazioni di gioco» sta sotto Diagnosi, che a sua volta sta nella Home: la barra in alto illumina la Home.
+const BAR_TAB: Partial<Record<TabId, TabId>> = { diagnosis: "dashboard" };
 
 export function App() {
   const { info, infoError, devices, deviceId, setDeviceId, device, isLocal, refreshInfo, tutorialOpen } = useApp();
@@ -40,7 +42,7 @@ export function App() {
   const hub = page === "pc" || page === "more" ? page : null;
   const nav = hub ? null : NAV.find((n) => n.id === page) ?? NAV[0];
   const pageId = hub ?? nav!.id;
-  const activeTab: TabId = hub ?? nav!.tab;
+  const activeTab: TabId = BAR_TAB[hub ?? nav!.tab] ?? hub ?? nav!.tab;
   const Page = pages[pageId];
   const parent = nav && nav.id !== nav.tab ? PARENT[nav.tab] : undefined;
 

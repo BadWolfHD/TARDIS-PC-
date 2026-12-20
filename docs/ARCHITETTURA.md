@@ -118,9 +118,11 @@ Ripiego su `%LOCALAPPDATA%\Cobalto` (e report in Documenti) quando l'eseguibile 
 - Interfaccia: `src/pages/Games.tsx` (elenco e pagina del gioco con i due tasti), `src/components/GameSheets.tsx` (finestre
   «Ottimizza» e «Ripristina»), `src/components/GameTune.tsx` (schede di dettaglio), `src/components/NvTech.tsx` e `src/pages/Nvidia.tsx`.
   Stile Apple in `styles/tokens.css` + `styles/app.css`; `Notice fold` mette le spiegazioni lunghe dietro un titolo.
-- Hub (stile Apple TV): `src/nav.tsx` definisce le sei schede della barra in alto (`TABS`: Home, Diagnosi, Giochi, NVIDIA, Il mio PC, Altro) e
+- Hub (stile Apple TV): `src/nav.tsx` definisce le quattro schede della barra in alto (`TABS`: Home, Giochi, Il mio PC, Altro; Diagnosi appartiene alla Home, NVIDIA ai Giochi) e
   a quale scheda appartiene ogni pagina; `src/App.tsx` disegna barra, selettore PC e briciola «‹ …»; `src/pages/Hub.tsx` sono le pagine a
-  riquadri «Il mio PC» e «Altro»; `src/components/Shelf.tsx` ha gli elementi condivisi (`Hero`, `Poster`, colore stabile per gioco calcolato
+  riquadri «Il mio PC» e «Altro»; `src/components/StatusHero.tsx` è la scheda «Stato del PC» della Home (anello, passi del controllo con stato
+  vero per ognuno); `src/components/FixAll.tsx` + `src/lib/bulk.ts` sono «Sistema N cose» (solo livelli A/B, annullabili, senza permessi che mancano);
+  l'intensità delle animazioni è `anim` (`vivid`/`calm`, impostazione salvata, attributo `data-anim` sull'elemento radice); `src/components/Shelf.tsx` ha gli elementi condivisi (`Hero`, `Poster`, colore stabile per gioco calcolato
   dal nome, stato «Ottimizzato / Da ottimizzare / Aperto ora»). Percorso `#/games/<id>/ottimizza` apre la finestra «Ottimizza» senza
   applicare nulla da sola. Nessun comando nuovo del nucleo: l'hub legge gli stessi dati di prima.
 

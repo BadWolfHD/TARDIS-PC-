@@ -25,11 +25,12 @@ export default function Settings() {
 }
 
 function General() {
-  const { theme, setTheme, hints, setHints, info, openTutorial } = useApp();
+  const { theme, setTheme, anim, setAnim, hints, setHints, info, openTutorial } = useApp();
   return (
     <div className="grid g2">
       <Card title="Aspetto">
         <label className="field">Tema<select value={theme} onChange={(e) => setTheme(e.target.value as "dark" | "light")}><option value="dark">Scuro (predefinito)</option><option value="light">Chiaro</option></select></label>
+        <label className="field" style={{ marginTop: 14 }}>Animazioni<select value={anim} onChange={(e) => setAnim(e.target.value as "vivid" | "calm")}><option value="vivid">Vivaci (predefinite)</option><option value="calm">Sobrie</option></select><span className="dim sm">Se in Windows hai attivato «Riduci animazioni», qui restano comunque quasi ferme.</span></label>
         <label className="switch" style={{ marginTop: 14 }}><input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /><span>Mostra i suggerimenti «?» accanto ai valori<br /><span className="dim sm">Spiegano in italiano cosa significa ogni misura (Learn Mode).</span></span></label>
       </Card>
       <Card title="Tutorial e aiuto">

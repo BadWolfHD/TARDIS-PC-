@@ -9,21 +9,19 @@ const I = (d: string): ReactNode => (
 export type TabId = "dashboard" | "diagnosis" | "games" | "nvidia" | "pc" | "more";
 export interface NavItem { id: string; label: string; icon: ReactNode; tab: TabId; blurb: string; localOnly?: boolean; /** Raggiungibile da un link ma senza riquadro nella pagina «Il mio PC». */ hidden?: boolean }
 
-/** Le sei voci della barra in alto. «Il mio PC» e «Altro» aprono una pagina a riquadri. */
+/** Le quattro voci della barra in alto. «Il mio PC» e «Altro» aprono una pagina a riquadri. Diagnosi sta nella Home, NVIDIA nei Giochi. */
 export const TABS: { id: TabId; label: string; blurb: string }[] = [
-  { id: "dashboard", label: "Home", blurb: "Salute del PC e cosa fare ora" },
-  { id: "diagnosis", label: "Diagnosi", blurb: "Perché i giochi laggano: guasto, limite o rimedio" },
+  { id: "dashboard", label: "Home", blurb: "Cosa va e cosa no nel PC, e sistemalo da qui" },
   { id: "games", label: "Giochi", blurb: "Ottimizza e ripristina ogni gioco" },
-  { id: "nvidia", label: "NVIDIA", blurb: "DLSS, Reflex e driver della scheda" },
   { id: "pc", label: "Il mio PC", blurb: "Hardware, dischi, aggiornamenti e manutenzione" },
   { id: "more", label: "Altro", blurb: "Report, spiegazioni e impostazioni" },
 ];
 
 export const NAV: NavItem[] = [
-  { id: "dashboard", label: "Home", tab: "dashboard", blurb: "Salute del PC e cosa fare ora", icon: I("M4 11.5 12 4l8 7.5V20h-5.5v-5.5h-5V20H4v-8.5Z") },
-  { id: "diagnosis", label: "Diagnosi", tab: "diagnosis", blurb: "Perché i giochi laggano: guasto, limite o rimedio", localOnly: true, icon: I("M12 4v3m0 10v3M4 12h3m10 0h3M7 7l2 2m6 6 2 2M17 7l-2 2M9 15l-2 2M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z") },
+  { id: "dashboard", label: "Home", tab: "dashboard", blurb: "Cosa va e cosa no nel PC, e sistemalo da qui", icon: I("M4 11.5 12 4l8 7.5V20h-5.5v-5.5h-5V20H4v-8.5Z") },
+  { id: "diagnosis", label: "Diagnosi", tab: "dashboard", blurb: "Perché i giochi laggano: guasto, limite o rimedio", localOnly: true, icon: I("M12 4v3m0 10v3M4 12h3m10 0h3M7 7l2 2m6 6 2 2M17 7l-2 2M9 15l-2 2M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z") },
   { id: "games", label: "Giochi", tab: "games", blurb: "Ottimizza e ripristina ogni gioco", localOnly: true, icon: I("M7 8h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.2 2L14 13h-4l-1.8 2A3 3 0 0 1 3 13v-1a4 4 0 0 1 4-4Zm1 2.5v3m-1.5-1.5h3m6.5-.5h.01m2 1h.01") },
-  { id: "nvidia", label: "NVIDIA", tab: "nvidia", blurb: "DLSS, Reflex e driver della scheda", localOnly: true, icon: I("M12 3 4 7v5c0 4.2 3.2 7.2 8 9 4.8-1.8 8-4.8 8-9V7l-8-4Zm-3 9 2 2 4-4") },
+  { id: "nvidia", label: "NVIDIA", tab: "games", blurb: "DLSS, Reflex e driver della scheda", localOnly: true, icon: I("M12 3 4 7v5c0 4.2 3.2 7.2 8 9 4.8-1.8 8-4.8 8-9V7l-8-4Zm-3 9 2 2 4-4") },
   { id: "gaming", label: "Prestazioni di gioco", tab: "diagnosis", blurb: "Misura una partita e trova cosa la rallenta", localOnly: true, icon: I("M4 19V9m5 10V5m5 14v-8m5 8V8") },
   { id: "lol", label: "League of Legends", tab: "games", blurb: "Controlla e ripara il gioco, un passo alla volta", localOnly: true, icon: I("M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Zm0 5v6m-3-3h6") },
   { id: "hardware", label: "Hardware", tab: "pc", blurb: "Cosa c'è dentro il tuo PC", icon: I("M7 7h10v10H7V7Zm3 3v4h4v-4h-4ZM9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3") },

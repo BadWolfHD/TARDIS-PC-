@@ -105,11 +105,11 @@ export function ActionCard({ a, onDone }: { a: ActionInfo; onDone: () => void })
 }
 
 /** Solo il pulsante «Applica…» (con conferma e ripristino): per le righe della Dashboard. */
-export function ApplyButton({ a, onDone }: { a: ActionInfo; onDone: () => void }) {
+export function ApplyButton({ a, onDone, label = "Applica…" }: { a: ActionInfo; onDone: () => void; label?: string }) {
   const { start, modals } = useApply(a, onDone);
   return (
     <>
-      <Btn variant="primary" small onClick={start}>Applica…</Btn>
+      <Btn variant="primary" small onClick={start}>{label}</Btn>
       {modals}
     </>
   );

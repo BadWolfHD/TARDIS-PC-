@@ -1,6 +1,9 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Badge, Bar, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Notice, PageHeader, Stat, StatusBadge, Tile, CLASS_LABEL, type Kind } from "../components/ui";
-import { BOLT, Hero, Poster, PosterAction, ShelfHead, gameColor } from "../components/Shelf";
+import { Poster, PosterAction, ShelfHead } from "../components/Shelf";
+import { StatusHero, type ScanStep } from "../components/StatusHero";
+import { FixAllModal } from "../components/FixAll";
+import { bulkEligible } from "../lib/bulk";
 import { NAV } from "../nav";
 import { ApplyButton } from "../components/ActionCard";
 import { SolutionList } from "../components/Solutions";
@@ -9,16 +12,16 @@ import { TuningModal } from "../components/TuningCard";
 import { ScoreRing, Sparkline } from "../components/charts";
 import { learnEntry } from "../learn/content";
 import { ago, bytes, DASH, freePct, mb, num, pct, temp } from "../lib/format";
-import { DEFAULT_DASH, useAction, useApp, useCall, useLive } from "../lib/store";
+import { DEFAULT_DASH, errText, useAction, useApp, useCall, useLive } from "../lib/store";
 import { causeKind, CAUSE_STATUS_LABEL, VERDICT_COLOR } from "../lib/verdict";
 import { call } from "../lib/api";
 import type { Check, CleanGame, CleanScan, HealthResponse, InventoryResponse, MaintItem, ProcInfo, ScanOutput, TuneItem, Verdict } from "../lib/types";
 
-const PC_TILES = ["hardware", "monitor", "storage", "optimizer", "updates", "maintenance"];
+const PC_TILES = ["diagnosis", "hardware", "storage", "optimizer", "updates", "maintenance"];
 
 const SECTIONS: { id: string; title: string; text: string; local: boolean }[] = [
   { id: "live", title: "Prestazioni in tempo reale", text: "CPU, RAM, scheda video e temperatura con mini-grafico.", local: true },
-  { id: "improve", title: "Consigli e pulizia in «Cosa fare ora»", text: "Miglioramenti sicuri, spazio recuperabile e impostazioni da controllare, insieme ai problemi.", local: true },
+  { id: "improve", title: "Consigli e pulizia in «Cosa non va»", text: "Miglioramenti sicuri, spazio recuperabile e impostazioni da controllare, insieme ai problemi.", local: true },
   { id: "disks", title: "Spazio sui dischi", text: "Quanto spazio libero hanno i dischi.", local: false },
   { id: "procs", title: "Processi più attivi", text: "I programmi che usano più CPU e RAM adesso.", local: true },
   { id: "unavail", title: "Misure non disponibili", text: "Cosa l'app non ha potuto misurare (non sono problemi).", local: false },
@@ -46,6 +49,13 @@ export default function Dashboard() {
   const [showCats, setShowCats] = useState(false);
   const [crash, setCrash] = useState(false);
   const [tuneOpen, setTune] = useState<TuneItem | null>(null);
+  const [fixAll, setFixAll] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanDone, setScanDone] = useState(false);
+  const [steps, setSteps] = useState<ScanStep[]>([]);
+  const [delta, setDelta] = useState<number | null>(null);
+  const deltaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (deltaTimer.current) clearTimeout(deltaTimer.current); }, []);
 
   const report = health.data?.report ?? null;
   const inventory = inv.data?.inventory ?? null;
@@ -72,21 +82,21 @@ export default function Dashboard() {
   if (isLocal && show("improve")) {
     if (cleanBytes >= 0.5 * GB) todos.push({ key: "clean", tone: "info", title: `Puoi liberare circa ${bytes(cleanBytes)}`, text: "File temporanei, rapporti di errore e cache che Windows può rigenerare.", action: <a className="btn primary sm" href="#/storage/clean">Pulisci…</a> });
     for (const t of sugg) todos.push({ key: t.id, tone: "info", title: t.title, text: t.summary, action: <Btn small onClick={() => setTune(t)}>Come fare</Btn> });
-    for (const a of quick.slice(0, 2)) todos.push({ key: `q:${a.id}:${a.target ?? ""}`, tone: "info", title: a.title, text: a.problem, action: <ApplyButton a={a} onDone={() => { void scan.reload(); void health.reload(); }} /> });
+    for (const a of quick) todos.push({ key: `q:${a.id}:${a.target ?? ""}`, tone: "info", title: a.title, text: a.problem, action: <ApplyButton a={a} label="Sistema" onDone={() => void afterFix()} /> });
   }
   for (const c of possible) todos.push({ key: c.id, tone: "warn", title: c.title, text: c.summary, action: <Btn small onClick={() => setOpen(c)}>Dettagli</Btn> });
   for (const c of infos) todos.push({ key: c.id, tone: "info", title: c.title, text: c.summary, action: <Btn small onClick={() => setOpen(c)}>Dettagli</Btn> });
   // Promemoria di manutenzione: solo per le voci che hai segnato tu e che sono scadute.
   for (const m of (maintQ.data ?? []).filter((x) => x.state === "due")) todos.unshift({ key: `maint:${m.id}`, tone: "info", title: `${m.title}: da rifare`, text: `Passati ${Math.round(m.months_ago ?? 0)} mesi dall'ultima volta.`, action: <a className="btn ghost sm" href="#/maintenance">Apri</a> });
-  const todoShown = allAtt ? todos : todos.slice(0, 3);
+  const todoShown = allAtt ? todos : todos.slice(0, 5);
+  const bulk = isLocal && info?.is_windows ? bulkEligible(quick, !!info.is_admin) : [];
   const verdict = !report ? "" : report.total == null ? "Servono più misure per dare un voto." : problems.length === 0 && possible.length === 0 ? "Nessun problema misurato." : `${problems.length > 0 ? `${problems.length} ${problems.length === 1 ? "problema misurato" : "problemi misurati"}` : "Nessun problema misurato"}${possible.length > 0 ? `, ${possible.length} ${possible.length === 1 ? "cosa da tenere d'occhio" : "cose da tenere d'occhio"}` : ""}.`;
 
   const gamesQ = useCall<CleanGame[]>(isLocal ? "clean_games_list" : null, {});
   const gameList = gamesQ.data ?? [];
-  // La scheda in evidenza: il primo gioco usabile che Cobalto non ha ancora toccato; altrimenti la salute del PC.
-  const featured = gameList.find((g) => g.usable && !g.tuned && !g.running) ?? null;
   const heroTitle = !report ? "Un momento…" : report.total == null ? "Servono più misure" : problems.length === 0 && possible.length === 0 ? "Il tuo PC sta bene" : "Ci sono cose da guardare";
   const scrollTodo = () => document.getElementById("shelf-todo")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const goods = checks.filter((c) => c.status === "ok");
 
   const saveAnalysis = () =>
     run("save", async () => {
@@ -100,6 +110,63 @@ export default function Dashboard() {
       await Promise.all([inv.reload(), health.reload()]);
     }, "Inventario aggiornato.");
 
+  // Dopo un intervento: si rilegge la salute e si rifanno i controlli che lo riguardano. Se il voto è salito, lo si dice.
+  const showDelta = (before: number | null, after: number | null) => {
+    if (before != null && after != null && after > before) {
+      setDelta(after - before);
+      if (deltaTimer.current) clearTimeout(deltaTimer.current);
+      deltaTimer.current = setTimeout(() => setDelta(null), 8000);
+    }
+  };
+  const afterFix = async () => {
+    const before = report?.total ?? null;
+    try {
+      const [h] = await Promise.all([call<HealthResponse>("health_get", { save: false }), scan.reload(), clean.reload()]);
+      health.setData(h);
+      showDelta(before, h.report?.total ?? null);
+    } catch {
+      void health.reload();
+    }
+  };
+
+  // Il controllo: ogni passo è una chiamata vera, e passa a «fatto» solo quando la chiamata è finita.
+  const runScan = async () => {
+    if (scanning || !isLocal) return;
+    const win = !!info?.is_windows;
+    const before = report?.total ?? null;
+    let after: number | null = before;
+    const plan: { id: string; label: string; fn: () => Promise<unknown> }[] = [
+      { id: "inv", label: "Leggo hardware, dischi e programmi", fn: async () => { await call("inventory_refresh", {}); await inv.reload(); } },
+      { id: "health", label: "Calcolo la salute del PC", fn: async () => { const h = await call<HealthResponse>("health_get", { save: false }); health.setData(h); after = h.report?.total ?? null; } },
+      { id: "verdict", label: "Cerco cosa rallenta il PC", fn: async () => verdictQ.setData(await call<Verdict>("verdict_get", {})) },
+    ];
+    if (show("improve")) {
+      plan.push({ id: "opt", label: "Cerco impostazioni da sistemare", fn: async () => scan.setData(await call<ScanOutput>("optimizer_scan", {})) });
+      if (win) {
+        plan.push({ id: "clean", label: "Misuro lo spazio che puoi liberare", fn: async () => clean.setData(await call<CleanScan>("clean_scan", {})) });
+        plan.push({ id: "tune", label: "Controllo RAM e monitor", fn: async () => tune.setData(await call<TuneItem[]>("tuning_scan", {})) });
+      }
+    }
+    plan.push({ id: "maint", label: "Controllo i promemoria di manutenzione", fn: () => maintQ.reload() });
+    setScanDone(false);
+    setSteps(plan.map((p) => ({ id: p.id, label: p.label, state: "wait" })));
+    setScanning(true);
+    for (let i = 0; i < plan.length; i++) {
+      setSteps((st) => st.map((x, j) => (j === i ? { ...x, state: "run" } : x)));
+      try {
+        await plan[i].fn();
+        setSteps((st) => st.map((x, j) => (j === i ? { ...x, state: "ok" } : x)));
+      } catch (e) {
+        setSteps((st) => st.map((x, j) => (j === i ? { ...x, state: "fail", note: errText(e).slice(0, 90) } : x)));
+      }
+    }
+    setScanning(false);
+    setScanDone(true);
+    showDelta(before, after);
+  };
+  const stepsFailed = steps.filter((x) => x.state === "fail").length;
+  const stepNow = steps.findIndex((x) => x.state === "run");
+
   if (health.error && !report && !health.loading) {
     return (
       <div className="page">
@@ -109,36 +176,83 @@ export default function Dashboard() {
     );
   }
 
+  // Consigli che non sono problemi misurati (pulizia, impostazioni, manutenzione…): non cambiano il voto, ma vanno detti.
+  const tips = todos.length - problems.length - possible.length + solutions.length;
+  const heroSub = scanning
+    ? `Passo ${Math.max(stepNow, 0) + 1} di ${steps.length}: ${steps[Math.max(stepNow, 0)]?.label ?? ""}.`
+    : (verdict || (health.loading ? "Sto leggendo il tuo PC…" : undefined)) && (
+        <>
+          {verdict || "Sto leggendo il tuo PC…"}
+          {report && problems.length === 0 && possible.length === 0 && tips > 0 && ` Ci ${tips === 1 ? "è 1 consiglio" : `sono ${tips} consigli`} in «Cosa non va».`}
+          {scanDone && stepsFailed > 0 && ` ${stepsFailed} ${stepsFailed === 1 ? "passo del controllo non è riuscito" : "passi del controllo non sono riusciti"}: qualche dato può mancare.`}
+        </>
+      );
+
+  const liveCards = isLocal && show("live") && (
+    <div className="grid g2 home-live">
+      <Card><Stat label="CPU" hint="cpu_usage" value={pct(live?.cpu_pct, 0)} sub={`core più carico ${pct(live?.cpu_max_core_pct, 0)}`}><Sparkline values={hist((s) => s.cpu_pct)} max={100} /></Stat></Card>
+      <Card><Stat label="RAM" hint="ram_usage" value={live ? pct((live.mem_used_mb / live.mem_total_mb) * 100, 0) : DASH} sub={live ? `${mb(live.mem_used_mb)} / ${mb(live.mem_total_mb)}` : undefined}><Sparkline values={hist((s) => (s.mem_used_mb / s.mem_total_mb) * 100)} max={100} /></Stat></Card>
+      <Card><Stat label="Scheda video" hint="gpu_usage" value={gpu?.util_pct != null ? pct(gpu.util_pct, 0) : DASH} sub={gpu ? `${gpu.name}${gpu.temp_c != null ? ` · ${temp(gpu.temp_c)}` : ""}` : "Nessun dato dalla GPU"}><Sparkline values={hist((s) => s.gpus[0]?.util_pct ?? null)} max={100} color="var(--accent-2)" /></Stat></Card>
+      <Card><Stat label="Temperatura CPU" hint="cpu_temp" value={live?.cpu_temp_c.value != null ? temp(live.cpu_temp_c.value) : <span className="na-big">Non disponibile</span>} sub={live?.cpu_temp_c.value == null ? "Sensore non rilevato: non è un guasto" : live.cpu_temp_c.confidence === "low" ? "Stima a bassa affidabilità" : `Fonte: ${live.cpu_temp_c.source ?? "?"}`}><Sparkline values={hist((s) => s.cpu_temp_c.value)} max={100} color="var(--warn)" /></Stat></Card>
+    </div>
+  );
+  const disksCard = show("disks") && (
+    <Card title="Spazio sui dischi" hint="disk_space">
+      {!inventory ? <Loading /> : inventory.volumes.filter((v) => !v.removable && v.total_bytes >= 1073741824).length === 0 ? <p className="dim">Nessun volume rilevato.</p> : (
+        <div style={{ display: "grid", gap: 12 }}>
+          {inventory.volumes.filter((v) => !v.removable && v.total_bytes >= 1073741824).map((v) => {
+            const f = freePct(v.total_bytes, v.free_bytes);
+            const used = f == null ? null : 100 - f;
+            return (
+              <div key={v.mount}>
+                <div className="row"><strong>{v.mount}</strong><span className="dim sm">{v.label}</span><span className="spacer" /><span className="sm">{bytes(v.total_bytes - v.free_bytes)} usati di {bytes(v.total_bytes)} · {pct(f, 0)} libero</span></div>
+                <Bar value={used} kind={f != null && f < 10 ? "crit" : f != null && f < 15 ? "warn" : "accent"} />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+  const procsCard = isLocal && show("procs") && (
+    <Card title="Processi più attivi" subtitle="Aggiornati ogni pochi secondi">
+      {!procs.data ? <Loading /> : (
+        <table className="t">
+          <thead><tr><th>Programma</th><th className="num">CPU</th><th className="num">RAM</th></tr></thead>
+          <tbody>
+            {procs.data.slice(0, 5).map((p) => (
+              <tr key={p.name}><td title={p.note}>{p.name}{p.count > 1 && <span className="faint"> ×{p.count}</span>}</td><td className="num">{pct(p.cpu_pct, 0)}</td><td className="num">{mb(p.mem_mb)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </Card>
+  );
+  const hasSide = !!(liveCards || disksCard);
+
   return (
-    <div className="page">
+    <div className="page home">
       {!isLocal && <Notice kind="info" title="PC importato (sola lettura)">Stai vedendo l'ultima analisi salvata nel pacchetto, non dati in tempo reale.</Notice>}
 
-      <Hero
-        color={featured ? gameColor(featured.name) : undefined}
-        eyebrow={featured ? "Consigliato per il tuo PC" : "Salute del PC"}
-        title={featured ? featured.name : heroTitle}
-        sub={featured ? "Impostazioni video su misura per questo PC. Se non ti trovi bene, torni com'era prima con un tocco." : verdict || (health.loading ? "Sto leggendo il tuo PC…" : undefined)}
-        chip={report && (
-          <button className="score-chip" onClick={() => setShowCats(true)} aria-label={`Salute del PC: ${report.total ?? "non calcolabile"}. Apri i dettagli`}>
-            <b>{report.total ?? "—"}</b>
-            <span>Salute del PC</span>
-          </button>
-        )}
-        actions={featured ? (
+      <StatusHero
+        score={report?.total ?? null}
+        title={scanning ? "Sto controllando il PC…" : heroTitle}
+        sub={heroSub || undefined}
+        scanning={scanning}
+        done={scanDone}
+        steps={steps}
+        delta={delta}
+        onRing={report ? () => setShowCats(true) : undefined}
+        actions={isLocal && (
           <>
-            <a className="pill-btn solid" href={`#/games/${encodeURIComponent(featured.id)}/ottimizza`}>{BOLT}Ottimizza per questo PC</a>
-            <a className="pill-btn" href="#/games">Tutti i giochi</a>
-          </>
-        ) : (
-          <>
-            {todos.length > 0 && <button className="pill-btn solid" onClick={scrollTodo}>Cosa fare ora</button>}
-            {isLocal && <button className="pill-btn" onClick={refresh} disabled={busy === "refresh"}>Aggiorna dati</button>}
+            <button className="pill-btn solid" onClick={runScan}>{scanDone ? "Controlla di nuovo" : "Controlla il PC"}</button>
+            {todos.length + solutions.length > 0 && <button className="pill-btn" onClick={scrollTodo}>Cosa non va</button>}
           </>
         )}
       />
 
       {isLocal && verdictQ.data && (
-        <a className="verdict-strip" href="#/diagnosis" style={{ "--vc": VERDICT_COLOR[verdictQ.data.kind] } as React.CSSProperties} aria-label="Apri la diagnosi: perché il PC laggia">
+        <a className="verdict-strip" href="#/diagnosis" style={{ "--vc": VERDICT_COLOR[verdictQ.data.kind] } as CSSProperties} aria-label="Apri la diagnosi: perché il PC laggia">
           <span className="verdict-main">
             <span className="verdict-eyebrow">Perché il PC laggia?</span>
             <strong>{verdictQ.data.headline}</strong>
@@ -154,36 +268,57 @@ export default function Dashboard() {
         </a>
       )}
 
-      {isLocal && gamesQ.data && (
-        <section aria-label="I tuoi giochi">
-          <ShelfHead title="I tuoi giochi" />
-          <div className="posters">
-            {gameList.slice(0, 4).map((g) => <Poster key={g.id} g={g} />)}
-            {gameList.length === 0 ? <PosterAction href="#/games" label="Aggiungi un gioco" icon="plus" /> : <PosterAction href="#/games" label={gameList.length > 4 ? `Tutti i giochi (${gameList.length})` : "Tutti i giochi"} icon="arrow" />}
-          </div>
-        </section>
-      )}
-
-      <section id="shelf-todo" aria-label="Cosa fare ora">
-        <ShelfHead title="Cosa fare ora" actions={isLocal && <a className="chip" href="#/optimizer">Tutti gli interventi</a>} />
-        <Card>
-          {!report ? <Loading /> : todos.length === 0 && solutions.length === 0 ? (
-            <Empty title="Niente da fare">{report.coverage_pct < 100 ? `Alcune misure non erano disponibili (${100 - report.coverage_pct}%): non contano come problemi.` : "Nessun problema e nessun consiglio da segnalare."}</Empty>
-          ) : (
-            <div className="todo-list">
-              {solutions.length > 0 && <SolutionList items={solutions} limit={3} />}
-              {todoShown.map((t) => (
-                <div key={t.key} className={`todo ${t.tone}`}>
-                  <span className="dot" aria-hidden />
-                  <div className="todo-text"><strong>{t.title}</strong><span className="dim sm">{t.text}</span></div>
-                  <div className="todo-act">{t.action}</div>
+      <div className={`home-cols ${hasSide ? "" : "single"}`}>
+        <div className="home-col">
+          <section id="shelf-todo" aria-label="Cosa non va">
+            <ShelfHead title="Cosa non va" actions={<>
+              {bulk.length >= 2 && <Btn variant="primary" small onClick={() => setFixAll(true)}>Sistema {bulk.length} cose</Btn>}
+              {isLocal && <a className="chip" href="#/optimizer">Tutti gli interventi</a>}
+            </>} />
+            <Card>
+              {!report ? <Loading /> : todos.length === 0 && solutions.length === 0 ? (
+                <Empty title="Non c'è niente che non vada">{report.coverage_pct < 100 ? `Alcune misure non erano disponibili (${100 - report.coverage_pct}%): non contano come problemi.` : "Nessun problema e nessun consiglio da segnalare."}</Empty>
+              ) : (
+                <div className="todo-list">
+                  {solutions.length > 0 && <SolutionList items={solutions} limit={3} />}
+                  {todoShown.map((t, i) => (
+                    <div key={t.key} className={`todo ${t.tone}`} style={{ "--i": i } as CSSProperties}>
+                      <span className="dot" aria-hidden />
+                      <div className="todo-text"><strong>{t.title}</strong><span className="dim sm">{t.text}</span></div>
+                      <div className="todo-act">{t.action}</div>
+                    </div>
+                  ))}
+                  {todos.length > 5 && <button className="chip" style={{ justifySelf: "start" }} onClick={() => setAllAtt(!allAtt)}>{allAtt ? "Mostra meno" : `Mostra altri ${todos.length - 5}`}</button>}
                 </div>
-              ))}
-              {todos.length > 3 && <button className="chip" style={{ justifySelf: "start" }} onClick={() => setAllAtt(!allAtt)}>{allAtt ? "Mostra meno" : `Mostra altri ${todos.length - 3}`}</button>}
-            </div>
+              )}
+            </Card>
+          </section>
+
+          {procsCard}
+
+          {goods.length > 0 && (
+            <section aria-label="Cosa va bene">
+              <ShelfHead title="Cosa va bene" />
+              <div className="good-chips">
+                {goods.slice(0, 9).map((c) => (
+                  <button key={c.id} className="good-chip" onClick={() => setOpen(c)} title={c.summary}>
+                    <svg viewBox="0 0 24 24" aria-hidden width="13" height="13" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                    {c.title}
+                  </button>
+                ))}
+                {goods.length > 9 && <button className="good-chip more" onClick={() => setShowCats(true)}>+{goods.length - 9} altre</button>}
+              </div>
+            </section>
           )}
-        </Card>
-      </section>
+        </div>
+
+        {hasSide && (
+          <div className="home-col">
+            {liveCards}
+            {disksCard}
+          </div>
+        )}
+      </div>
 
       <section aria-label="Il mio PC">
         <ShelfHead title="Il mio PC" actions={<a className="chip" href="#/pc">Tutto</a>} />
@@ -194,50 +329,14 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {isLocal && show("live") && (
-        <div className="grid g4">
-          <Card><Stat label="CPU" hint="cpu_usage" value={pct(live?.cpu_pct, 0)} sub={`core più carico ${pct(live?.cpu_max_core_pct, 0)}`}><Sparkline values={hist((s) => s.cpu_pct)} max={100} /></Stat></Card>
-          <Card><Stat label="RAM" hint="ram_usage" value={live ? pct((live.mem_used_mb / live.mem_total_mb) * 100, 0) : DASH} sub={live ? `${mb(live.mem_used_mb)} / ${mb(live.mem_total_mb)}` : undefined}><Sparkline values={hist((s) => (s.mem_used_mb / s.mem_total_mb) * 100)} max={100} /></Stat></Card>
-          <Card><Stat label="Scheda video" hint="gpu_usage" value={gpu?.util_pct != null ? pct(gpu.util_pct, 0) : DASH} sub={gpu ? `${gpu.name}${gpu.temp_c != null ? ` · ${temp(gpu.temp_c)}` : ""}` : "Nessun dato dalla GPU"}><Sparkline values={hist((s) => s.gpus[0]?.util_pct ?? null)} max={100} color="var(--accent-2)" /></Stat></Card>
-          <Card><Stat label="Temperatura CPU" hint="cpu_temp" value={live?.cpu_temp_c.value != null ? temp(live.cpu_temp_c.value) : <span className="na-big">Non disponibile</span>} sub={live?.cpu_temp_c.value == null ? "Sensore non rilevato: non è un guasto" : live.cpu_temp_c.confidence === "low" ? "Stima a bassa affidabilità" : `Fonte: ${live.cpu_temp_c.source ?? "?"}`}><Sparkline values={hist((s) => s.cpu_temp_c.value)} max={100} color="var(--warn)" /></Stat></Card>
-        </div>
-      )}
-
-      {(show("disks") || (isLocal && show("procs"))) && (
-        <div className={`grid ${show("disks") && isLocal && show("procs") ? "g2" : ""}`}>
-          {show("disks") && (
-            <Card title="Spazio sui dischi" hint="disk_space">
-              {!inventory ? <Loading /> : inventory.volumes.filter((v) => !v.removable && v.total_bytes >= 1073741824).length === 0 ? <p className="dim">Nessun volume rilevato.</p> : (
-                <div style={{ display: "grid", gap: 12 }}>
-                  {inventory.volumes.filter((v) => !v.removable && v.total_bytes >= 1073741824).map((v) => {
-                    const f = freePct(v.total_bytes, v.free_bytes);
-                    const used = f == null ? null : 100 - f;
-                    return (
-                      <div key={v.mount}>
-                        <div className="row"><strong>{v.mount}</strong><span className="dim sm">{v.label}</span><span className="spacer" /><span className="sm">{bytes(v.total_bytes - v.free_bytes)} usati di {bytes(v.total_bytes)} · {pct(f, 0)} libero</span></div>
-                        <Bar value={used} kind={f != null && f < 10 ? "crit" : f != null && f < 15 ? "warn" : "accent"} />
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </Card>
-          )}
-          {isLocal && show("procs") && (
-            <Card title="Processi più attivi" subtitle="Aggiornati ogni pochi secondi">
-              {!procs.data ? <Loading /> : (
-                <table className="t">
-                  <thead><tr><th>Programma</th><th className="num">CPU</th><th className="num">RAM</th></tr></thead>
-                  <tbody>
-                    {procs.data.slice(0, 5).map((p) => (
-                      <tr key={p.name}><td title={p.note}>{p.name}{p.count > 1 && <span className="faint"> ×{p.count}</span>}</td><td className="num">{pct(p.cpu_pct, 0)}</td><td className="num">{mb(p.mem_mb)}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </Card>
-          )}
-        </div>
+      {isLocal && gamesQ.data && (
+        <section aria-label="I tuoi giochi">
+          <ShelfHead title="I tuoi giochi" />
+          <div className="posters">
+            {gameList.slice(0, 4).map((g) => <Poster key={g.id} g={g} />)}
+            {gameList.length === 0 ? <PosterAction href="#/games" label="Aggiungi un gioco" icon="plus" /> : <PosterAction href="#/games" label={gameList.length > 4 ? `Tutti i giochi (${gameList.length})` : "Tutti i giochi"} icon="arrow" />}
+          </div>
+        </section>
       )}
 
       {show("unavail") && unavailable.length > 0 && (
@@ -255,6 +354,7 @@ export default function Dashboard() {
         </div>
       )}
 
+      {fixAll && <FixAllModal actions={bulk} onClose={() => setFixAll(false)} onDone={() => void afterFix()} />}
       {showCats && report && (
         <Modal title="Salute del PC" onClose={() => setShowCats(false)} footer={<Btn onClick={() => { setShowCats(false); setShowWhy(true); }}>Come viene calcolato</Btn>}>
           <div className="hero-score">
