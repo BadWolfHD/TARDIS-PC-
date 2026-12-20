@@ -853,3 +853,6 @@ kbd { font: inherit; font-size: 12px; font-weight: 600; padding: 1px 7px; border
 .cfix-how { margin: 0; padding-left: 18px; list-style: disc; display: grid; gap: 3px; }
 .cfix-how li { padding-left: 2px; }
 .cfix-step .sol-tag { margin-top: 0; }
+.cfix-panel { display: grid; gap: 10px; margin-top: 4px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 5%, var(--bg-0, var(--bg-1))); border: 1px solid var(--border); }
+.cfix-upd { display: grid; gap: 8px; margin: 0; }
+.cfix-confirm { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); background: var(--bg-1); }

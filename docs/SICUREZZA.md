@@ -37,7 +37,7 @@ dichiarando cosa manca.
 **Driver dei sensori (aggiornato il 20-12-2026).** Fino alla versione 0.9.4 di LibreHardwareMonitorLib il sensore estraeva e
 caricava il driver WinRing0, che ha una vulnerabilità nota (CVE-2020-14979) e viene segnalato da Windows Defender. Dalla 0.9.6
 la libreria usa invece **PawnIO** (driver firmato, di terzi), che **non è incluso in Cobalto: lo installa l'utente, se vuole**
-(`winget install namazso.PawnIO` o la pagina ufficiale). Cobalto non scarica né installa driver: senza PawnIO la temperatura, i
+(`winget install namazso.PawnIO` o la pagina ufficiale). Cobalto non scarica né installa driver dai siti dei produttori (vedi sotto l'unica installazione possibile, da Windows Update): senza PawnIO la temperatura, i
 consumi e la frequenza della CPU e i sensori della scheda madre restano «non disponibili», dichiarandolo. Il sensore si limita a dire
 se PawnIO è presente (cerca il servizio `PawnIO` o il file in `Programmi\PawnIO`; **non verificato su un PC reale**). Alcuni
 anti-cheat (segnalato per FACEIT) hanno avuto problemi con PawnIO: l'interfaccia lo avverte. La CI controlla che nel componente non ci siano
@@ -88,3 +88,14 @@ Secure Boot e Windows Update e lo spiega; se non riesce a leggerlo dice «non di
 Vedi `STATO_PROGETTO.md` §2: gli script PowerShell, il sidecar e l'installer non sono stati eseguiti su Windows.
 Prima di una distribuzione ampia: revisione degli script da parte di una seconda persona, firma del codice e test su
 Windows 10 e 11 con utente standard e amministratore.
+
+## Interventi che Cobalto esegue dalla guida agli arresti anomali (20-12-2026)
+
+Tre interventi partono solo con un clic dell'utente e una conferma, mai da soli:
+- **Aggiornamenti di Windows Update** (`updates_install`, script `act_winupdate.ps1`): installa solo gli aggiornamenti che l'utente ha spuntato e che compaiono
+  nell'ultima ricerca (il nucleo rifiuta identificatori non validi, non mostrati o più di 20). La fonte è l'API di Windows Update (server Microsoft): nessun altro sito.
+  **Firmware, BIOS/UEFI e microcodice sono esclusi** (controllo nel nucleo, nell'interfaccia e nello script). I driver non sono preselezionati. Il PC non viene mai riavviato
+  da Cobalto. Serve l'amministratore; si può creare prima un punto di ripristino (se non riesce, l'installazione non parte).
+- **Riparazione dei file di sistema** (`integrity_start` con `sfc_repair`): solo dopo un controllo che l'ha proposta, con conferma e punto di ripristino opzionale.
+- **Piano di alimentazione «Prestazioni elevate»**: tramite l'Ottimizzazione (backup e ripristino), solo se esiste già in Windows e il PC non è un portatile.
+**Non verificato su Windows reale**: l'installazione con l'API Windows Update (`act_winupdate.ps1`), la creazione del punto di ripristino prima di una riparazione e l'esito di SFC su un sistema danneggiato.

@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { call } from "../lib/api";
 import { dateTime, bytes } from "../lib/format";
 import { parseDone, serializeDone, sinceLastStep } from "../lib/crashfix";
 import { useAction, useApp } from "../lib/store";
 import { SOL_KIND } from "../lib/verdict";
+import { PowerPlanPanel, SfcPanel, WinUpdatePanel } from "./FixPanels";
 import type { CrashReport, FixStep } from "../lib/types";
 import { Badge, Btn, ErrorBox, Loading, Modal, Notice, Tabs } from "./ui";
 
@@ -22,6 +23,12 @@ export function CrashModal({ onClose }: { onClose: () => void }) {
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { call<Record<string, string>>("settings_get", {}).then((s) => setDone(parseDone(s.crashfix_done))).catch(() => undefined); }, []);
 
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  // Un intervento riuscito segna da solo il passo come fatto (solo se non lo era già): il conteggio parte da lì.
+  const autoMark = useCallback(async (id: string) => {
+    const next = { ...done, [id]: Date.now() };
+    await call("settings_set", { key: "crashfix_done", value: serializeDone(next) }).then(() => setDone(next)).catch(() => undefined);
+  }, [done]);
   const mark = (id: string) => run(`done:${id}`, async () => {
     const next = { ...done };
     if (next[id]) delete next[id]; else next[id] = Date.now();
@@ -31,6 +38,9 @@ export function CrashModal({ onClose }: { onClose: () => void }) {
   const act = (s: FixStep) => {
     const a = s.action;
     if (!a) return null;
+    if (a.kind === "winupdate" || a.kind === "sfc" || a.kind === "power_plan") {
+      return <Btn small variant="primary" onClick={() => setOpen({ ...open, [s.id]: !open[s.id] })} aria-expanded={!!open[s.id]}>{open[s.id] ? "Chiudi" : a.label}</Btn>;
+    }
     if (a.kind === "route") return <a className="btn primary sm" href={a.target} onClick={onClose}>{a.label}</a>;
     if (a.kind === "setting") return <Btn small variant="primary" busy={busy === `a:${s.id}`} onClick={() => void run(`a:${s.id}`, () => call("open_windows_setting", { id: a.target }), "Si è aperto lo strumento di Windows.")}>{a.label}</Btn>;
     return <Btn small variant="primary" busy={busy === `a:${s.id}`} onClick={() => void run(`a:${s.id}`, () => call("restart_elevated", {}), "Conferma la richiesta di Windows, poi riapri qui la guida.")}>{a.label}</Btn>;
@@ -75,6 +85,9 @@ export function CrashModal({ onClose }: { onClose: () => void }) {
                               {act(s)}
                               <Btn small busy={busy === `done:${s.id}`} onClick={() => void mark(s.id)}>{d ? `Fatto il ${dateTime(d)} · annulla` : "L'ho fatto"}</Btn>
                             </div>
+                            {open[s.id] && s.action?.kind === "winupdate" && <WinUpdatePanel onDone={() => void autoMark(s.id)} />}
+                            {open[s.id] && s.action?.kind === "sfc" && <SfcPanel onDone={() => void autoMark(s.id)} />}
+                            {open[s.id] && s.action?.kind === "power_plan" && <PowerPlanPanel target={s.action.target} onDone={() => void autoMark(s.id)} />}
                           </div>
                         </li>
                       );

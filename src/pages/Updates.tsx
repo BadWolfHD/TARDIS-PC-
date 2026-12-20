@@ -61,7 +61,7 @@ export default function Updates() {
     <div className="page">
       <PageHeader
         title="Aggiornamenti"
-        subtitle="BIOS, driver e Windows. Cobalto legge e indica: non scarica nulla."
+        subtitle="BIOS, driver e Windows. Qui Cobalto legge e indica: non scarica nulla."
         actions={
           <Btn onClick={() => run("scan", async () => { await call("drivers_scan", {}); await q.reload(); }, "Driver riletti.")} busy={busy === "scan"} disabled={!info?.is_windows}>
             Controlla ora

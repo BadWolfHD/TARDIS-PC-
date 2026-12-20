@@ -202,7 +202,7 @@ export const LEARN: LearnEntry[] = [
     why: "Driver vecchi o generici riducono prestazioni e stabilità.",
     normal: "Driver del produttore, firmati, installati negli ultimi 12–18 mesi.",
     worry: "«Driver video di base» di Windows, o dispositivi con errore in Gestione dispositivi.",
-    todo: "Scarica i driver dal sito del produttore (i link ufficiali sono in Driver & Windows). Cobalto non scarica né installa driver da solo.",
+    todo: "Scarica i driver dal sito del produttore (i link ufficiali sono in Driver & Windows). Cobalto non scarica driver dai siti dei produttori e non installa nulla da solo: dalla guida «Come risolvere» puoi far installare a Windows Update (Microsoft) gli aggiornamenti che scegli tu.",
   },
   {
     id: "windows_update", title: "Aggiornamenti di Windows", group: "Software e sicurezza",

@@ -102,7 +102,7 @@ export interface StorageScan { path: string; entries: StorageEntry[]; big_files:
 export interface DriverEntry { name: string; class: string; version: string; date_ms: number | null; manufacturer: string; provider: string; inf: string; signed: boolean | null; device_id: string }
 export interface ProblemDevice { name: string; class: string; code: number | null; status: string; device_id: string; explanation: string; is_real_problem: boolean }
 export interface DriverScan { scanned_ms: number; categories: { id: string; label: string; entries: DriverEntry[] }[]; problems: ProblemDevice[]; sources: { label: string; vendor: string; url: string; note: string }[]; total_drivers: number; notes: string[] }
-export interface UpdateScan { scanned_ms: number; items: { title: string; kind: string; categories: string; reboot: boolean | null; kb: string; driver_manufacturer: string; driver_model: string; severity: string }[]; error: string | null; verified_by: string }
+export interface UpdateScan { scanned_ms: number; items: { id: string; title: string; kind: string; categories: string; reboot: boolean | null; kb: string; driver_manufacturer: string; driver_model: string; severity: string }[]; error: string | null; verified_by: string }
 export interface EventCount { count: number | null; last_ms: number | null; sample: string }
 export interface StabilityReport { scanned_ms: number; days: number; whea: EventCount | null; disk: EventCount | null; ntfs: EventCount | null; kernel_power: EventCount | null; bugcheck: EventCount | null; display_tdr: EventCount | null; errors: [string, string][] }
 
@@ -144,7 +144,7 @@ export interface CleanRun { results: CleanItemResult[]; freed_bytes: number; fai
 export interface CleanGame { id: string; name: string; install_dir: string; launcher: string; custom: boolean; usable: boolean; running: boolean; tuned: boolean }
 export interface CleanGameScan { game: { id: string; name: string; install_dir: string }; entries: CleanEntry[]; running: string | null }
 export interface Bugcheck { ms: number | null; code: string; params: string[]; name: string; meaning: string; area: string; dump: string }
-export interface FixAction { kind: "route" | "setting" | "elevate"; target: string; label: string }
+export interface FixAction { kind: "route" | "setting" | "elevate" | "winupdate" | "sfc" | "power_plan"; target: string; label: string }
 export interface FixStep { id: string; kind: "subito" | "manutenzione" | "hardware"; title: string; why: string; how: string[]; caution: string | null; action: FixAction | null }
 export interface FixPlan { steps: FixStep[]; suspects: { area: string; count: number }[]; caveat: string }
 export interface CrashReport { scanned_ms: number; days: number; bugchecks: Bugcheck[]; power_losses: number[]; display_resets: number[]; minidumps: { name: string; size: number; ms: number | null }[]; summary: string; note: string; errors: [string, string][]; plan?: FixPlan | null }
@@ -226,6 +226,11 @@ export interface IntegrityLast {
 }
 export interface IntegrityOp { id: string; title: string; blurb: string; how_long: string; repair: boolean; running_since_ms: number | null; last: IntegrityLast | null }
 export interface IntegrityState { ops: IntegrityOp[]; is_admin: boolean; available: boolean }
+
+// Installazione degli aggiornamenti scelti (Windows Update)
+export interface InstallItem { id: string; title: string; state: "ok" | "partial" | "failed" | "aborted" | "unknown" }
+export interface InstallOutcome { state: "ok" | "problem" | "need_admin" | "error"; headline: string; advice: string | null; items: InstallItem[]; reboot_required: boolean; windows_text: string; finished_ms?: number }
+export interface InstallState { running_since_ms: number | null; busy_with_other: boolean; last: InstallOutcome | null; is_admin: boolean; available: boolean }
 
 export interface TidyFile { id: string; name: string; folder: string; size: number; modified_ms: number; age_days: number; ext: string }
 export interface TidyGroup { id: string; size: number; files: TidyFile[]; reclaimable: number }

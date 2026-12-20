@@ -42,6 +42,7 @@ pub mod scripts {
     script!(STABILITY, "stability", true, "Eventi di stabilità del registro di sistema (sola lettura)");
     script!(DRIVERS, "drivers", true, "Driver installati e dispositivi con errori (sola lettura)");
     script!(WINUPDATE, "winupdate", true, "Ricerca aggiornamenti su Windows Update (nessun download)");
+    script!(ACT_WINUPDATE, "act_winupdate", true, "Scarica e installa SOLO gli aggiornamenti di Windows Update scelti dall'utente (API ufficiale di Microsoft), senza riavviare");
     script!(STARTUP, "startup", true, "Programmi all'avvio (sola lettura)");
     script!(APPS, "apps", true, "Applicazioni installate (sola lettura)");
     script!(SERVICES, "services", true, "Servizi Windows (sola lettura)");

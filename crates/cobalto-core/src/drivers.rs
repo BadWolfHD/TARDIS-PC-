@@ -4,7 +4,8 @@
 //! * Aggiornamenti disponibili: **solo** quelli confermati da Windows Update (Microsoft).
 //!   Per i driver dei produttori (NVIDIA, AMD, Intel, scheda madre) Cobalto non indovina la
 //!   versione più recente: indica la fonte ufficiale dove verificarla.
-//! * Il programma non scarica né installa driver e non aggiorna il BIOS.
+//! * Il programma non scarica driver dai siti dei produttori e non aggiorna il BIOS. L'unica installazione possibile è quella di
+//!   aggiornamenti scelti dall'utente da Windows Update (modulo `updateinstall`), mai firmware o BIOS.
 
 use crate::lenient::{lb, li, ls, lu, lv};
 use serde::{Deserialize, Serialize};
@@ -78,6 +79,9 @@ pub struct DriverScan {
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct UpdateItem {
+    /// Identificatore dell'aggiornamento in Windows Update (GUID): serve a installare solo ciò che l'utente ha scelto.
+    #[serde(with = "ls")]
+    pub id: String,
     #[serde(with = "ls")]
     pub title: String,
     #[serde(rename = "type", with = "ls")]

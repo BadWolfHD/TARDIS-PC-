@@ -2,7 +2,7 @@
 //! I controlli sono lavori in sottofondo (possono durare decine di minuti): l'interfaccia li avvia e poi ne legge lo stato.
 
 use super::*;
-use crate::{battery, bootslow, history, integrity, reliability, signatures};
+use crate::{battery, bootslow, history, integrity, reliability, signatures, updateinstall};
 
 impl Core {
     /// Registra le misure lente che non vengono dal monitor: usura dei dischi e spazio libero.
@@ -212,13 +212,12 @@ impl Core {
         if !self.is_admin {
             bail!("Serve l'avvio come amministratore: Windows permette questi controlli solo agli amministratori.");
         }
-        {
-            let mut running = self.integrity_running.lock().unwrap_or_else(|e| e.into_inner());
-            if !running.is_empty() {
-                bail!("C'è già un controllo in corso: aspetta che finisca.");
-            }
-            running.insert(id.clone(), now_ms());
+        if self.job_running() {
+            bail!("C'è già un controllo in corso: aspetta che finisca.");
         }
+        // Se l'utente lo ha chiesto, il punto di ripristino si crea PRIMA: se non riesce, la riparazione non parte.
+        let rp = if op.repair { self.restore_point_if(a, "prima di una riparazione di Windows")? } else { None };
+        self.integrity_running.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), now_ms());
         self.log.info("azione", &format!("Avviato «{}»", op.title));
         let (ps, log, db, running) = (self.ps.clone(), self.log.clone(), self.db.clone(), self.integrity_running.clone());
         std::thread::spawn(move || {
@@ -233,6 +232,79 @@ impl Core {
             let _ = db.cache_set(&format!("integrity:{}", op.id), &serde_json::to_string(&outcome).unwrap_or_default());
             running.lock().unwrap_or_else(|e| e.into_inner()).remove(op.id);
         });
-        Ok(json!({ "started": true, "op": id }))
+        Ok(json!({ "started": true, "op": id, "restore_point": rp.map(|r| r.message) }))
+    }
+
+    /// C'è un lavoro lungo in corso (controllo di Windows o installazione di aggiornamenti)? Se ne fa uno alla volta.
+    fn job_running(&self) -> bool {
+        !self.integrity_running.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
+    }
+
+    fn install_last(&self) -> Option<Value> {
+        let (ts, j) = self.db.cache_get("winupdate:install").ok().flatten()?;
+        let mut v: Value = serde_json::from_str(&j).ok()?;
+        v["finished_ms"] = json!(ts);
+        Some(v)
+    }
+
+    pub(super) fn cmd_updates_install_get(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        let running = self.integrity_running.lock().unwrap_or_else(|e| e.into_inner()).get(UPDATE_JOB).copied();
+        Ok(json!({ "running_since_ms": running, "busy_with_other": self.job_running() && running.is_none(), "last": self.install_last(), "is_admin": self.is_admin, "available": self.ps.available() }))
+    }
+
+    /// Installa gli aggiornamenti scelti. Solo con conferma, solo ciò che l'ultima ricerca ha mostrato, solo da Windows Update.
+    pub(super) fn cmd_updates_install(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        if !flag(a, "confirmed") {
+            bail!("L'installazione parte solo con la tua conferma esplicita.");
+        }
+        let mut ids: Vec<String> = a["ids"].as_array().map(|x| x.iter().filter_map(|i| i.as_str().map(|t| t.to_lowercase())).collect()).unwrap_or_default();
+        ids.sort();
+        ids.dedup();
+        if ids.is_empty() || ids.len() > updateinstall::MAX_IDS {
+            bail!("Scegli da 1 a {} aggiornamenti.", updateinstall::MAX_IDS);
+        }
+        if ids.iter().any(|i| !updateinstall::valid_id(i)) {
+            bail!("Aggiornamento non valido.");
+        }
+        let shown: Vec<(String, bool)> = match &self.st().updates {
+            Some(u) => u.items.iter().map(|i| (i.id.to_lowercase(), updateinstall::is_firmware(&i.title, &i.categories))).collect(),
+            None => bail!("Prima cerca gli aggiornamenti: Cobalto installa solo quelli che ti ha mostrato."),
+        };
+        if ids.iter().any(|i| !shown.iter().any(|(k, _)| k == i)) {
+            bail!("Un aggiornamento scelto non risulta nell'ultima ricerca: cerca di nuovo.");
+        }
+        if ids.iter().any(|i| shown.iter().any(|(k, fw)| k == i && *fw)) {
+            bail!("Gli aggiornamenti di firmware o BIOS non si installano da Cobalto: si fanno a mano, dal sito del produttore.");
+        }
+        if !self.ps.available() {
+            bail!("L'installazione di aggiornamenti è disponibile solo su Windows.");
+        }
+        if !self.is_admin {
+            bail!("Serve l'avvio come amministratore: Windows permette di installare aggiornamenti solo agli amministratori.");
+        }
+        if self.job_running() {
+            bail!("C'è già un lavoro in corso: aspetta che finisca.");
+        }
+        let rp = self.restore_point_if(a, "prima di installare aggiornamenti")?;
+        self.integrity_running.lock().unwrap_or_else(|e| e.into_inner()).insert(UPDATE_JOB.into(), now_ms());
+        self.log.info("azione", &format!("Installazione di {} aggiornamenti scelti da Windows Update", ids.len()));
+        let (ps, log, db, running) = (self.ps.clone(), self.log.clone(), self.db.clone(), self.integrity_running.clone());
+        let n = ids.len();
+        std::thread::spawn(move || {
+            let r = ps.run_json(&scripts::ACT_WINUPDATE, Some(&json!({ "ids": ids })), Duration::from_secs(7200));
+            let outcome = match r {
+                Ok(v) => updateinstall::interpret(&v),
+                Err(e) => updateinstall::Outcome { state: "error".into(), headline: "L'installazione non si è conclusa.".into(), advice: Some("Riprova più tardi. Se continua, il motivo è nel registro dei comandi (Impostazioni).".into()), items: vec![], reboot_required: false, windows_text: format!("{e:#}") },
+            };
+            log.record(if outcome.state == "ok" { "info" } else { "warn" }, "azione", &format!("Aggiornamenti ({n} scelti): {}", outcome.headline), "");
+            let _ = db.cache_set("winupdate:install", &serde_json::to_string(&outcome).unwrap_or_default());
+            running.lock().unwrap_or_else(|e| e.into_inner()).remove(UPDATE_JOB);
+        });
+        Ok(json!({ "started": true, "restore_point": rp.map(|r| r.message) }))
     }
 }
+
+/// Chiave con cui l'installazione di aggiornamenti compare tra i lavori lunghi in corso.
+const UPDATE_JOB: &str = "winupdate_install";

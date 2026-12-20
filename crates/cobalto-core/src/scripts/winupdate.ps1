@@ -10,7 +10,7 @@ try {
     $type = 'software'
     if ($u.Type -eq 2) { $type = 'driver' }
     $cats = @(); foreach ($c in $u.Categories) { $cats += [string]$c.Name }
-    $items += @{ title=[string]$u.Title; type=$type; categories=($cats -join ', '); reboot=[bool]$u.RebootRequired;
+    $items += @{ id=[string]$u.Identity.UpdateID; title=[string]$u.Title; type=$type; categories=($cats -join ', '); reboot=[bool]$u.RebootRequired;
                  kb=((@($u.KBArticleIDs) | ForEach-Object { 'KB' + $_ }) -join ', ');
                  driver_manufacturer=[string]$u.DriverManufacturer; driver_model=[string]$u.DriverModel;
                  driver_version=[string]$u.DriverVerDate; severity=[string]$u.MsrcSeverity }

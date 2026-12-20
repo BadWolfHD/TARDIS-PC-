@@ -46,7 +46,8 @@ pub struct CrashReport {
 /// Cosa il pulsante di un passo fa davvero: apre una pagina di Cobalto, una finestra di Windows o riavvia Cobalto da amministratore.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 pub struct FixAction {
-    /// "route" (pagina di Cobalto, `#/…`) | "setting" (strumento di Windows, id di `open_windows_setting`) | "elevate"
+    /// "route" (pagina di Cobalto, `#/…`) | "setting" (strumento di Windows, id di `open_windows_setting`) | "elevate" (riavvio come amministratore)
+    /// | "winupdate" · "sfc" · "power_plan" (interventi che Cobalto esegue da sé dalla guida, ognuno con conferma)
     pub kind: String,
     pub target: String,
     pub label: String,
@@ -80,7 +81,7 @@ pub struct FixPlan {
 }
 
 /// Gli id dei passi che l'utente può segnare come «fatti» (servono a validare l'impostazione salvata).
-pub const STEP_IDS: &[&str] = &["admin", "updates", "gpu_clean", "memory", "files", "disk", "heat", "power", "oc", "dump", "last"];
+pub const STEP_IDS: &[&str] = &["admin", "updates", "gpu_clean", "memory", "files", "disk", "heat", "power", "plan", "oc", "dump", "last"];
 
 /// (nome, significato, area probabile) dei codici più comuni.
 pub fn explain(code: u32) -> Option<(&'static str, &'static str, &'static str)> {
@@ -234,9 +235,18 @@ fn areas_of(area: &str) -> Vec<&'static str> {
     v
 }
 
+/// Cosa sa Cobalto del PC al momento di costruire il piano.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct FixContext {
+    pub is_admin: bool,
+    /// Il piano «Prestazioni elevate» esiste, non è già attivo e l'Ottimizzazione lo proporrebbe (PC fisso).
+    pub high_perf_offered: bool,
+}
+
 /// Il piano per risolvere: passi dal più semplice e sicuro al più impegnativo. Cobalto non sa QUALE componente è colpevole:
 /// i passi sono scelti e ordinati dagli indizi dei dati (codici, riavvii improvvisi, reset del driver video), non da una diagnosi.
-pub fn fix_plan(r: &CrashReport, is_admin: bool) -> FixPlan {
+pub fn fix_plan(r: &CrashReport, ctx: &FixContext) -> FixPlan {
+    let is_admin = ctx.is_admin;
     let mut counts: Vec<(&'static str, usize)> = Vec::new();
     let mut bump = |a: &'static str, n: usize| match counts.iter_mut().find(|(x, _)| *x == a) {
         Some(c) => c.1 += n,
@@ -272,7 +282,7 @@ pub fn fix_plan(r: &CrashReport, is_admin: bool) -> FixPlan {
             Some(FixAction { kind: "elevate".into(), target: String::new(), label: "Riavvia come amministratore".into() })));
     }
     first.push(step("updates", "subito", "Aggiorna Windows e i driver", format!("Tra gli arresti letti ci sono {}: un aggiornamento è il primo tentativo, gratuito e di solito sicuro.", [(bsod > 0).then(|| plural(bsod, "schermata blu", "schermate blu")), (power > 0).then(|| plural(power, "riavvio improvviso", "riavvii improvvisi")), (tdr > 0).then(|| plural(tdr, "ripristino del driver video", "ripristini del driver video"))].into_iter().flatten().collect::<Vec<_>>().join(", ")),
-        &["Windows Update: installa anche gli aggiornamenti facoltativi dei driver.", "Scheda video, chipset e rete: scaricali solo dal sito ufficiale del produttore (Cobalto non scarica driver).", "BIOS: solo se il produttore indica una correzione per il tuo problema, e seguendo le precauzioni della pagina Aggiornamenti."], None, route("#/updates", "Apri Aggiornamenti")));
+        &["Cobalto cerca su Windows Update (Microsoft), ti mostra l'elenco e installa solo quelli che scegli tu. Non riavvia il PC.", "Gli aggiornamenti dei driver sono facoltativi: spuntali tu se vuoi provarli.", "Scheda video, chipset e rete: se Windows Update non ha l'ultima versione, scaricala solo dal sito ufficiale del produttore (Cobalto non scarica driver da altri siti).", "BIOS e firmware: Cobalto non li installa mai; solo se il produttore indica una correzione per il tuo problema, a mano e con le precauzioni della pagina Aggiornamenti."], None, Some(FixAction { kind: "winupdate".into(), target: String::new(), label: "Cerca e installa gli aggiornamenti".into() })));
 
     // (fit, ordine di base, passo): più indizi = prima; a parità, il più semplice prima.
     let mut mid: Vec<(usize, usize, FixStep)> = Vec::new();
@@ -288,7 +298,7 @@ pub fn fix_plan(r: &CrashReport, is_admin: bool) -> FixPlan {
     }
     if bsod >= 1 {
         mid.push((bsod.min(driver + disk), 2, step("files", "subito", "Controlla i file di sistema", format!("Con {} i file di Windows danneggiati sono una causa possibile; il controllo è in sola lettura.", plural(bsod, "schermata blu", "schermate blu")),
-            &["Apri «Controlli di Windows» ed esegui il controllo rapido dell'immagine e SFC.", "Se un controllo propone una riparazione, decidi tu se farla."], None, route("#/integrity", "Apri Controlli di Windows"))));
+            &["Cobalto fa controllare i file di sistema a Windows (SFC): dura da 5 a 20 minuti e non cambia nulla.", "Se Windows trova qualcosa da riparare, puoi chiedergli di ripararlo, con conferma e, se vuoi, un punto di ripristino."], None, Some(FixAction { kind: "sfc".into(), target: String::new(), label: "Controlla i file di sistema".into() }))));
     }
     if disk > 0 {
         mid.push((disk, 3, step("disk", "subito", "Controlla il disco e fai una copia dei dati", format!("{} puntano al disco o al suo controller.", plural(disk, "segnalazione", "segnalazioni")),
@@ -302,6 +312,12 @@ pub fn fix_plan(r: &CrashReport, is_admin: bool) -> FixPlan {
         mid.push((power, 5, step("power", "hardware", "Controlla alimentazione e cavi", format!("{} senza schermata blu: il PC si è spento di colpo, e spesso dipende da alimentazione, calore o un blocco totale più che da un driver.", plural(power, "riavvio improvviso", "riavvii improvvisi")),
             &["Per qualche giorno collega il PC direttamente alla presa a muro, senza ciabatta o prolunga di dubbia qualità.", "A PC spento e scollegato, controlla che i cavi di alimentazione della scheda madre e della scheda video siano ben inseriti.", "Prova a disattivare l'avvio rapido: Pannello di controllo → Opzioni risparmio energia → «Specifica cosa fare quando si preme il pulsante di alimentazione» → togli la spunta a «Attiva avvio rapido».", "Se hai un altro alimentatore di potenza adeguata, provarlo è la prova più chiara: se gli spegnimenti spariscono, l'alimentatore era con ogni probabilità la causa."],
             Some("Non aprire l'alimentatore: dentro ci sono tensioni pericolose anche a PC spento. Cobalto non può sapere se l'avvio rapido c'entri: è una prova."), None)));
+    }
+    if ctx.high_perf_offered && (power > 0 || hw > 0 || bsod > 0) {
+        mid.push((power.max(1), 5, step("plan", "subito", "Prova il piano di alimentazione «Prestazioni elevate»", "I risparmi energetici di Windows (CPU che scende di frequenza, periferiche che si spengono) a volte causano instabilità: è una prova facile da fare e da disfare.".to_string(),
+            &["Cobalto imposta il piano già presente in Windows e ricorda quello di prima: non crea né modifica piani.", "Usa il PC qualche giorno: se gli arresti spariscono, il piano era una causa e puoi lasciarlo così.", "Se non cambia nulla, torna al piano di prima con il pulsante qui sotto o da Ottimizzazione → Backup."],
+            Some("Consumi e calore a riposo sono un po' più alti. È una prova, non una cura sicura."),
+            Some(FixAction { kind: "power_plan".into(), target: crate::optimizer::HIGH_PERF.into(), label: "Usa «Prestazioni elevate»".into() }))));
     }
     if hw > 0 || bios > 0 {
         mid.push((hw.saturating_sub(power) + bios + power / 2, 6, step("oc", "subito", "Togli overclock, undervolt e profili di memoria per una prova", format!("{} (arresti improvvisi e codici hardware) sono compatibili con hardware o impostazioni spinte oltre i valori standard.", plural(hw + bios, "segnalazione", "segnalazioni")),
@@ -376,13 +392,17 @@ mod tests {
         CrashReport::from_json(&v, 1)
     }
 
+    fn ctx(is_admin: bool, high_perf_offered: bool) -> FixContext {
+        FixContext { is_admin, high_perf_offered }
+    }
+
     fn ids(p: &FixPlan) -> Vec<&str> {
         p.steps.iter().map(|s| s.id.as_str()).collect()
     }
 
     #[test]
     fn no_events_means_no_steps_and_no_invented_problem() {
-        let p = fix_plan(&report(&[], 0, 0, 0), true);
+        let p = fix_plan(&report(&[], 0, 0, 0), &ctx(true, true));
         assert!(p.steps.is_empty());
         assert!(p.caveat.contains("Non ci sono arresti"));
     }
@@ -390,7 +410,7 @@ mod tests {
     #[test]
     fn many_sudden_restarts_lead_with_power_heat_and_defaults_not_with_drivers() {
         // Il caso reale: 3 schermate blu e 20 riavvii improvvisi senza schermata blu.
-        let p = fix_plan(&report(&["0x0000001A", "0x00000124", "0x0000003B"], 20, 0, 3), false);
+        let p = fix_plan(&report(&["0x0000001A", "0x00000124", "0x0000003B"], 20, 0, 3), &ctx(false, true));
         let order = ids(&p);
         assert_eq!(&order[..2], &["admin", "updates"], "prima i passi che valgono sempre");
         let pos = |id: &str| order.iter().position(|x| *x == id).unwrap();
@@ -403,7 +423,7 @@ mod tests {
 
     #[test]
     fn video_resets_put_the_clean_driver_install_first_among_the_specific_steps() {
-        let p = fix_plan(&report(&["0x00000116"], 0, 4, 0), true);
+        let p = fix_plan(&report(&["0x00000116"], 0, 4, 0), &ctx(true, true));
         let order = ids(&p);
         assert_eq!(order[0], "updates", "amministratore: nessun passo «admin»");
         assert_eq!(order[1], "gpu_clean");
@@ -413,14 +433,14 @@ mod tests {
 
     #[test]
     fn disk_codes_add_the_backup_step() {
-        let p = fix_plan(&report(&["0x0000007A", "0x0000007A"], 0, 0, 0), true);
+        let p = fix_plan(&report(&["0x0000007A", "0x0000007A"], 0, 0, 0), &ctx(true, true));
         let d = p.steps.iter().find(|s| s.id == "disk").expect("passo sul disco");
         assert!(d.how[0].contains("copia"), "prima di tutto la copia dei dati");
     }
 
     #[test]
     fn suspects_count_each_area_a_code_points_to_and_are_sorted() {
-        let p = fix_plan(&report(&["0x00000116", "0x00000116", "0x0000001E"], 0, 1, 0), true);
+        let p = fix_plan(&report(&["0x00000116", "0x00000116", "0x0000001E"], 0, 1, 0), &ctx(true, true));
         let top = &p.suspects[0];
         assert_eq!(top.area, "Scheda video");
         assert_eq!(top.count, 3, "due codici video + un ripristino del driver");
@@ -430,18 +450,45 @@ mod tests {
 
     #[test]
     fn actions_only_point_to_things_that_exist() {
-        let p = fix_plan(&report(&["0x0000007A", "0x00000116", "0x0000001A"], 2, 2, 1), false);
+        let p = fix_plan(&report(&["0x0000007A", "0x00000116", "0x0000001A"], 2, 2, 1), &ctx(false, true));
         for s in &p.steps {
             if let Some(a) = &s.action {
                 match a.kind.as_str() {
                     "route" => assert!(["#/updates", "#/integrity", "#/storage", "#/monitor"].contains(&a.target.as_str()), "pagina sconosciuta: {}", a.target),
                     "setting" => assert_eq!(a.target, "memory_diagnostic"),
                     "elevate" => assert_eq!(s.id, "admin"),
+                    "winupdate" => assert_eq!(s.id, "updates"),
+                    "sfc" => assert_eq!(s.id, "files"),
+                    "power_plan" => assert_eq!((s.id.as_str(), a.target.as_str()), ("plan", crate::optimizer::HIGH_PERF)),
                     k => panic!("azione sconosciuta {k}"),
                 }
                 assert!(!a.label.is_empty());
             }
             assert!(!s.how.is_empty(), "ogni passo dice come si fa");
         }
+    }
+
+    #[test]
+    fn power_plan_step_only_when_the_optimizer_would_really_offer_it() {
+        let r = report(&["0x00000124"], 20, 0, 1);
+        let with = fix_plan(&r, &ctx(true, true));
+        let step = with.steps.iter().find(|s| s.id == "plan").expect("passo del piano di alimentazione");
+        assert!(step.caution.as_deref().unwrap().contains("prova"), "presentato come prova");
+        assert!(ids(&with).iter().position(|i| *i == "power") < ids(&with).iter().position(|i| *i == "oc"));
+        let without = fix_plan(&r, &ctx(true, false));
+        assert!(!ids(&without).contains(&"plan"), "portatile, piano già attivo o assente: nessun pulsante che non servirebbe");
+        // Solo reset del driver video: il piano di alimentazione non è un indizio.
+        assert!(!ids(&fix_plan(&report(&[], 0, 3, 0), &ctx(true, true))).contains(&"plan"));
+    }
+
+    #[test]
+    fn interventions_are_declared_as_confirmed_actions_not_silent_fixes() {
+        let p = fix_plan(&report(&["0x0000001A"], 2, 0, 0), &ctx(true, true));
+        for id in ["updates", "files", "plan"] {
+            let s = p.steps.iter().find(|s| s.id == id).unwrap();
+            assert!(s.action.is_some(), "{id}: ha un pulsante");
+        }
+        let upd = p.steps.iter().find(|s| s.id == "updates").unwrap();
+        assert!(upd.how.iter().any(|h| h.contains("solo quelli che scegli tu")) && upd.how.iter().any(|h| h.contains("Non riavvia")));
     }
 }

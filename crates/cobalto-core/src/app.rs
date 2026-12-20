@@ -691,6 +691,8 @@ impl Core {
             "battery_get" => self.cmd_battery_get(a),
             "integrity_get" => self.cmd_integrity_get(a),
             "integrity_start" => self.cmd_integrity_start(a),
+            "updates_install" => self.cmd_updates_install(a),
+            "updates_install_get" => self.cmd_updates_install_get(a),
             "gametune_plan" => self.cmd_gametune_plan(a),
             "gametune_apply" => self.cmd_gametune_apply(a),
             "gametune_restore_all" => self.cmd_gametune_restore_all(a),
@@ -942,7 +944,8 @@ impl Core {
                 let days = a["days"].as_u64().unwrap_or(90).clamp(1, 365);
                 let v = self.ps.run_json(&scripts::CRASHES, Some(&json!({ "days": days })), Duration::from_secs(120))?;
                 let mut r = CrashReport::from_json(&v, now);
-                r.plan = Some(crate::crashes::fix_plan(&r, self.is_admin));
+                let high_perf_offered = self.inventory().map(|inv| self.optimizer.scan(&inv).actions.iter().any(|x| x.id == "power_plan" && x.state == "applicable" && x.target.as_deref() == Some(crate::optimizer::HIGH_PERF))).unwrap_or(false);
+                r.plan = Some(crate::crashes::fix_plan(&r, &crate::crashes::FixContext { is_admin: self.is_admin, high_perf_offered }));
                 self.st().crashes = Some(r.clone());
                 Ok(serde_json::to_value(r)?)
             }
@@ -1040,7 +1043,7 @@ impl Core {
                 scripts::ACT_REGISTRY, scripts::ACT_STARTUP, scripts::ACT_SERVICE, scripts::ACT_POWER, scripts::ACT_GROUP, scripts::FILEVER, scripts::STEAMREQ,
                 scripts::ACT_CLEAN, scripts::ACT_RESTOREPOINT, scripts::CRASHES, scripts::DISPLAYS, scripts::ACT_NVIDIAAPP, scripts::ACT_GPUPREF,
                 scripts::BATTERY, scripts::BOOT, scripts::INTEGRITY, scripts::ACT_INTEGRITY, scripts::ACT_TRASH,
-                scripts::RELIABILITY, scripts::BOOTSLOW, scripts::STARTUP_SIG
+                scripts::RELIABILITY, scripts::BOOTSLOW, scripts::STARTUP_SIG, scripts::ACT_WINUPDATE
             ]
             .iter()
             .map(|x| json!({ "name": x.name, "description": x.description, "body": x.body, "modifies_system": x.name.starts_with("act_") }))
@@ -1124,6 +1127,38 @@ mod tests {
         assert!(set("improve,improve,improve,improve,improve,improve,improve,improve,improve,improve").is_err());
         let s = core.dispatch("settings_get", &json!({})).unwrap();
         assert_eq!(s["dashboard_sections"], json!("none"));
+    }
+
+    #[test]
+    fn update_install_needs_confirmation_and_only_installs_what_the_search_showed() {
+        let d = tempfile::tempdir().unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        let g1 = "0a1b2c3d-4e5f-6789-abcd-ef0123456789";
+        let g2 = "11111111-2222-3333-4444-555555555555";
+        // senza conferma non parte nulla
+        assert!(core.dispatch("updates_install", &json!({"ids": [g1]})).unwrap_err().to_string().contains("conferma"));
+        // identificatori non validi
+        assert!(core.dispatch("updates_install", &json!({"ids": ["'; calc"], "confirmed": true})).unwrap_err().to_string().contains("non valido"));
+        assert!(core.dispatch("updates_install", &json!({"ids": [], "confirmed": true})).is_err());
+        let many: Vec<String> = (0..21).map(|i| format!("00000000-0000-0000-0000-{:012}", i)).collect();
+        assert!(core.dispatch("updates_install", &json!({"ids": many, "confirmed": true})).is_err());
+        // prima serve la ricerca
+        assert!(core.dispatch("updates_install", &json!({"ids": [g1], "confirmed": true})).unwrap_err().to_string().contains("Prima cerca"));
+        // un aggiornamento che la ricerca non ha mostrato è rifiutato
+        let item = |id: &str| crate::drivers::UpdateItem { id: id.into(), title: "Aggiornamento di prova".into(), ..Default::default() };
+        core.st().updates = Some(crate::drivers::UpdateScan { scanned_ms: 1, items: vec![item(g1)], error: None, verified_by: "Windows Update (Microsoft)".into() });
+        assert!(core.dispatch("updates_install", &json!({"ids": [g2], "confirmed": true})).unwrap_err().to_string().contains("non risulta"));
+        // firmware e BIOS non si installano mai, anche se la ricerca li ha mostrati
+        let fw = "22222222-3333-4444-5555-666666666666";
+        core.st().updates = Some(crate::drivers::UpdateScan { scanned_ms: 1, items: vec![item(g1), crate::drivers::UpdateItem { id: fw.into(), title: "System Firmware - 3.1".into(), kind: "driver".into(), ..Default::default() }], error: None, verified_by: "Windows Update (Microsoft)".into() });
+        assert!(core.dispatch("updates_install", &json!({"ids": [fw], "confirmed": true})).unwrap_err().to_string().contains("firmware o BIOS"));
+        // un aggiornamento mostrato è accettato fino al controllo su Windows: qui (Linux) si ferma lì e dice perché
+        let e = core.dispatch("updates_install", &json!({"ids": [g1.to_uppercase()], "confirmed": true})).unwrap_err().to_string();
+        if !cfg!(windows) {
+            assert!(e.contains("solo su Windows"), "{e}");
+        }
+        let g = core.dispatch("updates_install_get", &json!({})).unwrap();
+        assert!(g["running_since_ms"].is_null() && g["last"].is_null());
     }
 
     #[test]

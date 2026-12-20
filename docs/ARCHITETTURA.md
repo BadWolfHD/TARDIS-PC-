@@ -182,9 +182,20 @@ Ripiego su `%LOCALAPPDATA%\Cobalto` (e report in Documenti) quando l'eseguibile 
   li giustificano e sono ordinati: prima quelli che valgono sempre (amministratore se manca, aggiornamenti), poi quelli specifici per numero di indizi, poi il dump (se
   esistono minidump) e «se dopo tutto continua». Se non c'è nessun arresto il piano è vuoto.
 - Ogni azione punta a qualcosa che esiste: `route` (pagine di Cobalto `#/updates`, `#/integrity`, `#/storage`, `#/monitor`), `setting` (solo `memory_diagnostic`, già nell'elenco
-  chiuso di `open_windows_setting`) o `elevate` (`restart_elevated`). Un test controlla che nessun passo abbia azioni diverse. Il testo non nomina mai un colpevole.
+  chiuso di `open_windows_setting`), `elevate` (`restart_elevated`) o uno dei tre interventi eseguiti da Cobalto (`winupdate`, `sfc`, `power_plan`, vedi sotto). Un test controlla che nessun
+  passo abbia azioni diverse. Il testo non nomina mai un colpevole. `fix_plan` riceve un `FixContext{is_admin, high_perf_offered}`: il passo del piano di alimentazione compare solo se
+  l'Ottimizzazione lo proporrebbe davvero (PC fisso, piano presente e non già attivo).
 - `crashes_scan` aggiunge `plan` alla risposta (`is_admin` dal processo). I passi segnati «L'ho fatto» sono nell'impostazione locale `crashfix_done` (`id:ms,id:ms`,
   validata: solo id noti di `crashes::STEP_IDS`, uno per passo, al massimo 300 caratteri). L'interfaccia (`src/lib/crashfix.ts`) conta gli arresti con data **successiva**
   all'ultimo passo segnato e lo dice con tre stati: «è presto» (meno di 7 giorni), «nessun arresto da allora» (con l'avviso che non prova nulla) e «continuano».
 - Interfaccia: `components/CrashModal.tsx` (schede «Come risolvere» e «Cosa è successo»); il pulsante compare nel risultato «Arresti anomali» di Diagnosi, nelle voci di «Cosa fare»
   con `basis` `hw_crashes` e nel controllo in Home, solo su Windows e sul PC locale.
+- **Interventi eseguiti dalla guida** (`src/components/FixPanels.tsx`, pannelli che si aprono nel passo; all'apertura leggono soltanto, nessuna modifica senza un clic e una conferma):
+  - `WinUpdatePanel`: `updates_check` (su clic) → elenco → `updates_install{ids, confirmed, restore_point}`. Il nucleo (`cmd_updates_install`) richiede conferma, 1–20 GUID validi che
+    compaiono nell'ultima ricerca (`State.updates`, per questo `UpdateItem` ha ora `id`), esclude firmware/BIOS/UEFI/microcodice (`updateinstall::is_firmware`, ripetuto nello script
+    `act_winupdate.ps1` e in `src/lib/updates.ts`), richiede Windows e amministratore, crea il punto di ripristino se richiesto (se fallisce non parte) e lancia un thread. Un lavoro lungo alla
+    volta: usa la stessa mappa `integrity_running` dei controlli di Windows (chiave `winupdate_install`). L'esito (`updateinstall::interpret`) è quello dichiarato da Windows per ogni
+    aggiornamento (codici 2/3/4/5), salvato in `cache` (`winupdate:install`) e letto da `updates_install_get`; il riavvio è solo segnalato.
+  - `SfcPanel`: `integrity_get`/`integrity_start` esistenti; `integrity_start` accetta ora `restore_point` per le riparazioni (creato prima; se non riesce la riparazione non parte).
+    Il passo si segna «fatto» da solo solo a riparazione conclusa, non dopo il solo controllo.
+  - `PowerPlanPanel`: `optimizer_scan` → azione `power_plan` con destinazione `optimizer::HIGH_PERF` → `optimizer_apply` (backup e ripristino già esistenti) e `optimizer_restore`.

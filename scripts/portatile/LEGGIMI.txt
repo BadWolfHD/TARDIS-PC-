@@ -29,7 +29,7 @@ SE WINDOWS DICE CHE LA CARTELLA E' "IN USO" (non si cancella)
 Vuol dire che un programma di Cobalto e' ancora attivo. Chiudi Cobalto, poi apri Gestione attivita' (Ctrl+Maiusc+Esc),
 scheda "Dettagli", e termina Cobalto.exe, CobaltoSensori.exe e PresentMon (se ci sono) e i powershell.exe rimasti.
 Se non basta, riavvia il PC: poi la cartella si cancella.
-Cobalto non installa servizi ne' driver. Per la temperatura della CPU i "sensori avanzati" usano PawnIO, un driver di
+Cobalto non installa servizi ne' driver da solo. Solo se glielo chiedi, dalla guida "Come risolvere" degli arresti anomali, fa installare a Windows Update (Microsoft) gli aggiornamenti che scegli tu: mai firmware o BIOS, e non riavvia il PC. Per la temperatura della CPU i "sensori avanzati" usano PawnIO, un driver di
 terzi che puoi installare tu (opzionale, vedi Impostazioni > Sensori): quello e' l'unico caso in cui resta qualcosa su Windows. Le versioni piu' vecchie di Cobalto potevano lasciare
 attiva una sonda PowerShell dopo la chiusura; da questa versione la sonda si ferma da sola insieme a Cobalto.
 

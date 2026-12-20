@@ -148,7 +148,7 @@ export const HELP: Record<string, HelpPage> = {
   },
   updates: {
     title: "Aggiornamenti",
-    intro: "Dove sono BIOS, processore, scheda video, chipset, audio, rete e Windows. Cobalto non scarica driver e non aggiorna mai il BIOS.",
+    intro: "Dove sono BIOS, processore, scheda video, chipset, audio, rete e Windows. Cobalto non scarica driver dai siti dei produttori e non aggiorna mai il BIOS; gli aggiornamenti di Windows Update si installano solo dalla guida «Come risolvere», su tua scelta.",
     items: [
       { label: "Controlla ora", text: "Rilegge i driver installati: solo lettura." },
       { label: "Cerca su Windows Update", text: "Chiede a Windows se ci sono aggiornamenti. Non li installa." },
@@ -211,7 +211,7 @@ export const HELP: Record<string, HelpPage> = {
     title: "Driver & Windows",
     intro: "Elenco completo dei driver installati e di Windows Update. Solo lettura.",
     items: [
-      { label: "Fonti ufficiali", text: "Link ai siti dei produttori. Cobalto non scarica né installa driver." },
+      { label: "Fonti ufficiali", text: "Link ai siti dei produttori. Da qui Cobalto non scarica né installa nulla." },
       { label: "Dispositivi con errori", text: "Elenca ciò che Windows segnala come non funzionante." },
     ],
   },
@@ -264,6 +264,6 @@ export const TUTORIAL: TutorialStep[] = [
   { icon: "logo", title: "Benvenuto in Cobalto", text: "Capisce cosa rallenta il tuo PC e ti dice cosa fare. Tutto resta su questo PC: nulla viene inviato a nessuno." },
   { icon: "diagnosis", title: "Home e Diagnosi", text: "La Home controlla il PC, dice cosa va e cosa no e ti fa sistemare da lì le cose sicure, sempre con la tua conferma. La Diagnosi, che si apre dalla Home, dice perché i giochi laggano: guasto, limite dell'hardware o qualcosa da sistemare. Solo con prove misurate: se non può misurare, lo dice." },
   { icon: "games", title: "Giochi e NVIDIA", text: "«Ottimizza per questo PC» ti mostra cosa cambierebbe e aspetta la tua conferma. «Ripristina com'era prima» riporta il gioco a com'era prima di Cobalto. NVIDIA spiega cosa sa fare la tua scheda." },
-  { icon: "pc", title: "Il mio PC", text: "Hardware, dischi e pulizia, aggiornamenti e manutenzione. Cobalto non scarica driver e non aggiorna il BIOS: ti indica dove cercarli. In Manutenzione segni tu quando pulisci o fai un backup." },
+  { icon: "pc", title: "Il mio PC", text: "Hardware, dischi e pulizia, aggiornamenti e manutenzione. Cobalto non scarica driver dai siti dei produttori e non aggiorna il BIOS: ti indica dove cercarli. In Manutenzione segni tu quando pulisci o fai un backup." },
   { icon: "help", title: "Decidi tu", text: "Nulla cambia senza la tua conferma e, dove si può, c'è il ripristino (la pulizia dei file invece non si annulla, e lo dice prima). In alto trovi il «?»: spiega ogni pagina e ogni pulsante. Si naviga anche con le frecce, Invio per aprire ed Esc per tornare." },
 ];

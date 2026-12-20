@@ -45,6 +45,7 @@ pub mod storage;
 pub mod thermal;
 pub mod tidy;
 pub mod tuning;
+pub mod updateinstall;
 pub mod updates_overview;
 pub mod verdict;
 
