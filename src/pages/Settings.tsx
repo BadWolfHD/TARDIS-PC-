@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { DiagnosticReportCard } from "../components/DiagnosticReport";
+import { PawnIoHelp, PawnIoRow } from "../components/PawnIoHint";
 import { Badge, Btn, Card, Empty, ErrorBox, Kv, Loading, Na, Notice, PageHeader, Tabs } from "../components/ui";
 import { call } from "../lib/api";
 import { ago, bytes, dateTime } from "../lib/format";
@@ -159,7 +160,9 @@ function Sensors() {
         <Kv k="Driver NVIDIA">{s.data.status.nvidia_smi ? <Badge kind="ok">disponibile</Badge> : <Badge kind="na">non trovato</Badge>}</Kv>
         <Kv k="LibreHardwareMonitor">{s.data.status.lhm_wmi ? <Badge kind="ok">{s.data.status.lhm_wmi}</Badge> : <Badge kind="na">non in esecuzione</Badge>}</Kv>
         <Kv k="Sensori avanzati dell'app">{s.data.status.sidecar_connected ? <Badge kind="ok">collegati</Badge> : <Badge kind="na">non attivi</Badge>}</Kv>
+        {s.data.status.sidecar_connected && <Kv k="Driver PawnIO (CPU e scheda madre)"><PawnIoRow pawnio={s.data.status.pawnio} /></Kv>}
         <Kv k="Zone termiche ACPI">{s.data.status.thermal_zone_available ? <Badge kind="info">disponibili</Badge> : <Badge kind="na">non disponibili</Badge>}</Kv>
+        {s.data.status.pawnio === false && <div style={{ marginTop: 12 }}><PawnIoHelp /></div>}
         {info?.is_windows && !info.is_admin && <div style={{ marginTop: 12 }}><Btn busy={busy === "elev"} onClick={() => run("elev", () => call("restart_elevated", {}), "Conferma la richiesta di Windows, poi chiudi questa finestra.")}>Riavvia come amministratore</Btn><p className="dim sm">I sensori avanzati (temperatura CPU, consumi) leggono dati della scheda madre e richiedono il permesso di amministratore. L'app lo chiede solo qui, su tua richiesta.</p></div>}
       </Card>
       <Card title="Soglie termiche della tua CPU">

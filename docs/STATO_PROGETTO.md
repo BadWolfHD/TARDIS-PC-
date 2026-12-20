@@ -111,6 +111,11 @@ Risponde a «guasto o usura / limite della potenza / si sistema» con prove, dat
 (179 in tutto), 3 dell'interfaccia (12 in tutto), prova in browser reale con 4 scenari simulati SOLO per l'impaginazione. Da controllare su Windows reale:
 tutti i controlli di salute da cui dipende (dischi, SMART, WHEA, arresti anomali) sono scritti ma mai eseguiti su un PC vero; le soglie degli indizi
 (8 GB, 4 GB di memoria video, 4 thread, 8 anni, partita di almeno 120 s) sono scelte mie, non misure.
+Sensori avanzati, libreria aggiornata (20-12-2026, approvata dall'utente): LibreHardwareMonitorLib 0.9.4 → 0.9.6, che non usa più il driver WinRing0 (vulnerabile, CVE-2020-14979) ma
+PawnIO. **PawnIO non è incluso e Cobalto non lo installa** (regola «niente driver da siti sconosciuti»): lo installa l'utente; senza, temperatura/consumi/frequenza della CPU e sensori della
+scheda madre sono «non disponibili» e l'interfaccia lo dice (riga «Driver PawnIO» in Monitoraggio e Impostazioni → Sensori, con pagina ufficiale e comando winget; avviso su anti-cheat come FACEIT).
+Il sensore dichiara `pawnio: true|false` sulla pipe (rilevamento del servizio/file: NON verificato su un PC reale). `scripts/check-sidecar.ps1` in CI avvia il sensore e controlla risposta,
+uscita con l'app e cartella cancellabile (non blocca la build). Aggiunta alla lista dei siti apribili solo la pagina `github.com/namazso/PawnIO.Setup`. 215 test del nucleo.
 Tutorial, aiuto e stile Apple TV (20-12-2026): tutorial di 5 schermate al primo avvio (impostazione `tutorial_done`, salvata solo
 in locale; si salta, si rivede da Impostazioni o dal pannello «?»); pannello «Come funziona» per ogni pagina (`src/lib/help.ts`, testi
 controllati uno a uno contro il codice, con un test che impedisce pagine senza spiegazione); navigazione da tastiera spaziale (`src/lib/spatial.ts`,

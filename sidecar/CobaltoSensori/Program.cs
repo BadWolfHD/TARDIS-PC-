@@ -1,7 +1,9 @@
 // Cobalto – sensori avanzati (componente opzionale, richiede amministratore).
 //
 // Protocollo: una riga JSON al secondo sulla named pipe \\.\pipe\cobalto-sensori:
-//   {"sensors":[{"hardware":"...","hw_type":"cpu|gpu|storage|memory|mainboard|other","name":"...","type":"Temperature","value":42.0,"identifier":"/intelcpu/0/temperature/0"}]}
+//   {"pawnio":true|false,"sensors":[{"hardware":"...","hw_type":"cpu|gpu|storage|memory|mainboard|other","name":"...","type":"Temperature","value":42.0,"identifier":"/intelcpu/0/temperature/0"}]}
+// - "pawnio": se il driver PawnIO (installato a parte dall'utente) è presente. Senza, la libreria non legge
+//   temperatura, potenza e frequenza della CPU né i sensori della scheda madre. Cobalto non lo installa mai.
 // - La pipe è in SOLA LETTURA per gli utenti interattivi (nessuno può scrivere o impartire comandi).
 // - Nessuna connessione di rete, nessun file scritto, nessuna telemetria.
 // - Termina da solo quando il processo dell'app (--parent-pid) si chiude.
@@ -14,6 +16,7 @@ using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using LibreHardwareMonitor.Hardware;
+using Microsoft.Win32;
 
 namespace CobaltoSensori
 {
@@ -22,6 +25,7 @@ namespace CobaltoSensori
         private const string PipeName = "cobalto-sensori";
         private static Computer _computer;
         private static int _closing;
+        private static bool _pawnio;
 
         // Scarica il driver di LibreHardwareMonitor e libera i suoi file: va fatto prima di uscire, altrimenti il file del
         // driver resta in uso fino al riavvio e la cartella di Cobalto non si può cancellare.
@@ -29,6 +33,20 @@ namespace CobaltoSensori
         {
             if (Interlocked.Exchange(ref _closing, 1) != 0) return;
             try { _computer?.Close(); } catch { }
+        }
+
+        // Il driver PawnIO lo installa l'utente (non è incluso in Cobalto né nella libreria). Si cerca il suo servizio
+        // o il suo file: è solo un'informazione per l'interfaccia, non cambia come si leggono i sensori.
+        private static bool PawnIoPresent()
+        {
+            try
+            {
+                using (var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\PawnIO"))
+                    if (k != null) return true;
+            }
+            catch { }
+            try { return File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PawnIO", "PawnIO.sys")); }
+            catch { return false; }
         }
 
         private static int Main(string[] args)
@@ -52,6 +70,7 @@ namespace CobaltoSensori
                 IsBatteryEnabled = false,
             };
             _computer = computer;
+            _pawnio = PawnIoPresent();
             AppDomain.CurrentDomain.ProcessExit += (s, e) => CloseHardware();
             try { computer.Open(); }
             catch { CloseHardware(); return 2; }
@@ -98,7 +117,7 @@ namespace CobaltoSensori
 
         private static string Snapshot(Computer c)
         {
-            var sb = new StringBuilder("{\"sensors\":[");
+            var sb = new StringBuilder(_pawnio ? "{\"pawnio\":true,\"sensors\":[" : "{\"pawnio\":false,\"sensors\":[");
             bool first = true;
             foreach (var hw in c.Hardware) Collect(hw, sb, ref first);
             return sb.Append("]}").ToString();

@@ -88,7 +88,7 @@ pub fn allowed_url(url: &str) -> bool {
         return false;
     }
     ["nvidia.com", "amd.com", "intel.com", "microsoft.com", "riotgames.com", "support-leagueoflegends.riotgames.com", "asus.com", "msi.com", "gigabyte.com", "asrock.com", "dell.com", "hp.com", "lenovo.com", "acer.com", "github.com"].iter().any(|d| host == *d || host.ends_with(&format!(".{d}")))
-        && (!host.ends_with("github.com") || url.starts_with("https://github.com/GameTechDev/PresentMon") || url.starts_with("https://github.com/LibreHardwareMonitor/"))
+        && (!host.ends_with("github.com") || url.starts_with("https://github.com/GameTechDev/PresentMon") || url.starts_with("https://github.com/LibreHardwareMonitor/") || url.starts_with("https://github.com/namazso/PawnIO.Setup"))
 }
 
 impl Drop for Core {
@@ -1034,6 +1034,8 @@ mod tests {
         assert!(allowed_url("https://www.nvidia.com/Download/index.aspx"));
         assert!(allowed_url("https://support.microsoft.com/it-it"));
         assert!(allowed_url("https://github.com/GameTechDev/PresentMon/releases"));
+        assert!(allowed_url("https://github.com/namazso/PawnIO.Setup/releases"));
+        assert!(!allowed_url("https://github.com/namazso/altro-repo"));
         assert!(!allowed_url("https://github.com/qualcun-altro/repo"));
         assert!(!allowed_url("http://www.nvidia.com"));
         assert!(!allowed_url("https://nvidia.com.evil.example/x"));

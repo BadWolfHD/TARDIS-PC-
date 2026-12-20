@@ -85,6 +85,8 @@ struct HubState {
     sidecar_ts: i64,
     probe_running: bool,
     sidecar_connected: bool,
+    /// Il sidecar dichiara se il driver PawnIO (installato dall'utente) è presente. `None` = non dichiarato.
+    sidecar_pawnio: Option<bool>,
 }
 
 pub struct SensorHub {
@@ -98,6 +100,8 @@ pub struct SensorStatus {
     pub nvidia_smi: bool,
     pub lhm_wmi: Option<String>,
     pub sidecar_connected: bool,
+    /// Driver PawnIO presente? Solo se i sensori avanzati sono collegati e lo dichiarano; altrimenti `None`.
+    pub pawnio: Option<bool>,
     pub thermal_zone_available: bool,
 }
 
@@ -215,6 +219,15 @@ pub fn parse_sidecar_line(line: &str) -> Option<Vec<RawSensor>> {
     }
     Some(out)
 }
+
+/// Legge dal messaggio del sidecar se il driver PawnIO è presente (`None` se il campo manca: versioni vecchie).
+pub fn parse_sidecar_pawnio(line: &str) -> Option<bool> {
+    let v: Value = serde_json::from_str(line.trim().trim_start_matches('\u{feff}')).ok()?;
+    v.get("pawnio")?.as_bool()
+}
+
+/// Frase per quando i sensori avanzati sono attivi ma il driver PawnIO manca: dice la causa vera, senza promettere nulla.
+const PAWNIO_MISSING: &str = "Per leggere questo dato serve il driver PawnIO, che Cobalto non installa da solo e che non è stato trovato. Se vuoi, installalo tu (vedi Impostazioni → Sensori); senza, Cobalto funziona lo stesso.";
 
 fn is_kind(s: &RawSensor, kind: &str) -> bool {
     s.kind.eq_ignore_ascii_case(kind)
@@ -517,11 +530,13 @@ impl SensorHub {
                         if let Some(s) = parse_sidecar_line(&line) {
                             let mut st = self.lock();
                             st.sidecar = s;
+                            st.sidecar_pawnio = parse_sidecar_pawnio(&line);
                             st.sidecar_ts = now_ms();
                         }
                     }
                     let mut st = self.lock();
                     st.sidecar_connected = false;
+                    st.sidecar_pawnio = None;
                     st.sidecar.clear();
                 }
                 Err(_) => std::thread::sleep(Duration::from_secs(4)),
@@ -537,6 +552,7 @@ impl SensorHub {
             nvidia_smi: !st.nvidia.is_empty() && now_ms() - st.nvidia_ts < 10_000,
             lhm_wmi: st.probe.as_ref().and_then(|(p, ts)| if now_ms() - *ts < 15_000 { p.lhm_ns.clone() } else { None }),
             sidecar_connected: st.sidecar_connected && now_ms() - st.sidecar_ts < 5_000,
+            pawnio: if st.sidecar_connected && now_ms() - st.sidecar_ts < 5_000 { st.sidecar_pawnio } else { None },
             thermal_zone_available: st.probe.as_ref().map(|(p, _)| !p.zones.is_empty()).unwrap_or(false),
         }
     }
@@ -561,6 +577,9 @@ impl SensorHub {
                 }
             }
         }
+        if fresh - st.sidecar_ts < 5_000 && st.sidecar_pawnio == Some(false) {
+            return Sensor::unavailable(PAWNIO_MISSING);
+        }
         Sensor::unavailable(
             "Windows non espone la temperatura dei core della CPU senza un driver di sensori. Abilita i «sensori avanzati» nelle Impostazioni (richiede amministratore) oppure avvia LibreHardwareMonitor.",
         )
@@ -579,6 +598,9 @@ impl SensorHub {
                     return Sensor::reading(w, p.lhm_ns.clone().unwrap_or_default(), Confidence::High);
                 }
             }
+        }
+        if now_ms() - st.sidecar_ts < 5_000 && st.sidecar_pawnio == Some(false) {
+            return Sensor::unavailable(PAWNIO_MISSING);
         }
         Sensor::unavailable("Il consumo della CPU richiede i sensori avanzati (amministratore).")
     }
@@ -809,6 +831,49 @@ mod tests {
         let xml = "<nvidia_smi_log><gpu id=\"x\"><product_name>X</product_name><fan_speed>N/A</fan_speed></gpu></nvidia_smi_log>";
         let g = parse_nvidia_xml(xml);
         assert_eq!(g[0].fan_pct, None);
+    }
+
+    #[test]
+    fn sidecar_declares_whether_pawnio_is_present() {
+        assert_eq!(parse_sidecar_pawnio(r#"{"pawnio":false,"sensors":[]}"#), Some(false));
+        assert_eq!(parse_sidecar_pawnio(r#"{"pawnio":true,"sensors":[]}"#), Some(true));
+        // versioni vecchie del sidecar o campo non booleano: non si indovina
+        assert_eq!(parse_sidecar_pawnio(r#"{"sensors":[]}"#), None);
+        assert_eq!(parse_sidecar_pawnio(r#"{"pawnio":"si","sensors":[]}"#), None);
+        assert_eq!(parse_sidecar_pawnio("non json"), None);
+        // il nuovo campo non rovina la lettura dei sensori
+        let l = r#"{"pawnio":false,"sensors":[{"hardware":"GPU","hw_type":"gpu","name":"GPU Core","type":"Temperature","value":61.0,"identifier":"/gpu-nvidia/0/temperature/0"}]}"#;
+        assert_eq!(parse_sidecar_line(l).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn missing_pawnio_is_named_only_when_the_sidecar_says_so() {
+        let hub = SensorHub::new();
+        // sensori avanzati collegati, driver dichiarato assente, nessuna temperatura CPU: si dice la causa vera
+        {
+            let mut st = hub.lock();
+            st.sidecar_connected = true;
+            st.sidecar_ts = now_ms();
+            st.sidecar_pawnio = Some(false);
+        }
+        assert!(hub.cpu_temp().note.unwrap().contains("PawnIO"));
+        assert!(hub.cpu_power().note.unwrap().contains("PawnIO"));
+        assert_eq!(hub.status().pawnio, Some(false));
+        // driver presente ma nessun sensore CPU: non si accusa il driver
+        hub.lock().sidecar_pawnio = Some(true);
+        assert!(!hub.cpu_temp().note.unwrap().contains("PawnIO"));
+        assert_eq!(hub.status().pawnio, Some(true));
+        // il sidecar non dice nulla: nessuna affermazione
+        hub.lock().sidecar_pawnio = None;
+        assert!(!hub.cpu_temp().note.unwrap().contains("PawnIO"));
+        assert_eq!(hub.status().pawnio, None);
+        // sidecar non collegato (dato vecchio): lo stato non viene riferito
+        {
+            let mut st = hub.lock();
+            st.sidecar_pawnio = Some(false);
+            st.sidecar_connected = false;
+        }
+        assert_eq!(hub.status().pawnio, None);
     }
 
     #[test]

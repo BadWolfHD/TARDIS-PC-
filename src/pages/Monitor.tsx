@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { LineChart, type Series } from "../components/charts";
+import { PawnIoHelp, PawnIoRow } from "../components/PawnIoHint";
 import { Badge, Btn, Card, ErrorBox, Kv, Loading, Modal, Na, Notice, PageHeader, PROC_CLASS, SensorText, Stat, Tabs } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes, mhz, pct, rate, temp, watts, num } from "../lib/format";
@@ -107,7 +108,9 @@ export default function Monitor() {
             <Kv k="Driver NVIDIA (nvidia-smi)">{sens.data.status.nvidia_smi ? <Badge kind="ok">disponibile</Badge> : <Badge kind="na">non trovato</Badge>}</Kv>
             <Kv k="LibreHardwareMonitor / OpenHardwareMonitor">{sens.data.status.lhm_wmi ? <Badge kind="ok">{sens.data.status.lhm_wmi}</Badge> : <Badge kind="na">non in esecuzione</Badge>}</Kv>
             <Kv k="Sensori avanzati di Cobalto">{sens.data.status.sidecar_connected ? <Badge kind="ok">collegati</Badge> : <Badge kind="na">non attivi</Badge>}</Kv>
+            {sens.data.status.sidecar_connected && <Kv k="Driver PawnIO (CPU e scheda madre)"><PawnIoRow pawnio={sens.data.status.pawnio} /></Kv>}
             <Kv k="Zone termiche ACPI">{sens.data.status.thermal_zone_available ? <Badge kind="info">disponibili (bassa affidabilità)</Badge> : <Badge kind="na">non disponibili</Badge>}</Kv>
+            {sens.data.status.pawnio === false && <div style={{ marginTop: 10 }}><PawnIoHelp /></div>}
             {info?.is_windows && !info.is_admin && !sens.data.status.sidecar_connected && (
               <div style={{ marginTop: 10 }}>
                 <Btn onClick={() => run("elev", () => call("restart_elevated", {}), "Conferma la richiesta di Windows, poi chiudi questa finestra.")} busy={busy === "elev"}>Riavvia come amministratore</Btn>

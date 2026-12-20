@@ -128,7 +128,7 @@ export interface LolReport { found: boolean; install_dir: string; game_exe: stri
 export interface RepairStep { id: string; title: string; status: string; detail: string; in_app_action: string | null; next: boolean }
 export interface LolAnalysis { report: LolReport; processes: { running: [string, number][]; notes: string[] }; plan: RepairStep[]; running: boolean }
 
-export interface SensorsStatusResp { status: { probe_running: boolean; nvidia_smi: boolean; lhm_wmi: string | null; sidecar_connected: boolean; thermal_zone_available: boolean }; cpu_profile: ThermalProfile | null; gpu_profile: ThermalProfile | null; cpu_temp: Sensor | null }
+export interface SensorsStatusResp { status: { probe_running: boolean; nvidia_smi: boolean; lhm_wmi: string | null; sidecar_connected: boolean; pawnio: boolean | null; thermal_zone_available: boolean }; cpu_profile: ThermalProfile | null; gpu_profile: ThermalProfile | null; cpu_temp: Sensor | null }
 export interface ThermalProfile { tmax: number; bands: { warm: number; high: number; critical: number }; confidence: Confidence; source: string; verify_url: string }
 export interface LogEntry { id: number; ts: number; level: string; kind: string; message: string; details: string }
 export interface ScriptInfo { name: string; description: string; body: string; modifies_system: boolean }

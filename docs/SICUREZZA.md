@@ -30,9 +30,18 @@
 ## Componenti incorporati nell'eseguibile
 PresentMon e il sensore delle temperature sono dentro `Cobalto.exe` e vengono estratti in `Cobalto-dati\tools` al primo
 avvio: percorsi solo relativi (niente `..`), scrittura atomica, nessuna rete. PresentMon è verificato con il suo SHA-256
-prima dell'uso. Alcuni antivirus possono segnalare con più sospetto un eseguibile che estrae altri eseguibili, e il driver
-usato da LibreHardwareMonitor per leggere i sensori è talvolta segnalato: se succede, i componenti si possono togliere
-dalla compilazione (cartella `src-tauri/resources` vuota) e l'app funziona lo stesso, dichiarando cosa manca.
+prima dell'uso. Alcuni antivirus possono segnalare con più sospetto un eseguibile che estrae altri eseguibili: se succede,
+i componenti si possono togliere dalla compilazione (cartella `src-tauri/resources` vuota) e l'app funziona lo stesso,
+dichiarando cosa manca.
+
+**Driver dei sensori (aggiornato il 20-12-2026).** Fino alla versione 0.9.4 di LibreHardwareMonitorLib il sensore estraeva e
+caricava il driver WinRing0, che ha una vulnerabilità nota (CVE-2020-14979) e viene segnalato da Windows Defender. Dalla 0.9.6
+la libreria usa invece **PawnIO** (driver firmato, di terzi), che **non è incluso in Cobalto: lo installa l'utente, se vuole**
+(`winget install namazso.PawnIO` o la pagina ufficiale). Cobalto non scarica né installa driver: senza PawnIO la temperatura, i
+consumi e la frequenza della CPU e i sensori della scheda madre restano «non disponibili», dichiarandolo. Il sensore si limita a dire
+se PawnIO è presente (cerca il servizio `PawnIO` o il file in `Programmi\PawnIO`; **non verificato su un PC reale**). Alcuni
+anti-cheat (segnalato per FACEIT) hanno avuto problemi con PawnIO: l'interfaccia lo avverte. La CI controlla che nel componente non ci siano
+file `.sys` e conta i riferimenti a WinRing0 nella libreria.
 
 ## Impostazioni per gioco e profilo NVIDIA
 - **File dei giochi**: Cobalto cambia soltanto il *valore* di chiavi che esistono già in `GameUserSettings.ini` (Unreal),
@@ -72,7 +81,8 @@ Secure Boot e Windows Update e lo spiega; se non riesce a leggerlo dice «non di
 - L'app parte con i privilegi dell'utente. Le funzioni che li richiedono (azioni di sistema, sensori avanzati, FPS con
   PresentMon) lo dicono in anticipo e propongono «Riavvia come amministratore» (richiesta UAC di Windows).
 - Il sensore avanzato (sidecar) è avviato solo se l'app è già amministratore; espone i dati su una named pipe locale in
-  **sola lettura** per gli utenti interattivi, non accetta comandi e si chiude con l'app.
+  **sola lettura** per gli utenti interattivi, non accetta comandi e si chiude con l'app. Per CPU e scheda madre serve PawnIO,
+  installato dall'utente (vedi «Driver dei sensori» sopra).
 
 ## Aree ancora da verificare
 Vedi `STATO_PROGETTO.md` §2: gli script PowerShell, il sidecar e l'installer non sono stati eseguiti su Windows.

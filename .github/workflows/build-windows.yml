@@ -48,6 +48,11 @@ jobs:
           dotnet build sidecar/CobaltoSensori -c Release -o sidecar/out
           New-Item -ItemType Directory -Force src-tauri/resources/sensors | Out-Null
           Copy-Item sidecar/out/* src-tauri/resources/sensors/ -Recurse -Force
+      # Prova reale su Windows del componente appena compilato: risponde, dichiara PawnIO, esce con l'app e la cartella si cancella.
+      - name: Prova dei sensori avanzati (non blocca la build)
+        continue-on-error: true
+        shell: pwsh
+        run: ./scripts/check-sidecar.ps1
       - name: PresentMon (opzionale)
         continue-on-error: true
         shell: pwsh
