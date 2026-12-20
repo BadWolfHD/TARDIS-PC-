@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CareGuides } from "../components/CareGuides";
 import { Badge, Btn, ErrorBox, Loading, PageHeader } from "../components/ui";
 import { call } from "../lib/api";
 import { date } from "../lib/format";
@@ -23,6 +24,11 @@ const HOW: Record<MaintItem["id"], string[]> = {
     "Controlla poi che i file copiati si aprano.",
   ],
   updates: ["Apri «Aggiornamenti»: guarda scheda video e Windows. Il BIOS si aggiorna solo se serve, con le precauzioni indicate."],
+  battery: [
+    "Apri «Nel tempo»: la salute della batteria è la capacità attuale rispetto a quella con cui è nata, letta da Windows.",
+    "Sotto il 60% la batteria dura poco: valuta la sostituzione. Fra 60% e 80% è consumata ma si usa ancora.",
+    "Guarda le abitudini di carica nelle guide qui sotto: caldo e carica al 100% per lunghi periodi la consumano di più.",
+  ],
 };
 
 function months(n: number | null): string {
@@ -69,6 +75,8 @@ function Card({ m, reload }: { m: MaintItem; reload: () => Promise<void> }) {
         <ul className="plain dim sm maint-how" style={{ listStyle: "disc" }}>
           {HOW[m.id].map((t, i) => <li key={i}>{t}</li>)}
           {m.id === "updates" && <li><a href="#/updates">Apri Aggiornamenti</a></li>}
+          {m.id === "battery" && <li><a href="#/trends">Apri «Nel tempo»</a></li>}
+          {m.id === "dust" && <li><a href="#/trends">Guarda le temperature nel tempo</a></li>}
         </ul>
       )}
     </section>
@@ -83,6 +91,7 @@ export default function Maintenance() {
     <div className="page">
       <PageHeader title="Manutenzione" subtitle="Segna quando le fai: Cobalto ti ricorda il resto. Dati solo su questo PC." />
       <div className="maint-grid">{q.data.map((m) => <Card key={m.id} m={m} reload={q.reload} />)}</div>
+      <CareGuides />
     </div>
   );
 }

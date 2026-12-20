@@ -70,10 +70,13 @@ export function PosterAction({ href, onClick, label, icon }: { href?: string; on
   return href ? <a className="poster add" href={href}>{inner}</a> : <button type="button" className="poster add" onClick={onClick}>{inner}</button>;
 }
 
-export function ShelfHead({ title, actions }: { title: string; actions?: ReactNode }) {
+export function ShelfHead({ title, actions, sub }: { title: string; actions?: ReactNode; /** Una riga che spiega a cosa serve la sezione. */ sub?: string }) {
   return (
     <div className="shelf-head">
-      <h2 className="shelf-title">{title}</h2>
+      <div className="shelf-text">
+        <h2 className="shelf-title">{title}</h2>
+        {sub && <p className="shelf-sub">{sub}</p>}
+      </div>
       {actions && <div className="row">{actions}</div>}
     </div>
   );

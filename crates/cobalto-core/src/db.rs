@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS op_log (
 );
 CREATE INDEX IF NOT EXISTS idx_oplog_ts ON op_log(ts);
 CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, ts INTEGER NOT NULL, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS history (key TEXT NOT NULL, ts INTEGER NOT NULL, value REAL NOT NULL, PRIMARY KEY (key, ts));
 "#;
 
 pub fn now_ms() -> i64 {

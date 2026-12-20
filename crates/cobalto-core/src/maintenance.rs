@@ -13,12 +13,16 @@ const DAY_MS: i64 = 86_400_000;
 const MIN_DATE_MS: i64 = 946_684_800_000;
 
 /// (id, titolo, frase di aiuto, mesi dopo i quali ricordarlo)
-pub const ITEMS: [(&str, &str, &str, u32); 4] = [
-    ("dust", "Pulizia dalla polvere", "Ventole, dissipatori e filtri del case.", 6),
+pub const ITEMS: [(&str, &str, &str, u32); 5] = [
+    ("dust", "Ventole e filtri", "Pulizia dalla polvere di ventole, dissipatori e filtri del case.", 6),
     ("paste", "Pasta termica del processore", "Si rifà solo se le temperature salgono: il promemoria serve a ricordarti di controllarle.", 12),
     ("backup", "Backup dei dati", "Una copia dei file importanti su un altro disco o servizio.", 6),
     ("updates", "Controllo di BIOS e driver", "Guarda se il produttore ha novità che ti riguardano.", 12),
+    ("battery", "Controllo batteria", "Guarda quanta capacità è rimasta e come la carichi (solo portatili).", 3),
 ];
+
+/// Voci che hanno senso solo su un portatile.
+pub const LAPTOP_ONLY: [&str; 1] = ["battery"];
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct Item {
@@ -60,9 +64,11 @@ pub fn check_date(date_ms: i64, now_ms: i64) -> Result<i64, String> {
     Ok(date_ms.min(now_ms))
 }
 
-pub fn build(get: impl Fn(&str) -> Option<String>, now_ms: i64) -> Vec<Item> {
+/// `has_battery`: `Some(false)` = desktop sicuro → le voci solo-portatile non si mostrano; `None` = non lo sappiamo → si mostrano.
+pub fn build(get: impl Fn(&str) -> Option<String>, now_ms: i64, has_battery: Option<bool>) -> Vec<Item> {
     ITEMS
         .iter()
+        .filter(|(id, ..)| has_battery != Some(false) || !LAPTOP_ONLY.contains(id))
         .map(|(id, title, hint, months)| {
             let last = parse(get(&key(id)).as_deref());
             let due = last.map(|l| l + (*months as f64 * MONTH_MS) as i64);
@@ -87,7 +93,7 @@ mod tests {
         pairs.iter().map(|(id, ms)| (key(id), ms.to_string())).collect()
     }
     fn run(m: &HashMap<String, String>) -> Vec<Item> {
-        build(|k| m.get(k).cloned(), NOW)
+        build(|k| m.get(k).cloned(), NOW, None)
     }
     fn get<'a>(v: &'a [Item], id: &str) -> &'a Item {
         v.iter().find(|i| i.id == id).unwrap()
@@ -96,7 +102,7 @@ mod tests {
     #[test]
     fn never_marked_gives_no_reminder() {
         let v = run(&HashMap::new());
-        assert_eq!(v.len(), 4);
+        assert_eq!(v.len(), 5);
         assert!(v.iter().all(|i| i.state == "never" && i.last_ms.is_none() && i.due_ms.is_none() && i.months_ago.is_none()));
     }
 
@@ -126,6 +132,16 @@ mod tests {
         assert!(check_date(1000, NOW).is_err());
         // un giorno di tolleranza per il fuso orario, ma mai oltre «adesso»
         assert_eq!(check_date(NOW + DAY_MS / 2, NOW), Ok(NOW));
+    }
+
+    #[test]
+    fn battery_reminder_is_hidden_on_desktops_only() {
+        let none = |_: &str| None;
+        assert!(build(none, NOW, Some(false)).iter().all(|i| i.id != "battery"));
+        assert!(build(none, NOW, Some(true)).iter().any(|i| i.id == "battery"));
+        // Se non sappiamo se è un portatile, non si nasconde nulla.
+        assert!(build(none, NOW, None).iter().any(|i| i.id == "battery"));
+        assert_eq!(build(none, NOW, Some(false)).len(), 4);
     }
 
     #[test]

@@ -1,6 +1,8 @@
 //! Cobalto — nucleo applicativo (nessuna dipendenza da Tauri).
 pub mod app;
 pub mod backup;
+pub mod battery;
+pub mod care;
 pub mod cleaner;
 pub mod components;
 pub mod crashes;
@@ -13,6 +15,8 @@ pub mod drivers;
 pub mod gametune;
 pub mod games;
 pub mod health;
+pub mod history;
+pub mod integrity;
 pub mod inventory;
 pub mod lenient;
 pub mod lists;
@@ -35,6 +39,7 @@ pub mod solutions;
 pub mod stability;
 pub mod storage;
 pub mod thermal;
+pub mod tidy;
 pub mod tuning;
 pub mod updates_overview;
 pub mod verdict;

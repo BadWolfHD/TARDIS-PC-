@@ -57,6 +57,11 @@ pub mod scripts {
     script!(DISPLAYS, "displays", true, "Schermi collegati e frequenze di aggiornamento supportate (sola lettura)");
     script!(ACT_NVIDIAAPP, "act_nvidiaapp", true, "App NVIDIA: la cerca tra le app del menu Start (sola lettura) e, solo su richiesta dell'utente, la apre");
     script!(ACT_GPUPREF, "act_gpupref", true, "Preferenza della scheda video per programma di Windows (registro dell'utente, solo il valore del programma indicato)");
+    script!(BATTERY, "battery", true, "Batteria: capacità di progetto, capacità attuale e cicli, come li dichiara Windows (sola lettura)");
+    script!(BOOT, "boot", true, "Durata degli ultimi avvii di Windows dal registro eventi (sola lettura)");
+    script!(INTEGRITY, "integrity", true, "Controlli di integrità di Windows in sola lettura: stato dell'immagine, sfc /verifyonly, chkdsk senza correzione");
+    script!(ACT_INTEGRITY, "act_integrity", true, "Riparazioni di Windows (immagine e sfc /scannow): solo su conferma, dopo un controllo che ha trovato un problema");
+    script!(ACT_TRASH, "act_trash", true, "Sposta nel Cestino i file scelti dall'utente (non li elimina per sempre)");
     script!(STEAMREQ, "steamreq", true, "Requisiti di sistema di un gioco da Steam (rete, solo con consenso esplicito)");
 }
 

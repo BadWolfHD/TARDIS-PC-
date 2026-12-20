@@ -35,7 +35,7 @@ export function ScanChecklist({ steps }: { steps: ScanStep[] }) {
 }
 
 /** La grande scheda della Home: voto di salute nell'anello, titolo, pulsante «Controlla il PC» e, durante il controllo, i passi veri. */
-export function StatusHero({ score, title, sub, scanning, done, steps, actions, onRing, delta }: {
+export function StatusHero({ score, title, sub, scanning, done, steps, actions, onRing, delta, greet, explain }: {
   score: number | null;
   title: string;
   sub?: ReactNode;
@@ -47,6 +47,10 @@ export function StatusHero({ score, title, sub, scanning, done, steps, actions, 
   onRing?: () => void;
   /** Punti guadagnati dall'ultima misura (solo se positivi): compare un attimo accanto all'anello. */
   delta?: number | null;
+  /** Saluto in cima alla scheda (secondo l'ora). */
+  greet?: string;
+  /** Una frase che spiega cosa vuol dire il voto. */
+  explain?: string;
 }) {
   const r = 54;
   const c = 2 * Math.PI * r;
@@ -55,9 +59,10 @@ export function StatusHero({ score, title, sub, scanning, done, steps, actions, 
     <section className={`hero status-hero ${scanning ? "scanning" : ""} ${done && !scanning ? "done" : ""}`} aria-label={title}>
       <HeroArt />
       <div className="hero-body">
-        <div className="hero-eyebrow">Stato del PC</div>
+        <div className="hero-eyebrow">{greet ? <span className="hero-greet">{greet}</span> : "Stato del PC"}</div>
         <h1>{title}</h1>
         {sub && <p className="hero-sub">{sub}</p>}
+        {explain && !scanning && <p className="hero-explain">{explain}</p>}
         {scanning ? <ScanChecklist steps={steps} /> : actions && <div className="hero-cta">{actions}</div>}
       </div>
       <button className="status-ring" onClick={onRing} style={{ "--rc": col } as CSSProperties} aria-label={`Salute del PC: ${score ?? "non calcolabile"}. Apri i dettagli`}>

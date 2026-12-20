@@ -4,6 +4,8 @@
 use crate::backup::BackupStore;
 use crate::crashes::CrashReport;
 mod gamecmds;
+mod healthcmds;
+mod tidycmds;
 
 use crate::deepclean::{self, GameProfile, UserGame};
 use crate::diagnostics;
@@ -13,6 +15,7 @@ use crate::diagnose::{self, BgProc, DiagInput};
 use crate::drivers::{self, DriverScan, UpdateScan};
 use crate::games::{self, Roots};
 use crate::health::{self, HealthConfig, HealthInputs, HealthReport};
+use crate::history;
 use crate::inventory;
 use crate::lists;
 use crate::lol::{self, LolReport};
@@ -51,6 +54,7 @@ struct State {
     lol: Option<LolReport>,
     crashes: Option<CrashReport>,
     clean_cache: Option<(i64, Vec<deepclean::Entry>)>,
+    tidy: Option<crate::tidy::Registry>,
     scan_state: BTreeMap<String, String>,
 }
 
@@ -69,6 +73,8 @@ pub struct Core {
     pub is_admin: bool,
     sidecar: Mutex<Option<std::process::Child>>,
     state: Mutex<State>,
+    /// Controlli di integrità in corso: id → inizio (ms). Condiviso con il thread che li esegue.
+    integrity_running: Arc<Mutex<BTreeMap<String, i64>>>,
 }
 
 fn s<'a>(a: &'a Value, k: &str) -> Result<&'a str> {
@@ -134,6 +140,17 @@ impl Core {
         hub.start(ps.clone());
         let monitor = Monitor::new(hub.clone());
         monitor.start();
+        {
+            // Storico delle temperature: ogni dieci minuti il monitor ci dice se il PC era a riposo o sotto sforzo.
+            let rec = history::ThermalRecorder::default();
+            let dbc = db.clone();
+            monitor.subscribe(move |sample| {
+                let items = rec.feed(sample);
+                if !items.is_empty() {
+                    history::store_temps(&dbc, sample.ts_ms, &items);
+                }
+            });
+        }
         let backups = Arc::new(BackupStore::new(db.clone(), paths.backups_dir.clone()));
         let runner: Arc<dyn Runner> = Arc::new(ps.clone());
         let optimizer = Optimizer::new(runner, db.clone(), backups.clone(), log.clone(), local.id.clone(), is_admin);
@@ -171,7 +188,7 @@ impl Core {
             monitor.set_hardware_hints(i.gpus.clone(), i.cpu.max_mhz);
         }
         log.info("sistema", &format!("Cobalto {APP_VERSION} avviato (amministratore: {})", if is_admin { "sì" } else { "no" }));
-        let core = Arc::new(Core { paths, db, log, ps, hub, monitor, devices, backups, optimizer, recorder, local, is_admin, sidecar: Mutex::new(sidecar), state: Mutex::new(State { inv: snap, ..Default::default() }) });
+        let core = Arc::new(Core { paths, db, log, ps, hub, monitor, devices, backups, optimizer, recorder, local, is_admin, sidecar: Mutex::new(sidecar), state: Mutex::new(State { inv: snap, ..Default::default() }), integrity_running: Arc::new(Mutex::new(BTreeMap::new())) });
         Ok(core)
     }
 
@@ -196,6 +213,7 @@ impl Core {
             if c.ps.available() {
                 let _ = c.scan_stability(30);
                 let _ = c.scan_drivers();
+                c.collect_slow_history();
             }
         });
     }
@@ -205,6 +223,7 @@ impl Core {
         let inv = inventory::collect(&self.ps, self.is_admin);
         self.devices.save_snapshot(&self.local.id, &inv)?;
         self.monitor.set_hardware_hints(inv.gpus.clone(), inv.cpu.max_mhz);
+        self.record_inventory_history(&inv);
         let mut st = self.st();
         st.inv = Some(inv.clone());
         st.scan_state.insert("inventory".into(), "done".into());
@@ -521,7 +540,7 @@ impl Core {
             }
             "maintenance_get" => {
                 self.require_local(a)?;
-                Ok(serde_json::to_value(maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now_ms()))?)
+                Ok(serde_json::to_value(maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now_ms(), self.has_battery()))?)
             }
             "maintenance_mark" => {
                 self.require_local(a)?;
@@ -535,7 +554,7 @@ impl Core {
                     None => now,
                 };
                 self.db.setting_set(&maintenance::key(id), &when.to_string())?;
-                Ok(serde_json::to_value(maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now))?)
+                Ok(serde_json::to_value(maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now, self.has_battery()))?)
             }
             "maintenance_clear" => {
                 self.require_local(a)?;
@@ -544,7 +563,7 @@ impl Core {
                     bail!("Voce di manutenzione sconosciuta.");
                 }
                 self.db.setting_set(&maintenance::key(id), "")?;
-                Ok(serde_json::to_value(maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now_ms()))?)
+                Ok(serde_json::to_value(maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now_ms(), self.has_battery()))?)
             }
             "health_history" => {
                 let id = a["device_id"].as_str().unwrap_or(&self.local.id);
@@ -590,7 +609,7 @@ impl Core {
                     "theme" => matches!(v, "dark" | "light"),
                     "anim" => matches!(v, "vivid" | "calm"),
                     "monitor_window" => matches!(v, "300" | "900" | "3600" | "0"),
-                    "steam_requirements_optin" | "learn_hints" | "tutorial_done" => matches!(v, "0" | "1"),
+                    "steam_requirements_optin" | "learn_hints" | "tutorial_done" | "home_intro_dismissed" => matches!(v, "0" | "1"),
                     "dashboard_sections" => v.len() <= 64 && v.split(',').all(|x| matches!(x, "improve" | "live" | "disks" | "procs" | "unavail" | "none")),
                     _ => false,
                 };
@@ -627,6 +646,15 @@ impl Core {
                 }
                 Ok(serde_json::to_value(self.optimizer.restore(id)?)?)
             }
+            "tidy_scan" => self.cmd_tidy_scan(a),
+            "tidy_extras" => self.cmd_tidy_extras(a),
+            "tidy_trash" => self.cmd_tidy_trash(a),
+            "care_guides" => Ok(serde_json::to_value(crate::care::visible(self.has_battery()))?),
+            "history_get" => self.cmd_history_get(a),
+            "history_clear" => self.cmd_history_clear(a),
+            "battery_get" => self.cmd_battery_get(a),
+            "integrity_get" => self.cmd_integrity_get(a),
+            "integrity_start" => self.cmd_integrity_start(a),
             "gametune_plan" => self.cmd_gametune_plan(a),
             "gametune_apply" => self.cmd_gametune_apply(a),
             "gametune_restore_all" => self.cmd_gametune_restore_all(a),
@@ -898,6 +926,9 @@ impl Core {
                     "storage" => ms_settings("ms-settings:storagesense"),
                     "windows_update" => ms_settings("ms-settings:windowsupdate"),
                     "system_protection" => std::process::Command::new("SystemPropertiesProtection.exe"),
+                    "apps" => ms_settings("ms-settings:appsfeatures"),
+                    "startup_apps" => ms_settings("ms-settings:startupapps"),
+                    "memory_diagnostic" => std::process::Command::new("mdsched.exe"),
                     _ => bail!("Pagina delle impostazioni non consentita."),
                 };
                 c.spawn().map_err(|e| anyhow!("Impossibile aprire le impostazioni: {e}"))?;
@@ -970,7 +1001,8 @@ impl Core {
             "scripts_list" => Ok(json!([
                 scripts::INVENTORY, scripts::PROBE, scripts::STABILITY, scripts::DRIVERS, scripts::WINUPDATE, scripts::STARTUP, scripts::APPS, scripts::SERVICES,
                 scripts::ACT_REGISTRY, scripts::ACT_STARTUP, scripts::ACT_SERVICE, scripts::ACT_POWER, scripts::ACT_GROUP, scripts::FILEVER, scripts::STEAMREQ,
-                scripts::ACT_CLEAN, scripts::ACT_RESTOREPOINT, scripts::CRASHES, scripts::DISPLAYS, scripts::ACT_NVIDIAAPP, scripts::ACT_GPUPREF
+                scripts::ACT_CLEAN, scripts::ACT_RESTOREPOINT, scripts::CRASHES, scripts::DISPLAYS, scripts::ACT_NVIDIAAPP, scripts::ACT_GPUPREF,
+                scripts::BATTERY, scripts::BOOT, scripts::INTEGRITY, scripts::ACT_INTEGRITY, scripts::ACT_TRASH
             ]
             .iter()
             .map(|x| json!({ "name": x.name, "description": x.description, "body": x.body, "modifies_system": x.name.starts_with("act_") }))
@@ -1054,6 +1086,62 @@ mod tests {
         assert!(set("improve,improve,improve,improve,improve,improve,improve,improve,improve,improve").is_err());
         let s = core.dispatch("settings_get", &json!({})).unwrap();
         assert_eq!(s["dashboard_sections"], json!("none"));
+    }
+
+    #[test]
+    fn history_and_integrity_commands_are_honest_without_windows() {
+        let d = tempfile::tempdir().unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        // Storico vuoto: nessuna misura inventata, e lo dice.
+        let h = core.dispatch("history_get", &json!({})).unwrap();
+        assert!(h["metrics"].as_array().unwrap().is_empty());
+        assert!(!h["missing"].as_array().unwrap().is_empty());
+        // Cancellare lo storico richiede conferma.
+        core.db.setting_get("x").ok();
+        history::add(&core.db, "temp.cpu.idle", now_ms() - 1000, 40.0).unwrap();
+        assert!(core.dispatch("history_clear", &json!({})).is_err());
+        assert_eq!(history::series(&core.db, "temp.cpu.idle", 0).unwrap().len(), 1);
+        core.dispatch("history_clear", &json!({"confirmed": true})).unwrap();
+        assert!(history::series(&core.db, "temp.cpu.idle", 0).unwrap().is_empty());
+        // Elenco controlli: 6 voci, nessuna in corso.
+        let g = core.dispatch("integrity_get", &json!({})).unwrap();
+        assert_eq!(g["ops"].as_array().unwrap().len(), 6);
+        assert!(g["ops"].as_array().unwrap().iter().all(|o| o["running_since_ms"].is_null()));
+        // Una riparazione non parte: senza conferma, e senza un controllo che l'abbia proposta.
+        assert!(core.dispatch("integrity_start", &json!({"op": "sfc_repair"})).is_err());
+        let e = core.dispatch("integrity_start", &json!({"op": "sfc_repair", "confirmed": true})).unwrap_err().to_string();
+        assert!(e.contains("Prima fai il controllo"), "{e}");
+        assert!(core.dispatch("integrity_start", &json!({"op": "format_c", "confirmed": true})).is_err());
+        // Un controllo in sola lettura, senza Windows, dice perché non parte.
+        let e = core.dispatch("integrity_start", &json!({"op": "sfc"})).unwrap_err().to_string();
+        assert!(e.contains("solo su Windows"), "{e}");
+        // Dopo un controllo che ha proposto la riparazione, la riparazione diventa possibile (ma serve ancora Windows).
+        core.db.cache_set("integrity:sfc", &json!({"op":"sfc","state":"unknown","repair":"sfc_repair"}).to_string()).unwrap();
+        let e = core.dispatch("integrity_start", &json!({"op": "sfc_repair", "confirmed": true})).unwrap_err().to_string();
+        assert!(e.contains("solo su Windows"), "{e}");
+        // La batteria: senza Windows non si inventa nulla.
+        let b = core.dispatch("battery_get", &json!({})).unwrap();
+        assert_eq!(b["available"], json!(false));
+    }
+
+    #[test]
+    fn tidy_trash_needs_confirmation_a_search_and_valid_ids() {
+        let d = tempfile::tempdir().unwrap();
+        let core = Core::open(Some(d.path().to_path_buf())).unwrap();
+        assert!(core.dispatch("tidy_trash", &json!({"ids": ["f1"]})).is_err(), "senza conferma");
+        let e = core.dispatch("tidy_trash", &json!({"ids": ["f1"], "confirmed": true})).unwrap_err().to_string();
+        assert!(e.contains("Prima fai la ricerca"), "{e}");
+        core.st().tidy = Some(crate::tidy::Registry::default());
+        let e = core.dispatch("tidy_trash", &json!({"ids": ["f1"], "confirmed": true})).unwrap_err().to_string();
+        assert!(e.contains("non presente"), "{e}");
+        assert!(core.dispatch("tidy_trash", &json!({"ids": [], "confirmed": true})).is_err());
+        // Senza Windows i programmi pesanti non si inventano.
+        let x = core.dispatch("tidy_extras", &json!({})).unwrap();
+        assert_eq!(x["apps_available"], json!(false));
+        assert!(x["hidden"].as_array().unwrap().is_empty());
+        // Le guide di cura sono dati veri e il desktop non vede quella della batteria.
+        let g = core.dispatch("care_guides", &json!({})).unwrap();
+        assert!(g.as_array().unwrap().len() >= 7);
     }
 
     #[test]

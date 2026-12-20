@@ -192,4 +192,55 @@ export interface Solution { id: string; kind: "subito" | "manutenzione" | "hardw
 export interface OverviewItem { id: "bios" | "cpu" | "gpu" | "chipset" | "audio" | "network" | "windows"; label: string; value: string; date_ms: number | null; age_years: number | null; status: "ok" | "check" | "info" | "unknown"; note: string; details: string[] }
 export interface OfficialSource { label: string; vendor: string; url: string; note: string }
 export interface UpdatesOverview { items: OverviewItem[]; model: string; official: OfficialSource | null; gpu_sources: OfficialSource[]; bios_precautions: string[]; drivers_scanned_ms: number | null; generated_ms: number }
-export interface MaintItem { id: "dust" | "paste" | "backup" | "updates"; title: string; hint: string; months: number; last_ms: number | null; due_ms: number | null; months_ago: number | null; state: "never" | "ok" | "due" }
+export interface MaintItem { id: "dust" | "paste" | "backup" | "updates" | "battery"; title: string; hint: string; months: number; last_ms: number | null; due_ms: number | null; months_ago: number | null; state: "never" | "ok" | "due" }
+
+// ───────── Nel tempo, Controlli di Windows, Fai spazio, guide di cura ─────────
+export interface TrendPoint { ts: number; v: number }
+export interface TrendMetric {
+  id: string;
+  title: string;
+  unit: string;
+  points: TrendPoint[];
+  latest: number | null;
+  /** "ok" a posto · "watch" da guardare · "waiting" pochi dati, nessun giudizio · "info" solo l'ultimo valore */
+  state: "ok" | "watch" | "waiting" | "info";
+  summary: string;
+  caveat: string | null;
+}
+export interface Trends { metrics: TrendMetric[]; missing: string[]; first_ms: number | null; generated_ms: number; monitor_running_ms: number }
+
+export interface IntegrityLast {
+  op: string;
+  state: "ok" | "problem" | "unknown" | "need_admin" | "error";
+  headline: string;
+  advice: string | null;
+  windows_text: string;
+  code: number | null;
+  /** id della riparazione proponibile (solo se il controllo ha trovato qualcosa) */
+  repair: string | null;
+  finished_ms: number;
+}
+export interface IntegrityOp { id: string; title: string; blurb: string; how_long: string; repair: boolean; running_since_ms: number | null; last: IntegrityLast | null }
+export interface IntegrityState { ops: IntegrityOp[]; is_admin: boolean; available: boolean }
+
+export interface TidyFile { id: string; name: string; folder: string; size: number; modified_ms: number; age_days: number; ext: string }
+export interface TidyGroup { id: string; size: number; files: TidyFile[]; reclaimable: number }
+export interface TidyScan { big: TidyFile[]; groups: TidyGroup[]; reclaimable_bytes: number; partial: boolean; scanned_files: number; elapsed_ms: number; folders: string[] }
+export interface TidyApp { name: string; publisher: string; version: string; bytes: number; installed: string | null }
+export interface TidyHidden { id: string; title: string; bytes: number | null; detail: string; action: string | null }
+export interface TidyExtras { apps: TidyApp[] | null; apps_available: boolean; hidden: TidyHidden[] }
+export interface TidyTrashResult { moved: number; moved_bytes: number; failed: { name: string; error: string }[]; note: string }
+
+export interface CareGuide {
+  id: string;
+  title: string;
+  summary: string;
+  when: string;
+  how: string[];
+  helps: string;
+  evidence: "solida" | "ragionevole" | "limitata";
+  cobalto: string;
+  link_page: string | null;
+  reminder: string | null;
+  laptop_only: boolean;
+}

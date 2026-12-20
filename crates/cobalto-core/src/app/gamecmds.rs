@@ -174,7 +174,7 @@ impl Core {
         Ok(json!({ "games": games, "nvidia": caps.is_nvidia }))
     }
 
-    fn ids_arg(a: &Value, key: &str, max: usize) -> Result<Vec<String>> {
+    pub(super) fn ids_arg(a: &Value, key: &str, max: usize) -> Result<Vec<String>> {
         let mut v: Vec<String> = a[key].as_array().map(|x| x.iter().filter_map(|i| i.as_str().map(String::from)).collect()).unwrap_or_default();
         v.sort();
         v.dedup();

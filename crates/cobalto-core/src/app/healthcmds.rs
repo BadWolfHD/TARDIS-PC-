@@ -1,0 +1,147 @@
+//! Comandi «Nel tempo» e «Controlli di Windows»: storico, batteria, tempo di avvio e controlli di integrità.
+//! I controlli sono lavori in sottofondo (possono durare decine di minuti): l'interfaccia li avvia e poi ne legge lo stato.
+
+use super::*;
+use crate::{battery, history, integrity};
+
+impl Core {
+    /// Registra le misure lente che non vengono dal monitor: usura dei dischi e spazio libero.
+    pub(super) fn record_inventory_history(&self, inv: &Inventory) {
+        history::record_inventory(&self.db, inv, now_ms());
+    }
+
+    pub(super) fn has_battery(&self) -> Option<bool> {
+        self.st().inv.as_ref().and_then(|i| i.power.has_battery)
+    }
+
+    /// Batteria e avvii di Windows: una lettura in sola lettura, e subito nello storico.
+    pub(super) fn collect_slow_history(&self) {
+        if !self.ps.available() {
+            return;
+        }
+        if self.has_battery() != Some(false) {
+            match self.ps.run_json(&scripts::BATTERY, None, Duration::from_secs(60)) {
+                Ok(v) => {
+                    let b = battery::parse(&v);
+                    if b.present {
+                        history::record_battery(&self.db, b.health_pct, b.cycles, now_ms());
+                        let _ = self.db.cache_set("battery", &serde_json::to_string(&b).unwrap_or_default());
+                    }
+                }
+                Err(e) => self.log.info("sistema", &format!("Batteria non letta: {e:#}")),
+            }
+        }
+        match self.ps.run_json(&scripts::BOOT, None, Duration::from_secs(60)) {
+            Ok(v) => history::record_boots(&self.db, &history::parse_boots(&v)),
+            Err(e) => self.log.info("sistema", &format!("Tempi di avvio non letti: {e:#}")),
+        }
+        let _ = history::prune(&self.db, now_ms());
+    }
+
+    pub(super) fn cmd_history_get(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        let cpu_t = self.monitor.latest().map(|s| s.cpu_temp_c.value.is_some()).unwrap_or(false);
+        let t = history::build(&self.db, now_ms(), self.has_battery(), cpu_t)?;
+        let mut v = serde_json::to_value(t)?;
+        v["monitor_running_ms"] = json!(now_ms() - self.monitor.started_ms());
+        Ok(v)
+    }
+
+    pub(super) fn cmd_history_clear(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        if !flag(a, "confirmed") {
+            bail!("Serve la conferma esplicita.");
+        }
+        history::clear(&self.db)?;
+        self.log.info("azione", "Storico «Nel tempo» cancellato su richiesta dell'utente");
+        Ok(json!(true))
+    }
+
+    pub(super) fn cmd_battery_get(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        if !self.ps.available() {
+            return Ok(json!({ "present": false, "available": false }));
+        }
+        let v = self.ps.run_json(&scripts::BATTERY, None, Duration::from_secs(60))?;
+        let b = battery::parse(&v);
+        if b.present {
+            history::record_battery(&self.db, b.health_pct, b.cycles, now_ms());
+        }
+        let mut out = serde_json::to_value(&b)?;
+        out["available"] = json!(true);
+        Ok(out)
+    }
+
+    // ───────── controlli di integrità ─────────
+
+    fn integrity_last(&self, op_id: &str) -> Option<Value> {
+        let (ts, j) = self.db.cache_get(&format!("integrity:{op_id}")).ok().flatten()?;
+        let mut v: Value = serde_json::from_str(&j).ok()?;
+        v["finished_ms"] = json!(ts);
+        Some(v)
+    }
+
+    fn repair_offered(&self, repair_id: &str) -> bool {
+        integrity::check_for_repair(repair_id).unwrap_or(&[]).iter().any(|c| self.integrity_last(c).map(|l| l["repair"] == json!(repair_id)).unwrap_or(false))
+    }
+
+    pub(super) fn cmd_integrity_get(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        let running: BTreeMap<String, i64> = self.integrity_running.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let ops: Vec<Value> = integrity::OPS
+            .iter()
+            .copied()
+            .chain(std::iter::once(integrity::SFC_REPAIR))
+            .map(|o| {
+                json!({
+                    "id": o.id, "title": o.title, "blurb": o.blurb, "how_long": o.how_long, "repair": o.repair,
+                    "running_since_ms": running.get(o.id), "last": self.integrity_last(o.id),
+                })
+            })
+            .collect();
+        Ok(json!({ "ops": ops, "is_admin": self.is_admin, "available": self.ps.available() }))
+    }
+
+    pub(super) fn cmd_integrity_start(&self, a: &Value) -> Result<Value> {
+        self.require_local(a)?;
+        let id = s(a, "op")?.to_string();
+        let op = integrity::op(&id).ok_or_else(|| anyhow!("Controllo sconosciuto."))?;
+        if op.repair {
+            if !flag(a, "confirmed") {
+                bail!("Una riparazione parte solo con la tua conferma esplicita.");
+            }
+            // La riparazione è consentita solo se un controllo precedente ha davvero segnalato qualcosa da riparare.
+            if !self.repair_offered(&id) {
+                bail!("Prima fai il controllo: la riparazione si propone solo se il controllo ha trovato qualcosa da riparare.");
+            }
+        }
+        if !self.ps.available() {
+            bail!("I controlli di Windows sono disponibili solo su Windows.");
+        }
+        if !self.is_admin {
+            bail!("Serve l'avvio come amministratore: Windows permette questi controlli solo agli amministratori.");
+        }
+        {
+            let mut running = self.integrity_running.lock().unwrap_or_else(|e| e.into_inner());
+            if !running.is_empty() {
+                bail!("C'è già un controllo in corso: aspetta che finisca.");
+            }
+            running.insert(id.clone(), now_ms());
+        }
+        self.log.info("azione", &format!("Avviato «{}»", op.title));
+        let (ps, log, db, running) = (self.ps.clone(), self.log.clone(), self.db.clone(), self.integrity_running.clone());
+        std::thread::spawn(move || {
+            let script = if op.repair { &scripts::ACT_INTEGRITY } else { &scripts::INTEGRITY };
+            let r = ps.run_json(script, Some(&json!({ "op": op.id })), Duration::from_secs(op.timeout_secs));
+            let outcome = match r {
+                Ok(v) => integrity::interpret(op.id, &v),
+                Err(e) => integrity::Outcome { op: op.id.into(), state: "error".into(), headline: "Il controllo non si è concluso.".into(), advice: Some("Riprova più tardi. Se continua, il motivo è nel registro dei comandi (Impostazioni).".into()), windows_text: format!("{e:#}"), code: None, repair: None },
+            };
+            let level = if outcome.state == "ok" { "info" } else { "warn" };
+            log.record(level, "azione", &format!("«{}»: {}", op.title, outcome.headline), "");
+            let _ = db.cache_set(&format!("integrity:{}", op.id), &serde_json::to_string(&outcome).unwrap_or_default());
+            running.lock().unwrap_or_else(|e| e.into_inner()).remove(op.id);
+        });
+        Ok(json!({ "started": true, "op": id }))
+    }
+}

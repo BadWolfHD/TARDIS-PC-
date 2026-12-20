@@ -3,6 +3,8 @@ import { Badge, Bar, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Notice, P
 import { Poster, PosterAction, ShelfHead } from "../components/Shelf";
 import { StatusHero, type ScanStep } from "../components/StatusHero";
 import { BrandSignature } from "../components/Logo";
+import { HomeIntro } from "../components/HomeIntro";
+import { greeting, scoreWords } from "../lib/greeting";
 import { FixAllModal } from "../components/FixAll";
 import { bulkEligible } from "../lib/bulk";
 import { NAV } from "../nav";
@@ -16,9 +18,11 @@ import { ago, bytes, DASH, freePct, mb, num, pct, temp } from "../lib/format";
 import { DEFAULT_DASH, errText, useAction, useApp, useCall, useLive } from "../lib/store";
 import { causeKind, CAUSE_STATUS_LABEL, VERDICT_COLOR } from "../lib/verdict";
 import { call } from "../lib/api";
-import type { Check, CleanGame, CleanScan, HealthResponse, InventoryResponse, MaintItem, ProcInfo, ScanOutput, TuneItem, Verdict } from "../lib/types";
+import type { Check, CleanGame, CleanScan, HealthResponse, InventoryResponse, MaintItem, ProcInfo, ScanOutput, TrendMetric, Trends, TuneItem, Verdict } from "../lib/types";
 
-const PC_TILES = ["diagnosis", "hardware", "storage", "optimizer", "updates", "maintenance"];
+const PC_TILES = ["diagnosis", "hardware", "storage", "optimizer", "updates"];
+/** «Per far durare il PC»: cura nel tempo. Ogni riquadro porta una pagina che lavora solo su misure vere. */
+const CARE_TILES = ["trends", "integrity", "tidy", "maintenance"];
 
 const SECTIONS: { id: string; title: string; text: string; local: boolean }[] = [
   { id: "live", title: "Prestazioni in tempo reale", text: "CPU, RAM, scheda video e temperatura con mini-grafico.", local: true },
@@ -36,6 +40,9 @@ export default function Dashboard() {
   const inv = useCall<InventoryResponse>("inventory_get", { device_id: deviceId }, { every: isLocal ? 10000 : undefined });
   const verdictQ = useCall<Verdict>(isLocal ? "verdict_get" : null, {}, { every: 30000 });
   const maintQ = useCall<MaintItem[]>(isLocal ? "maintenance_get" : null, {});
+  const trendsQ = useCall<Trends>(isLocal ? "history_get" : null, {}, { every: 120000 });
+  const settingsQ = useCall<Record<string, string>>("settings_get", {});
+  const [introGone, setIntroGone] = useState(false);
   const procs = useCall<ProcInfo[]>(isLocal && show("procs") ? "top_processes" : null, {}, { every: 4000 });
   const scan = useCall<ScanOutput>(isLocal && show("improve") ? "optimizer_scan" : null, {});
   const clean = useCall<CleanScan>(isLocal && show("improve") && info?.is_windows ? "clean_scan" : null, { cached: true });
@@ -244,6 +251,8 @@ export default function Dashboard() {
         steps={steps}
         delta={delta}
         onRing={report ? () => setShowCats(true) : undefined}
+        greet={isLocal ? greeting(new Date().getHours()) : undefined}
+        explain={report ? scoreWords(report.total) : undefined}
         actions={isLocal && (
           <>
             <button className="pill-btn solid" onClick={runScan}>{scanDone ? "Controlla di nuovo" : "Controlla il PC"}</button>
@@ -251,6 +260,10 @@ export default function Dashboard() {
           </>
         )}
       />
+
+      {isLocal && settingsQ.data && settingsQ.data.home_intro_dismissed !== "1" && !introGone && (
+        <HomeIntro onClose={() => { setIntroGone(true); void call("settings_set", { key: "home_intro_dismissed", value: "1" }).catch(() => undefined); }} />
+      )}
 
       {isLocal && verdictQ.data && (
         <a className="verdict-strip" href="#/diagnosis" style={{ "--vc": VERDICT_COLOR[verdictQ.data.kind] } as CSSProperties} aria-label="Apri la diagnosi: perché il PC laggia">
@@ -272,7 +285,7 @@ export default function Dashboard() {
       <div className={`home-cols ${hasSide ? "" : "single"}`}>
         <div className="home-col">
           <section id="shelf-todo" aria-label="Cosa non va">
-            <ShelfHead title="Cosa non va" actions={<>
+            <ShelfHead title="Cosa non va" sub="I problemi misurati e i consigli, dal più importante. Ogni intervento ti mostra cosa cambia e aspetta il tuo sì." actions={<>
               {bulk.length >= 2 && <Btn variant="primary" small onClick={() => setFixAll(true)}>Sistema {bulk.length} cose</Btn>}
               {isLocal && <a className="chip" href="#/optimizer">Tutti gli interventi</a>}
             </>} />
@@ -299,7 +312,7 @@ export default function Dashboard() {
 
           {goods.length > 0 && (
             <section aria-label="Cosa va bene">
-              <ShelfHead title="Cosa va bene" />
+              <ShelfHead title="Cosa va bene" sub="Controlli misurati e a posto: toccane uno per vedere le prove." />
               <div className="good-chips">
                 {goods.slice(0, 9).map((c) => (
                   <button key={c.id} className="good-chip" onClick={() => setOpen(c)} title={c.summary}>
@@ -322,7 +335,7 @@ export default function Dashboard() {
       </div>
 
       <section aria-label="Il mio PC">
-        <ShelfHead title="Il mio PC" actions={<a className="chip" href="#/pc">Tutto</a>} />
+        <ShelfHead title="Il mio PC" sub="Cosa c'è dentro, come sta e cosa si può sistemare." actions={<a className="chip" href="#/pc">Tutto</a>} />
         <div className="tile-grid">
           {NAV.filter((n) => PC_TILES.includes(n.id) && (isLocal || !n.localOnly)).sort((x, y) => PC_TILES.indexOf(x.id) - PC_TILES.indexOf(y.id)).map((n) => (
             <Tile key={n.id} href={`#/${n.id}`} icon={n.icon} title={n.label} text={n.blurb} />
@@ -330,9 +343,23 @@ export default function Dashboard() {
         </div>
       </section>
 
+      {isLocal && (
+        <section aria-label="Per far durare il PC">
+          <ShelfHead title="Per far durare il PC" sub="Cose da tenere d'occhio nel tempo e abitudini di cura. Cobalto misura quello che può e dice onestamente il resto." />
+          <div className="tile-grid tile-grid-4">
+            {NAV.filter((n) => CARE_TILES.includes(n.id)).sort((x, y) => CARE_TILES.indexOf(x.id) - CARE_TILES.indexOf(y.id)).map((n) => {
+              const watch = n.id === "trends" ? (trendsQ.data?.metrics ?? []).filter((m: TrendMetric) => m.state === "watch").length : 0;
+              const due = n.id === "maintenance" ? (maintQ.data ?? []).filter((m) => m.state === "due").length : 0;
+              const badge = watch > 0 ? <Badge kind="warn">{watch} da guardare</Badge> : due > 0 ? <Badge kind="warn">{due} da rifare</Badge> : undefined;
+              return <Tile key={n.id} href={`#/${n.id}`} icon={n.icon} title={n.label} text={n.blurb} badge={badge} />;
+            })}
+          </div>
+        </section>
+      )}
+
       {isLocal && gamesQ.data && (
         <section aria-label="I tuoi giochi">
-          <ShelfHead title="I tuoi giochi" />
+          <ShelfHead title="I tuoi giochi" sub="Ottimizza un gioco per questo PC, o torna a com'era prima." />
           <div className="posters">
             {gameList.slice(0, 4).map((g) => <Poster key={g.id} g={g} />)}
             {gameList.length === 0 ? <PosterAction href="#/games" label="Aggiungi un gioco" icon="plus" /> : <PosterAction href="#/games" label={gameList.length > 4 ? `Tutti i giochi (${gameList.length})` : "Tutti i giochi"} icon="arrow" />}

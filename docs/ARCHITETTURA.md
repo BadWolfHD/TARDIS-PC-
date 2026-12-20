@@ -16,6 +16,7 @@
 │ app · devices · db (SQLite) · inventory · monitor · sensors · thermal · health · diagnose         │
 │ optimizer · backup · cleaner · deepclean · restore · crashes · tuning · diagnostics · processes   │
 │ storage · drivers · stability · games · session · lol · report · oplog · lists · ps · paths       │
+│ history · battery · integrity · tidy · care · maintenance                                          │
 └───────────────┬───────────────────────────────┬───────────────────────────┬────────────────────┘
         script PowerShell             named pipe (sola lettura)      processo figlio
         (src/scripts/*.ps1)           CobaltoSensori.exe (opz.)       PresentMon.exe (opz.)
@@ -35,6 +36,12 @@
   registro visibile all'utente. Il trait `Runner` permette di sostituire l'esecuzione con dati finti nei test.
 - **Sensori a strati con affidabilità dichiarata**: sidecar opzionale (LibreHardwareMonitor) → WMI di LHM/OHM →
   `nvidia-smi` → contatori di prestazioni. Un sensore non rilevato è «non disponibile» con la motivazione, mai 0.
+- **Storico, controlli lunghi, file dell'utente** (`history`, `integrity`, `tidy`): lo storico è una tabella SQLite
+  `history(key, ts, value)` scritta da un registratore che ascolta il monitor (finestre di 10 minuti per distinguere
+  «a riposo» da «sotto sforzo») e dall'inventario; i controlli di Windows (DISM, SFC, chkdsk) girano in un thread con
+  un solo lavoro alla volta, l'esito resta in `cache` (`integrity:<op>`) e l'interfaccia lo rilegge; «Fai spazio»
+  tiene in memoria il registro dell'ultima ricerca e l'interfaccia manda solo id: il nucleo ricontrolla ogni file
+  (cartelle cercate, stesso peso e data, almeno una copia per gruppo di doppioni) prima di spostarlo nel Cestino.
 - **Punteggio di salute trasparente** (`health.rs`): 6 categorie con pesi configurabili (Hardware 15, Temperatura 20,
   Prestazioni 20, Archiviazione 20, Software e driver 15, Sicurezza 10); ogni controllo ha stato
   (ok/info/warning/critical/non disponibile) e classe (reale/possibile/non disponibile). I dati non disponibili non
