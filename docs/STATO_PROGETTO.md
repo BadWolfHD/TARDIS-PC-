@@ -66,18 +66,18 @@ oscuramento dei nomi nel rapporto) e interfaccia provata in un vero browser con 
 - **Pulizia dei giochi**: le cartelle di log/cache cercate per nome (`Logs`, `Cache`, `ShaderCache`, `Crashes`…) e
   `%LOCALAPPDATA%\<Gioco>\Saved\…` (stile Unreal) non sono state provate su giochi reali.
 
-- **Impostazioni per gioco** (`gametune`, `nvidia`, `act_nvidia.ps1`, `act_gpupref.ps1`): la logica Rust è provata con test
+- **Impostazioni per gioco** (`gametune`, `nvidia`, `act_nvidiaapp.ps1`, `act_gpupref.ps1`): la logica Rust è provata con test
   (scrittura/rilettura/ripristino su file temporanei, formati e codifiche, driver finto) e l'interfaccia in un browser con
   risposte simulate. **Mai eseguito su Windows**: lettura/scrittura reale dei file di Fortnite/Valorant/LoL/CS2 (percorsi e nomi
   delle chiavi sono dalla documentazione e dai formati noti, non confrontati con un'installazione), registro delle preferenze
-  GPU, avvio di NVIDIA Profile Inspector con UAC (`-exportCustomized`, `-silentImport -replaceImport`), nome dell'asset
-  `nvidiaProfileInspector.zip` della release e contenuto dell'archivio. Limiti noti: il profilo NVIDIA non si crea per eseguibili
-  già in un profilo predefinito (si dichiara, si ricorda il rifiuto per quel gioco e si mostrano i passaggi a mano nel Pannello NVIDIA;
-  la causa è la più probabile ma NON confermata: primo esito reale visto con Baldur's Gate 3, l'errore esatto è nel registro comandi); Steam Cloud/Riot/Epic possono riscrivere i file;
+  GPU, ricerca e apertura dell'app NVIDIA (`Get-StartApps` con nome «NVIDIA app» + `explorer shell:AppsFolder\…`; il nome e l'apertura
+  NON sono confermati su un PC reale). **Profilo del driver NVIDIA: rimosso il 20-12-2026** (con lo strumento di terze parti falliva su
+  THE FINALS e Baldur's Gate 3, giochi già presenti nell'elenco programmi dell'app NVIDIA, e duplicava ciò che l'app NVIDIA fa in modo
+  ufficiale). Cobalto mostra le due voci da cambiare a mano. Limiti noti: Steam Cloud/Riot/Epic possono riscrivere i file;
   CS2/LoL: qualità non scritta (significato non verificato); nessuna misura di FPS prima/dopo.
 - **Ripristina com'era prima e tecnologie NVIDIA**: ripristino totale, copia di salvataggio e ricerca delle librerie sono provati con
   test su file temporanei (Linux). **Mai eseguiti su Windows**: lettura reale della versione dei file DLL (`filever`), riconoscimento
-  del nome della scheda con nomi reali di Windows, ripristino del profilo NVIDIA con UAC. L'elenco Reflex di NVIDIA è una copia del
+  del nome della scheda con nomi reali di Windows, il ripristino (nessun profilo NVIDIA, rimosso). L'elenco Reflex di NVIDIA è una copia del
   19-12-2026 (la colonna «Reflex Low Latency» della pagina non era leggibile: la lista è quella dei giochi nella tabella ufficiale);
   l'unico gioco con DLSS attribuito da fonte ufficiale è Fortnite (guida di Epic). Le regole su DLSS (modalità consigliata per
   risoluzione) sono scelte di Cobalto basate sulle scale di rendering pubblicate da NVIDIA, non misure. La versione 310+ della libreria
@@ -102,7 +102,7 @@ tempo reale e dischi; sezioni facoltative scelte in «Personalizza» e ricordate
 impaginazione; l'esito reale su Windows va ancora controllato.
 Impostazioni per gioco (19-12-2026): ora nella pagina di ogni gioco, in «Giochi» (obiettivo fluidità/bilanciato/qualità,
 ragioni dei valori, modifiche ai file riconosciuti con backup e ripristino, scheda dei valori a mano, preferenza GPU di Windows,
-profilo NVIDIA con strumento di terze parti dopo presa d'atto). Vedi `SICUREZZA.md` e `ARCHITETTURA.md`.
+niente profilo del driver NVIDIA: rimosso il 20-12-2026, due voci da cambiare a mano nell'app NVIDIA). Vedi `SICUREZZA.md` e `ARCHITETTURA.md`.
 Interfaccia stile Apple, ripristino e NVIDIA (19-12-2026): Home a tessere e menu a gruppi; sezione «Giochi» con pagina per gioco e due
 tasti («Ottimizza per questo PC», «Ripristina com'era prima»); `gametune_restore_all` con copia di salvataggio delle modifiche fatte
 dopo Cobalto; pagina «NVIDIA» e scheda NVIDIA nel gioco (supporto della scheda, librerie DLSS/Reflex trovate nei file del gioco,
@@ -165,7 +165,6 @@ Secure Boot, Windows Update). Dettagli in `SICUREZZA.md`.
 3. Compilare il sidecar sensori e verificare le temperature con un altro strumento (es. HWiNFO).
 4. Registrare una sessione di gioco con PresentMon e verificare i tempi dei frame.
 5. (Fatto) L'impronta SHA-256 di PresentMon 2.3.1 è fissata in `scripts/presentmon.expected.sha256`; va aggiornata a ogni cambio di versione.
-6. Fissare l'impronta SHA-256 di NVIDIA Profile Inspector 3.0.2.3 in `scripts/npi.expected.sha256` (la CI la stampa nel passo
-   «NVIDIA Profile Inspector (opzionale)»; confrontarla con una fonte indipendente) e provare su un PC con scheda NVIDIA la
-   creazione del profilo e il «Ripristina».
+6. Provare su un PC con scheda NVIDIA il tasto «Apri app NVIDIA» (compare solo se la trova) e controllare che le due voci indicate
+   corrispondano a quelle dell'app NVIDIA.
 7. Firma del codice dell'installer (senza firma Windows SmartScreen mostrerà un avviso).

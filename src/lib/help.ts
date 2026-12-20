@@ -46,10 +46,11 @@ export const HELP: Record<string, HelpPage> = {
     intro: "Qui scegli come vuoi giocare e Cobalto calcola le impostazioni adatte a questo PC, spiegando il motivo di ogni valore.",
     items: [
       { label: "Più fluidità / Bilanciato / Più qualità", text: "L'obiettivo da cui partono i valori proposti." },
-      { label: "Ottimizza per questo PC", text: "Apre una finestra che mostra cosa cambierebbe. Scegli le parti e conferma: prima di scrivere, Cobalto salva com'era. Il profilo del driver NVIDIA è una scelta a parte e richiede una presa d'atto, perché usa uno strumento di terze parti. Il gioco deve essere chiuso." },
-      { label: "Ripristina com'era prima", text: "Riporta il gioco allo stato precedente alla prima modifica di Cobalto: file, scheda video di Windows e profilo NVIDIA. Se dopo avevi cambiato qualcosa, ne salva prima una copia." },
+      { label: "Ottimizza per questo PC", text: "Apre una finestra che mostra cosa cambierebbe. Scegli le parti e conferma: prima di scrivere, Cobalto salva com'era. Non tocca il driver NVIDIA: le due voci da cambiare le trovi nella scheda NVIDIA. Il gioco deve essere chiuso." },
+      { label: "Ripristina com'era prima", text: "Riporta il gioco allo stato precedente alla prima modifica di Cobalto: file e scheda video di Windows. Se dopo avevi cambiato qualcosa, ne salva prima una copia." },
       { label: "Pulizia", text: "Elimina log, rapporti di crash e cache di questo gioco. Salvataggi, configurazioni, mod, profili e screenshot non vengono toccati. La pulizia non si annulla." },
       { label: "Tecnologie NVIDIA", text: "Dice se la tua scheda e il gioco supportano DLSS, Reflex e simili, con la fonte. Un'assenza non prova che il gioco non le abbia." },
+      { label: "Driver NVIDIA", text: "Le due voci del driver (gestione dell'alimentazione, bassa latenza) da cambiare a mano nell'app NVIDIA, con il percorso. Cobalto non scrive nel driver. «Apri app NVIDIA» compare solo se Cobalto trova l'app e la apre solo se lo chiedi." },
     ],
     notes: ["Nessuna promessa di FPS: le impostazioni sono un punto di partenza, e il ripristino resta sempre disponibile.", ASK],
   },

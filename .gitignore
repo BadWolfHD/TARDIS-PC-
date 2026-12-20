@@ -9,6 +9,5 @@ sidecar/**/obj/
 src-tauri/resources/PresentMon.exe
 src-tauri/resources/presentmon.sha256
 src-tauri/resources/sensors/
-src-tauri/resources/nvidiaprofileinspector/
 *.log
 .DS_Store

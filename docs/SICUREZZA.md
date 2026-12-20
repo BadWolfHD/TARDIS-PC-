@@ -43,7 +43,7 @@ se PawnIO è presente (cerca il servizio `PawnIO` o il file in `Programmi\PawnIO
 anti-cheat (segnalato per FACEIT) hanno avuto problemi con PawnIO: l'interfaccia lo avverte. La CI controlla che nel componente non ci siano
 file `.sys` e conta i riferimenti a WinRing0 nella libreria.
 
-## Impostazioni per gioco e profilo NVIDIA
+## Impostazioni per gioco e driver NVIDIA
 - **File dei giochi**: Cobalto cambia soltanto il *valore* di chiavi che esistono già in `GameUserSettings.ini` (Unreal),
   `game.cfg` (League of Legends) e `cs2_video.txt` (CS2), cercati in posizioni fisse (cartella del gioco, `%LOCALAPPDATA%`,
   `Steam\userdata`). Prima di scrivere salva l'originale nell'archivio dei backup, scrive in modo atomico, rilegge il file
@@ -53,21 +53,19 @@ file `.sys` e conta i riferimenti a WinRing0 nella libreria.
 - **Scheda video di Windows**: scrive un solo valore (`GpuPreference=2;`) in
   `HKCU\Software\Microsoft\DirectX\UserGpuPreferences` per gli eseguibili del gioco (come Impostazioni → Schermo → Grafica),
   salva il valore precedente, lo rilegge e lo ripristina da Cronologia. Solo con almeno due schede video.
-- **Profilo del driver NVIDIA** (strumento di terze parti): usa **NVIDIA Profile Inspector** di Orbmu2k (licenza MIT,
-  *non* è software NVIDIA), versione fissata (3.0.2.3), incorporato nell'eseguibile al momento della compilazione, con
-  l'impronta SHA-256 dello zip fissata in `scripts/npi.expected.sha256` e l'impronta dell'eseguibile incorporata in Cobalto
-  e ricontrollata a ogni uso (senza impronta, o con eseguibile diverso, rifiuta). Nessun download a runtime. Serve la
-  presa d'atto esplicita dell'utente. Crea soltanto un profilo nuovo «Cobalto - <gioco>» con due impostazioni
-  (`PREFERRED_PSTATE`, `PRERENDERLIMIT`, ID verificati nel codice dello strumento); prima esporta i profili personalizzati
-  esistenti (backup `.nip`), dopo riesporta e controlla che il profilo sia davvero nel driver. I profili predefiniti di
-  NVIDIA non vengono modificati né azzerati. Se l'eseguibile appartiene già a un profilo predefinito il driver rifiuta e
-  Cobalto lo dichiara, ricorda in locale (impostazione `nvblocked:<gioco>`, nessun invio) che il driver ha rifiutato quel gioco, non
-  preseleziona più la casella e mostra i passaggi esatti da fare a mano nel Pannello di controllo NVIDIA. Se nessuna parte
-  dell'ottimizzazione è riuscita, il risultato dice «Non è cambiato nulla» (mai «le altre sono state applicate»). Lo strumento richiede l'amministratore: fino a 3 richieste
-  UAC se Cobalto non lo è già. Licenza dello strumento: `LICENZA-NVIDIA-Profile-Inspector.txt` accanto all'eseguibile.
-- **«Ottimizza per questo PC»** orchestra gli stessi tre passaggi (file, scheda video di Windows, profilo NVIDIA): il profilo del
-  driver non è mai preselezionato e il tasto resta spento finché non si spunta la presa d'atto sullo strumento di terze parti.
-  Ogni passaggio ha il suo backup e il suo esito (un errore in uno non nasconde gli altri).
+- **Driver NVIDIA: Cobalto NON scrive nel driver.** Una versione precedente creava un profilo «Cobalto - <gioco>» con
+  NVIDIA Profile Inspector (strumento di terze parti, MIT, non di NVIDIA). È stata **rimossa** (decisione dell'utente, 20-12-2026):
+  l'app NVIDIA fa già le stesse modifiche in modo ufficiale, anche per i giochi con un profilo predefinito, e richiedeva
+  uno strumento di terze parti e richieste UAC. Nel programma non c'è più nessun eseguibile di terzi per il driver.
+  Cobalto mostra solo, per il singolo gioco, due voci da cambiare a mano nell'app NVIDIA (Grafica → Impostazioni programma →
+  Impostazioni driver): gestione dell'alimentazione e bassa latenza (questa vale solo per DirectX 11).
+- **Tasto «Apri app NVIDIA»**: compare solo se Windows elenca un'app chiamata «NVIDIA app» tra le app del menu Start
+  (`Get-StartApps`, sola lettura) e la apre solo su richiesta; l'identificativo lo legge Windows, non arriva mai dall'interfaccia.
+  Non legge né cambia le impostazioni dell'app o del driver. **Mai provato su Windows reale.**
+- **Vecchi profili NVIDIA** creati da versioni precedenti: Cobalto non li ripristina più né li cancella; lo dice (nel ripristino
+  del gioco e se si prova a ripristinare quella voce) e indica che le copie `.nip` di prima restano nella cartella dei backup.
+- **«Ottimizza per questo PC»** orchestra due passaggi (file del gioco, scheda video di Windows), ognuno con il suo backup e il suo
+  esito (un errore in uno non nasconde l'altro). Se nessun passaggio riesce il risultato dice «Non è cambiato nulla».
 - **«Ripristina com'era prima»** non cancella nulla: riporta il contenuto originale salvato da Cobalto; se il file è stato cambiato
   dopo, prima ne salva una copia (backup `rescue`) che resta ripristinabile. Richiede conferma e il gioco chiuso.
 - **Tecnologie NVIDIA**: sola lettura. Cobalto legge i nomi e le versioni delle librerie nella cartella del gioco e li confronta

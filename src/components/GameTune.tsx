@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { call } from "../lib/api";
 import { dateTime } from "../lib/format";
 import { useAction } from "../lib/store";
-import type { NvApplyResult, TuneApplyResult, TuneChange, TunePlan } from "../lib/types";
+import type { TuneApplyResult, TuneChange, TunePlan } from "../lib/types";
+import { NvAppGuide } from "./NvApp";
 import { RestoreOption } from "./RestorePoint";
 import { Badge, Btn, Card, Modal, Notice } from "./ui";
 
@@ -94,59 +95,12 @@ export function ManualCard({ p }: { p: TunePlan }) {
   );
 }
 
-export function NvidiaCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
+export function NvidiaCard({ p }: { p: TunePlan }) {
   const nv = p.nvidia;
-  const [keys, setKeys] = useState<Set<string>>(new Set());
-  const [exes, setExes] = useState<Set<string>>(new Set());
-  const [ack, setAck] = useState(false);
-  const [restore, setRestore] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const [res, setRes] = useState<NvApplyResult | null>(null);
-  const { busy, run } = useAction();
-  useEffect(() => { setKeys(new Set(nv.settings.filter((s) => s.selected).map((s) => s.key))); setExes(new Set(nv.exes)); setAck(false); }, [nv.settings, nv.exes]);
-  const flip = (set: Set<string>, setter: (s: Set<string>) => void, k: string) => { const n = new Set(set); if (n.has(k)) n.delete(k); else n.add(k); setter(n); };
-  const go = () =>
-    run("nv", async () => {
-      const r = await call<NvApplyResult>("nvidia_apply", { game_id: p.game.id, goal: p.goal, display: p.pc.display_device || undefined, exes: [...exes], keys: [...keys], confirmed: true, third_party_ack: ack, restore_point: restore });
-      setConfirm(false);
-      setRes(r);
-      onDone();
-    });
-  if (!nv.eligible) return <Card title="Driver NVIDIA"><p className="dim sm" style={{ margin: 0 }}>{nv.reason}</p></Card>;
+  if (!nv.is_nvidia) return <Card title="Driver NVIDIA"><p className="dim sm" style={{ margin: 0 }}>Non risulta una scheda video NVIDIA su questo PC.</p></Card>;
   return (
-    <Card title="Driver NVIDIA · profilo per questo gioco" subtitle={`Crea il profilo «${nv.profile}» nel driver, con due sole impostazioni.`}>
-      <Notice kind="warn" title="Usa uno strumento di terze parti">
-        Per scrivere nel driver Cobalto usa <strong>NVIDIA Profile Inspector</strong> di Orbmu2k (licenza MIT): <strong>non è un prodotto NVIDIA</strong> e modifica il database dei profili del driver. È incorporato in Cobalto in una versione fissata e il suo codice viene controllato con un'impronta SHA-256 prima di ogni uso; non scarica nulla. Viene creato un profilo nuovo: i profili di NVIDIA e i tuoi non vengono toccati. {nv.is_admin ? "Cobalto è già amministratore." : "Windows chiederà il permesso di amministratore fino a 3 volte (backup, applicazione, verifica); per una sola richiesta riavvia Cobalto come amministratore."}
-      </Notice>
-      <div style={{ display: "grid", gap: 4, margin: "10px 0" }}>
-        {nv.settings.map((s) => (
-          <label key={s.key} className="switch" style={{ alignItems: "flex-start" }}>
-            <input type="checkbox" checked={keys.has(s.key)} disabled={!!p.running} onChange={() => flip(keys, setKeys, s.key)} />
-            <span><strong>{s.name}</strong> <span className="faint sm mono">ID 0x{s.id.toString(16).toUpperCase()} = {s.value} ({s.value_label})</span><br /><span className="dim sm">{s.why}</span>{s.caution && <span className="sm" style={{ display: "block", color: "var(--warn)" }}>{s.caution}</span>}</span>
-          </label>
-        ))}
-      </div>
-      <strong className="sm">Programmi a cui associarlo</strong>
-      <div className="row" style={{ marginTop: 6, marginBottom: 10 }}>{nv.exes.map((e) => <button key={e} className={`chip ${exes.has(e) ? "on" : ""}`} onClick={() => flip(exes, setExes, e)}>{e}</button>)}{nv.exes.length === 0 && <span className="dim sm">Nessun eseguibile del gioco trovato.</span>}</div>
-      <label className="switch"><input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /><span>Ho capito che si usa uno strumento di terze parti, non di NVIDIA, e che serve l'amministratore.</span></label>
-      <div className="row" style={{ gap: 12, marginTop: 10 }}>
-        <Btn variant="primary" disabled={!ack || keys.size === 0 || exes.size === 0 || !!p.running} onClick={() => setConfirm(true)}>Crea il profilo…</Btn>
-        <span className="dim sm">Se l'eseguibile appartiene già a un profilo predefinito di NVIDIA il driver rifiuta e Cobalto te lo dice.</span>
-      </div>
-      {confirm && (
-        <Modal title="Creo il profilo nel driver NVIDIA?" onClose={() => setConfirm(false)} footer={<><Btn onClick={() => setConfirm(false)}>Annulla</Btn><Btn variant="primary" busy={busy === "nv"} onClick={go}>Crea il profilo</Btn></>}>
-          <p>Prima Cobalto esporta in un file i tuoi profili attuali (backup), poi crea «{nv.profile}» e controlla di nuovo cosa risulta nel driver.</p>
-          <ul className="mini-list">{nv.settings.filter((s) => keys.has(s.key)).map((s) => <li key={s.key}>{s.name}</li>)}</ul>
-          <RestoreOption checked={restore} onChange={setRestore} />
-        </Modal>
-      )}
-      {res && (
-        <Modal title={res.applied ? "Profilo creato e verificato" : "Profilo non applicato"} wide onClose={() => setRes(null)} footer={<Btn variant="primary" onClick={() => setRes(null)}>Chiudi</Btn>}>
-          <Notice kind={res.applied ? "ok" : "warn"}>{res.message}</Notice>
-          <p className="faint sm">Backup dei profili precedenti: <span className="mono">{res.backup_nip}</span></p>
-          {res.restore && <p className="dim sm">Punto di ripristino: {res.restore.message}</p>}
-        </Modal>
-      )}
+    <Card title="Driver NVIDIA · per questo gioco" subtitle="Le due voci proposte, da cambiare nell'app NVIDIA.">
+      <NvAppGuide settings={nv.settings} game={p.game.name} />
     </Card>
   );
 }

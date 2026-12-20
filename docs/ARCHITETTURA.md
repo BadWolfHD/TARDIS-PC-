@@ -99,17 +99,16 @@ Ripiego su `%LOCALAPPDATA%\Cobalto` (e report in Documenti) quando l'eseguibile 
   livello, limite FPS = frequenza dello schermo) e restituisce anche le **ragioni**; `plan` cerca i file noti del gioco
   (Unreal, LoL, CS2) e confronta valore attuale e consigliato. `prepare`/`write_verified`/`restore_file` scrivono con
   controlli (solo le righe previste cambiano, scrittura atomica, rilettura, ripristino automatico).
-- `nvidia`: impostazioni del profilo, generazione/lettura dei file `.nip`, verifica dell'eseguibile con SHA-256, gestione della
-  preferenza GPU di Windows. Tutto passa per il trait `Runner` (script `act_nvidia.ps1`, `act_gpupref.ps1`), quindi i test usano
-  un driver finto.
-- `app/gamecmds.rs`: comandi `gametune_plan`, `gametune_apply`, `nvidia_apply`, `gpu_pref_apply`. Ogni modifica crea un backup
-  (tipi `game_files`, `nvidia_profile`, `gpu_pref`) **prima** di scrivere; `optimizer_restore` li ripristina (History e scheda del gioco).
-- Strumento NVIDIA: `scripts/fetch-nvidia-profile-inspector.ps1` lo scarica a compilazione in `src-tauri/resources/nvidiaprofileinspector/`
-  (passo opzionale della CI); `build.rs`/`embed.rs` lo incorporano e `components::extract` lo scrive in `<dati>/tools/…` al primo avvio.
+- `nvidia`: riconoscimento della scheda NVIDIA, eseguibili del gioco, le due voci da cambiare a mano nell'app NVIDIA
+  (`manual_settings`, solo testo), ricerca/apertura dell'app NVIDIA (`act_nvidiaapp.ps1`, `Get-StartApps`) e gestione della
+  preferenza GPU di Windows (`act_gpupref.ps1`). Tutto passa per il trait `Runner`, quindi i test usano un driver finto.
+  **Nessuna scrittura nel driver NVIDIA** (il profilo con NVIDIA Profile Inspector è stato rimosso il 20-12-2026).
+- `app/gamecmds.rs`: comandi `gametune_plan`, `gametune_apply`, `nvidia_app` (find/open), `gpu_pref_apply`. Ogni modifica crea un backup
+  (tipi `game_files`, `gpu_pref`; `nvidia_profile` esiste solo nei backup di versioni vecchie e non si ripristina) **prima** di scrivere; `optimizer_restore` li ripristina (History e scheda del gioco).
 - `gametune_restore_all`: «Ripristina com'era prima». Raccoglie i backup attivi del gioco (esclusi quelli di salvataggio), per ogni file
   riporta il contenuto del backup più vecchio (un'unica scrittura per file); se il file è cambiato dopo Cobalto salva prima una
   **copia di salvataggio** (backup con `rescue: true`, escluso dal ripristino totale ma ripristinabile a parte). Per la preferenza
-  GPU ripristina i valori in ordine inverso; per il profilo NVIDIA riapplica solo il backup più vecchio per profilo (una richiesta UAC).
+  GPU ripristina i valori in ordine inverso; i vecchi profili NVIDIA creati da versioni precedenti non vengono toccati e il passo lo dichiara.
 - `nvtech` (puro): `gpu_caps` (requisiti NVIDIA dal nome della scheda; ciò che non si riconosce resta «non determinabile»),
   `scan_game` (ricerca in ampiezza, profondità ≤ 14, ≤ 200 000 voci, senza seguire collegamenti, di `nvngx_dlss/dlssd/dlssg.dll`,
   `sl.dlss/dlss_d/dlss_g/reflex.dll`), `read_versions` (script di sola lettura `filever`), `listed_techs` (elenco Reflex di NVIDIA

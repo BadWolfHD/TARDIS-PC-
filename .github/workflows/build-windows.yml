@@ -57,11 +57,6 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: ./scripts/fetch-presentmon.ps1
-      # Strumento di terze parti (MIT) per il profilo del driver NVIDIA: incorporato, versione fissata, impronta verificata.
-      - name: NVIDIA Profile Inspector (opzionale)
-        continue-on-error: true
-        shell: pwsh
-        run: ./scripts/fetch-nvidia-profile-inspector.ps1
 
       - run: npm ci
       - name: Icone dal logo originale
@@ -74,17 +69,6 @@ jobs:
           New-Item -ItemType Directory -Force dist-exe | Out-Null
           Copy-Item src-tauri/target/release/cobalto.exe dist-exe/Cobalto.exe
           (Get-Item dist-exe/Cobalto.exe).Length / 1MB | ForEach-Object { "Cobalto.exe: {0:N1} MB" -f $_ }
-      # Controllo: lo strumento NVIDIA è davvero dentro l'eseguibile (cerca l'impronta scritta da fetch-nvidia-profile-inspector.ps1).
-      - name: Componenti incorporati (controllo)
-        shell: pwsh
-        run: |
-          $f = "src-tauri/resources/nvidiaprofileinspector/npi.sha256"
-          if (Test-Path $f) {
-            $h = (Get-Content $f -Raw).Trim()
-            $bytes = [System.IO.File]::ReadAllBytes("dist-exe/Cobalto.exe")
-            $latin = [System.Text.Encoding]::GetEncoding(28591).GetString($bytes)
-            "NVIDIA Profile Inspector incorporato in Cobalto.exe: " + $latin.Contains($h)
-          } else { "NVIDIA Profile Inspector non scaricato in questa compilazione: la funzione NVIDIA risulterà non disponibile." }
       # ESEGUIBILE UNICO (consigliato): nessuna installazione, alla prima apertura crea da solo la cartella Cobalto-dati.
       - uses: actions/upload-artifact@v4
         with:
@@ -95,10 +79,9 @@ jobs:
       - name: Cartella portatile
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist-portatile/Licenze | Out-Null
+          New-Item -ItemType Directory -Force dist-portatile | Out-Null
           Copy-Item dist-exe/Cobalto.exe dist-portatile/Cobalto.exe
           Copy-Item scripts/portatile/LEGGIMI.txt dist-portatile/LEGGIMI.txt
-          Copy-Item third-party/*.txt dist-portatile/Licenze/
           Get-ChildItem dist-portatile -Recurse -File | ForEach-Object { "{0}  {1:N1} MB" -f $_.FullName.Substring((Get-Location).Path.Length + 1), ($_.Length / 1MB) }
       - uses: actions/upload-artifact@v4
         with:

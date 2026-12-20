@@ -69,8 +69,6 @@ pub struct Core {
     pub is_admin: bool,
     sidecar: Mutex<Option<std::process::Child>>,
     state: Mutex<State>,
-    /// Impronta SHA-256 di NVIDIA Profile Inspector incorporata in Cobalto (non quella scritta su disco).
-    npi_sha: Mutex<Option<String>>,
 }
 
 fn s<'a>(a: &'a Value, k: &str) -> Result<&'a str> {
@@ -115,8 +113,6 @@ impl Core {
         let paths = Paths::resolve(None)?;
         let report = crate::components::extract(&paths.tools_dir, embedded);
         let core = Self::open_paths(paths)?;
-        let sha = embedded.iter().find(|e| e.path == format!("{}/{}", crate::nvidia::TOOL_DIR, crate::nvidia::TOOL_SHA_FILE)).and_then(|e| std::str::from_utf8(e.bytes).ok()).map(|t| t.split_whitespace().next().unwrap_or("").to_lowercase()).filter(|t| t.len() == 64 && t.chars().all(|c| c.is_ascii_hexdigit()));
-        *core.npi_sha.lock().unwrap_or_else(|e| e.into_inner()) = sha;
         if !report.written.is_empty() {
             core.log.info("sistema", &format!("Componenti preparati nella cartella dati: {}.", report.written.join(", ")));
         }
@@ -175,7 +171,7 @@ impl Core {
             monitor.set_hardware_hints(i.gpus.clone(), i.cpu.max_mhz);
         }
         log.info("sistema", &format!("Cobalto {APP_VERSION} avviato (amministratore: {})", if is_admin { "sì" } else { "no" }));
-        let core = Arc::new(Core { paths, db, log, ps, hub, monitor, devices, backups, optimizer, recorder, local, is_admin, sidecar: Mutex::new(sidecar), state: Mutex::new(State { inv: snap, ..Default::default() }), npi_sha: Mutex::new(None) });
+        let core = Arc::new(Core { paths, db, log, ps, hub, monitor, devices, backups, optimizer, recorder, local, is_admin, sidecar: Mutex::new(sidecar), state: Mutex::new(State { inv: snap, ..Default::default() }) });
         Ok(core)
     }
 
@@ -635,7 +631,7 @@ impl Core {
             "gametune_restore_all" => self.cmd_gametune_restore_all(a),
             "nvidia_overview" => self.cmd_nvidia_overview(a),
             "nvidia_games" => self.cmd_nvidia_games(a),
-            "nvidia_apply" => self.cmd_nvidia_apply(a),
+            "nvidia_app" => self.cmd_nvidia_app(a),
             "gpu_pref_apply" => self.cmd_gpu_pref_apply(a),
             "optimizer_history" => Ok(json!(self.optimizer.history(a["limit"].as_u64().unwrap_or(100) as usize)?)),
             "backups_list" => Ok(serde_json::to_value(self.backups.list(&self.local.id, 200)?)?),
@@ -973,7 +969,7 @@ impl Core {
             "scripts_list" => Ok(json!([
                 scripts::INVENTORY, scripts::PROBE, scripts::STABILITY, scripts::DRIVERS, scripts::WINUPDATE, scripts::STARTUP, scripts::APPS, scripts::SERVICES,
                 scripts::ACT_REGISTRY, scripts::ACT_STARTUP, scripts::ACT_SERVICE, scripts::ACT_POWER, scripts::ACT_GROUP, scripts::FILEVER, scripts::STEAMREQ,
-                scripts::ACT_CLEAN, scripts::ACT_RESTOREPOINT, scripts::CRASHES, scripts::DISPLAYS, scripts::ACT_NVIDIA, scripts::ACT_GPUPREF
+                scripts::ACT_CLEAN, scripts::ACT_RESTOREPOINT, scripts::CRASHES, scripts::DISPLAYS, scripts::ACT_NVIDIAAPP, scripts::ACT_GPUPREF
             ]
             .iter()
             .map(|x| json!({ "name": x.name, "description": x.description, "body": x.body, "modifies_system": x.name.starts_with("act_") }))
@@ -1149,14 +1145,21 @@ mod tests {
         let changes = files[0]["changes"].as_array().unwrap();
         assert!(changes.iter().any(|c| c["key"] == "ResolutionSizeX" && c["recommended"] == "2560" && c["current"] == "1280"));
         let ids: Vec<String> = changes.iter().map(|c| c["id"].as_str().unwrap().to_string()).collect();
-        assert_eq!(plan["nvidia"]["eligible"], json!(false), "senza lo strumento incorporato non è disponibile");
         assert_eq!(plan["gpu_pref"]["eligible"], json!(false));
-        // il rifiuto del driver per questo gioco viene ricordato (solo in locale) e il piano lo riferisce
-        assert_eq!(plan["nvidia"]["blocked"], json!(false));
-        core.db.setting_set(&format!("nvblocked:{gid}"), "1").unwrap();
-        let again = core.dispatch("gametune_plan", &json!({"game_id": gid, "goal": "balanced"})).unwrap();
-        assert_eq!(again["nvidia"]["blocked"], json!(true));
-        core.db.setting_set(&format!("nvblocked:{gid}"), "0").unwrap();
+        // NVIDIA: nessuna scrittura nel driver; solo le due voci da cambiare a mano nell'app NVIDIA
+        assert_eq!(plan["nvidia"]["is_nvidia"], json!(true));
+        let nvs: Vec<&str> = plan["nvidia"]["settings"].as_array().unwrap().iter().map(|s| s["key"].as_str().unwrap()).collect();
+        assert_eq!(nvs, vec!["power_mode", "low_latency"]);
+        assert!(plan["nvidia"].get("eligible").is_none() && core.dispatch("nvidia_apply", &json!({"game_id": gid, "confirmed": true})).is_err(), "il comando di scrittura non esiste più");
+        if !cfg!(windows) {
+            assert!(core.dispatch("nvidia_app", &json!({"op": "find"})).is_err());
+        }
+        // Un vecchio backup del profilo creato con lo strumento di terze parti non si ripristina e non viene segnato come ripristinato.
+        let old = core.backups.create(&core.local.id, "nvidia_profile", "Profilo NVIDIA per Example Game", &json!({"kind": "nvidia_profile", "game_id": gid, "profile": "Cobalto - Example Game"})).unwrap();
+        let e = core.dispatch("optimizer_restore", &json!({"backup_id": old, "confirmed": true})).unwrap_err().to_string();
+        assert!(e.contains("non usa più") && e.contains("non ho cambiato nulla"), "{e}");
+        assert!(core.backups.list(&core.local.id, 50).unwrap().iter().find(|b| b.id == old).unwrap().restored_ms.is_none());
+        core.backups.discard(&old);
         assert!(plan["plan"]["manual"].as_array().unwrap().len() >= 5);
         assert!(plan["history"].as_array().unwrap().is_empty());
         assert!(core.dispatch("gametune_plan", &json!({"game_id": gid, "goal": "turbo"})).is_err());

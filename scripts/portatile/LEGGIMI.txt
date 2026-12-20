@@ -5,7 +5,6 @@ Cobalto non si installa. Questa cartella contiene tutto quello che serve:
 
   Cobalto.exe   il programma (dentro ha già gli script e gli strumenti incorporati)
   LEGGIMI.txt   questa guida
-  Licenze\      le licenze dei componenti di terze parti incorporati
 
 COME SI USA
 1. Estrai TUTTO lo zip in una cartella tua (per esempio sul Desktop o in D:\Programmi\Cobalto).

@@ -70,19 +70,8 @@ impl Core {
         let c = self.tune_ctx(a)?;
         let usable = deepclean::is_safe_game_root(&c.g.install_dir, &c.env) && c.g.install_dir.is_dir();
         let running = self.game_running(&c.g);
-        let sets = nvidia::settings(&c.pc, c.goal);
-        // NVIDIA
-        let tool = nvidia::verify_tool(&self.paths.tools_dir, self.npi_sha.lock().unwrap_or_else(|e| e.into_inner()).as_deref());
-        let nv_reason: Option<String> = if !cfg!(windows) {
-            Some("Disponibile solo su Windows.".into())
-        } else if !nvidia::is_nvidia(&c.pc) {
-            Some("Non risulta una scheda video NVIDIA su questo PC.".into())
-        } else if !usable {
-            Some("La cartella del gioco non è accettabile per Cobalto.".into())
-        } else {
-            tool.as_ref().err().map(|e| e.to_string())
-        };
-        let exes = if usable { exe_names_of(&c.g) } else { vec![] };
+        let is_nv = nvidia::is_nvidia(&c.pc);
+        let sets = if is_nv { nvidia::manual_settings(&c.pc, c.goal) } else { vec![] };
         // Preferenza della scheda video di Windows (utile solo con più schede, per esempio portatili con due GPU).
         let gp_paths: Vec<PathBuf> = if usable {
             let names: Vec<String> = c.g.process_names.iter().map(|n| n.to_lowercase()).collect();
@@ -127,7 +116,7 @@ impl Core {
             "running": running, "goal": c.goal, "pc": c.pc, "gpus": gpus,
             "displays": c.displays, "display_error": c.display_error,
             "targets": c.targets, "plan": c.plan,
-            "nvidia": { "eligible": nv_reason.is_none(), "reason": nv_reason, "profile": nvidia::profile_name(&c.g.name), "exes": exes, "settings": sets, "is_admin": self.is_admin, "blocked": self.db.setting_get(&format!("nvblocked:{}", c.g.id)).ok().flatten().as_deref() == Some("1") },
+            "nvidia": { "is_nvidia": is_nv, "settings": sets },
             "gpu_pref": { "eligible": gp_reason.is_none(), "reason": gp_reason, "items": gp_items },
             "history": history,
             "can_restore_all": can_restore_all,
@@ -237,62 +226,22 @@ impl Core {
         Ok(json!({ "backup_id": backup_id, "files": files, "restore": rp }))
     }
 
-    pub(super) fn cmd_nvidia_apply(&self, a: &Value) -> Result<Value> {
+    /// App NVIDIA: `find` = cerca tra le app del menu Start (sola lettura); `open` = la apre, solo su richiesta dell'utente.
+    pub(super) fn cmd_nvidia_app(&self, a: &Value) -> Result<Value> {
         if !cfg!(windows) {
             bail!("Disponibile solo su Windows.");
         }
-        if !flag(a, "confirmed") || !flag(a, "third_party_ack") {
-            bail!("Serve la conferma esplicita, compresa la presa d'atto che si usa uno strumento di terze parti.");
-        }
-        let c = self.tune_ctx(a)?;
-        if !nvidia::is_nvidia(&c.pc) {
-            bail!("Non risulta una scheda video NVIDIA su questo PC.");
-        }
-        if !(deepclean::is_safe_game_root(&c.g.install_dir, &c.env) && c.g.install_dir.is_dir()) {
-            bail!("La cartella del gioco non è accettabile per Cobalto.");
-        }
-        if let Some(p) = self.game_running(&c.g) {
-            bail!("Chiudi il gioco ({p}) prima di cambiare il profilo del driver.");
-        }
-        let exe = nvidia::verify_tool(&self.paths.tools_dir, self.npi_sha.lock().unwrap_or_else(|e| e.into_inner()).as_deref())?;
-        let candidates = exe_names_of(&c.g);
-        let exes = Self::ids_arg(a, "exes", 12)?;
-        if let Some(bad) = exes.iter().find(|e| !candidates.iter().any(|c| c.eq_ignore_ascii_case(e))) {
-            bail!("Eseguibile non riconosciuto per questo gioco: {bad}.");
-        }
-        let all = nvidia::settings(&c.pc, c.goal);
-        let keys = Self::ids_arg(a, "keys", 8)?;
-        let chosen: Vec<&nvidia::NvSetting> = keys.iter().map(|k| all.iter().find(|x| x.key == k).ok_or_else(|| anyhow!("Impostazione non riconosciuta: {k}"))).collect::<Result<_>>()?;
-        let st: Vec<(u32, &str, u32)> = chosen.iter().map(|x| (x.id, x.name, x.value)).collect();
-        let profile = nvidia::profile_name(&c.g.name);
-        let title = format!("Profilo NVIDIA per {}", c.g.name);
-        let rp = self.restore_point_if(a, &format!("prima di creare il profilo NVIDIA per {}", c.g.name))?;
-        let work = self.paths.backups_dir.join("nvidia");
-        let stamp = now_ms();
-        // 1) backup dei profili personalizzati attuali (il driver non viene modificato).
-        let snap = nvidia::snapshot(&self.ps, &exe, &work, stamp, &profile)?;
-        let payload = json!({ "kind": "nvidia_profile", "game_id": c.g.id, "game_name": c.g.name, "profile": profile, "previous": snap.previous, "backup_nip": snap.nip_path, "exes": exes, "keys": keys });
-        let backup_id = self.backups.create(&self.local.id, "nvidia_profile", &title, &payload)?;
-        // 2) applicazione e verifica.
-        match nvidia::apply(&self.ps, &exe, &work, stamp, &profile, &exes, &st) {
-            Ok(o) => {
-                if !o.present {
-                    self.backups.discard(&backup_id);
+        match s(a, "op")? {
+            "find" => Ok(json!({ "found": nvidia::app_find(&self.ps)? })),
+            "open" => {
+                if !nvidia::app_find(&self.ps)? {
+                    bail!("Non trovo l'app NVIDIA tra le app del menu Start.");
                 }
-                // Si ricorda l'esito (solo in locale) per avvisare la volta dopo e non far ripetere inutilmente le richieste di Windows.
-                let _ = self.db.setting_set(&format!("nvblocked:{}", c.g.id), if !o.applied && !o.present { "1" } else { "0" });
-                self.optimizer.record_with_backup("nvidia_profile", &title, if o.applied { "applicata" } else { "non applicata" }, if o.present { Some(backup_id.as_str()) } else { None }, &o.message);
-                Ok(json!({ "applied": o.applied, "message": o.message, "profile": o.profile, "backup_id": if o.present { Some(backup_id) } else { None }, "backup_nip": snap.nip_path, "restore": rp }))
+                nvidia::app_open(&self.ps)?;
+                self.log.info("sistema", "Aperta l'app NVIDIA su richiesta dell'utente");
+                Ok(json!({ "ok": true }))
             }
-            Err(e) => {
-                let msg = format!("{e:#}");
-                if msg.contains("annullato") {
-                    self.backups.discard(&backup_id);
-                } else {
-                    self.optimizer.record_with_backup("nvidia_profile", &title, "fallita", Some(&backup_id), &msg);
-                }
-                Err(e)
-            }
+            other => bail!("Operazione sconosciuta: {other}"),
         }
     }
 
@@ -438,34 +387,11 @@ impl Core {
             steps.push(json!({ "what": "gpu_pref", "ok": ok, "message": msg }));
         }
 
-        // ── Profilo NVIDIA: basta il backup più vecchio di ogni profilo (contiene lo stato prima di Cobalto) ──
+        // ── Profili NVIDIA creati in passato con lo strumento di terze parti (rimosso): Cobalto non li tocca più ──
         let nv: Vec<&BackupRecord> = active.iter().filter(|b| b.payload["kind"] == "nvidia_profile").collect();
         if !nv.is_empty() {
-            let mut ok = true;
-            let mut msg = String::from("Profilo NVIDIA riportato com'era prima di Cobalto.");
-            for idx in oldest_per_profile(&nv) {
-                let name = nv[idx].payload["profile"].as_str().unwrap_or("").to_string();
-                match self.restore_game_backup(nv[idx]) {
-                    Ok(Some(v)) => {
-                        restored += 1;
-                        if let Some(m) = v["message"].as_str() {
-                            msg = m.to_string();
-                        }
-                        // Gli altri backup dello stesso profilo sono superati dal ripristino del più vecchio.
-                        for b in nv.iter().filter(|b| b.id != nv[idx].id && b.payload["profile"].as_str() == Some(name.as_str())) {
-                            self.backups.mark_restored(&b.id)?;
-                            self.optimizer.record_with_backup(&b.action_id, &b.title, "ripristinata", Some(&b.id), "Incluso nel ripristino completo del gioco.");
-                            restored += 1;
-                        }
-                    }
-                    Ok(None) => {}
-                    Err(e) => {
-                        ok = false;
-                        msg = format!("{e:#}");
-                    }
-                }
-            }
-            steps.push(json!({ "what": "nvidia", "ok": ok, "message": msg }));
+            let names: Vec<String> = nv.iter().filter_map(|b| b.payload["profile"].as_str().map(String::from)).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+            steps.push(json!({ "what": "nvidia", "ok": false, "message": format!("Cobalto non gestisce più i profili del driver NVIDIA: «{}» creato in passato resta com'è nel driver (le copie .nip di prima sono nella cartella dei backup di Cobalto).", names.join("», «")) }));
         }
 
         let all_ok = steps.iter().all(|x| x["ok"] == json!(true));
@@ -511,10 +437,7 @@ impl Core {
                 }
             }
             "nvidia_profile" => {
-                let exe = nvidia::verify_tool(&self.paths.tools_dir, self.npi_sha.lock().unwrap_or_else(|e| e.into_inner()).as_deref())?;
-                let profile = p["profile"].as_str().unwrap_or("");
-                let prev: Option<nvidia::NipProfile> = serde_json::from_value(p["previous"].clone()).ok().flatten();
-                note = nvidia::restore(&self.ps, &exe, &self.paths.backups_dir.join("nvidia"), now_ms(), profile, prev.as_ref())?;
+                bail!("Questa copia riguarda un profilo del driver NVIDIA creato con lo strumento di terze parti, che Cobalto non usa più: non posso ripristinarlo da qui e non ho cambiato nulla. Il file .nip di prima è nella cartella dei backup di Cobalto.");
             }
             _ => {
                 for i in p["items"].as_array().ok_or_else(|| anyhow!("Backup non valido."))? {
@@ -559,19 +482,6 @@ fn restore_jobs(backups_newest_first: &[&BackupRecord]) -> Vec<RestoreJob> {
     jobs
 }
 
-/// Indici (nell'elenco dal più recente) del backup più vecchio di ciascun profilo NVIDIA.
-fn oldest_per_profile(backups_newest_first: &[&BackupRecord]) -> Vec<usize> {
-    let mut out: Vec<(String, usize)> = Vec::new();
-    for (i, b) in backups_newest_first.iter().enumerate() {
-        let name = b.payload["profile"].as_str().unwrap_or("").to_string();
-        match out.iter_mut().find(|(n, _)| *n == name) {
-            Some(e) => e.1 = i,
-            None => out.push((name, i)),
-        }
-    }
-    out.into_iter().map(|(_, i)| i).collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -590,13 +500,5 @@ mod tests {
         assert_eq!((a.original.as_str(), a.written.as_str(), a.enc.as_str()), ("A", "C", "utf16le"));
         let b = jobs.iter().find(|j| j.path == PathBuf::from("/g/b.ini")).unwrap();
         assert_eq!((b.original.as_str(), b.written.as_str()), ("x1", "x2"));
-    }
-
-    #[test]
-    fn only_the_oldest_nvidia_backup_of_each_profile_is_replayed() {
-        let b1 = rec("1", json!({ "profile": "Cobalto - A" }));
-        let b2 = rec("2", json!({ "profile": "Cobalto - B" }));
-        let b3 = rec("3", json!({ "profile": "Cobalto - A" }));
-        assert_eq!(oldest_per_profile(&[&b1, &b2, &b3]), vec![2, 1]);
     }
 }

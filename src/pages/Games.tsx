@@ -89,12 +89,12 @@ function GameView({ game, autoOpen }: { game: CleanGame; autoOpen: boolean }) {
   const last = p && p.history.filter((h) => !h.rescue).reduce((m, h) => Math.max(m, h.ts), 0);
   const fileChanges = p ? p.plan.files.flatMap((f) => f.changes.filter((c) => c.selected)).length : 0;
   const gpOpen = p && p.gpu_pref.eligible ? p.gpu_pref.items.filter((i) => i.current !== 2).length : 0;
-  const canOptimize = !!p && !p.running && (fileChanges > 0 || gpOpen > 0 || p.nvidia.eligible);
+  const canOptimize = !!p && !p.running && (fileChanges > 0 || gpOpen > 0);
   // Arrivati dalla Home con «Ottimizza per questo PC»: apre la finestra (una sola volta), dove scegli cosa applicare.
   useEffect(() => {
     if (autoOpen && p && canOptimize && !autoDone.current) { autoDone.current = true; setSheet("opt"); }
   }, [autoOpen, p, canOptimize]);
-  const why = !p ? "Leggo il tuo PC e i file del gioco…" : p.running ? `${game.name} è aperto (${p.running}): chiudilo per applicare o ripristinare.` : last ? `Cobalto ha modificato questo gioco il ${dateTime(last)}.` : fileChanges === 0 && gpOpen === 0 && !p.nvidia.eligible ? "Per questo gioco non c'è nulla da cambiare in automatico: guarda i valori da impostare a mano." : "Cobalto non ha ancora modificato questo gioco: è com'era.";
+  const why = !p ? "Leggo il tuo PC e i file del gioco…" : p.running ? `${game.name} è aperto (${p.running}): chiudilo per applicare o ripristinare.` : last ? `Cobalto ha modificato questo gioco il ${dateTime(last)}.` : fileChanges === 0 && gpOpen === 0 ? (p.nvidia.is_nvidia ? "Per questo gioco non c'è nulla da cambiare in automatico: guarda i valori da impostare a mano e, nella scheda NVIDIA, cosa cambiare nell'app NVIDIA." : "Per questo gioco non c'è nulla da cambiare in automatico: guarda i valori da impostare a mano.") : "Cobalto non ha ancora modificato questo gioco: è com'era.";
   const remove = () => run("grem", async () => { await call("user_game_remove", { id: game.id }); window.location.hash = "#/games"; }, "Gioco tolto dall'elenco (i suoi file non sono stati toccati).");
 
   return (
@@ -166,8 +166,8 @@ function GameView({ game, autoOpen }: { game: CleanGame; autoOpen: boolean }) {
                 <div style={{ marginTop: 12 }}><NvSourcesNote s={p.nv_tech.sources} /></div>
               </Card>
               <details>
-                <summary className="dim" style={{ cursor: "pointer", padding: "4px 2px" }}>Avanzato: profilo nel driver NVIDIA</summary>
-                <div style={{ marginTop: 10 }}><NvidiaCard p={p} onDone={planQ.reload} /></div>
+                <summary className="dim" style={{ cursor: "pointer", padding: "4px 2px" }}>Driver NVIDIA: cosa cambiare nell'app NVIDIA</summary>
+                <div style={{ marginTop: 10 }}><NvidiaCard p={p} /></div>
               </details>
             </>
           )}

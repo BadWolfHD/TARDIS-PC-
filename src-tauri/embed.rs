@@ -19,9 +19,8 @@ fn walk(base: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) {
         let p = e.path();
         let name = e.file_name().to_string_lossy().to_string();
         let lower = name.to_lowercase();
-        // Gli .xml sono documentazione dei componenti, tranne quelli di NVIDIA Profile Inspector (dati che può leggere accanto all'eseguibile).
-        let npi = dir.starts_with(base.join("nvidiaprofileinspector"));
-        if name.starts_with('.') || lower == "leggimi.txt" || lower.ends_with(".pdb") || (lower.ends_with(".xml") && !npi) {
+        // Gli .xml sono documentazione dei componenti.
+        if name.starts_with('.') || lower == "leggimi.txt" || lower.ends_with(".pdb") || lower.ends_with(".xml") {
             continue;
         }
         if p.is_dir() {
@@ -58,12 +57,9 @@ mod tests {
         fs::write(base.join("sensors").join("CobaltoSensori.pdb"), b"d").unwrap();
         fs::write(base.join("sensors").join("CobaltoSensori.exe"), b"s").unwrap();
         fs::write(base.join("sensors").join("Doc.xml"), b"d").unwrap();
-        fs::create_dir_all(base.join("nvidiaprofileinspector")).unwrap();
-        fs::write(base.join("nvidiaprofileinspector").join("nvidiaProfileInspector.exe"), b"n").unwrap();
-        fs::write(base.join("nvidiaprofileinspector").join("Reference.xml"), b"r").unwrap();
         let items = collect(&base);
         let names: Vec<&str> = items.iter().map(|(r, _)| r.as_str()).collect();
-        assert_eq!(names, vec!["PresentMon.exe", "nvidiaprofileinspector/Reference.xml", "nvidiaprofileinspector/nvidiaProfileInspector.exe", "sensors/CobaltoSensori.exe"]);
+        assert_eq!(names, vec!["PresentMon.exe", "sensors/CobaltoSensori.exe"]);
         let code = generate(&items);
         assert!(code.contains("path: \"sensors/CobaltoSensori.exe\""));
         assert!(code.contains("include_bytes!("));
