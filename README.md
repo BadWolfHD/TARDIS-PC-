@@ -28,8 +28,9 @@ Dettagli utili:
 ## Come ottenere l'eseguibile
 
 **Dalla pagina Release** (il modo più semplice, senza account GitHub): `https://github.com/BadWolfHD/TARDIS-PC-/releases/latest` →
-scarica **Cobalto-portatile.zip** (con `SHA256.txt` per controllare il file). La Release si crea con un tag: `git tag v0.1.0 && git push origin v0.1.0`;
-il workflow `build-windows` esegue i test, compila e pubblica lo zip solo se tutto è andato bene.
+scarica **Cobalto-portatile.zip** (con `SHA256.txt` per controllare il file). Come si pubblica: sul sito GitHub, *Releases* → *Draft a new release*, scrivi il tag `v0.1.0` (*Create new tag on publish*) → *Publish release*
+(oppure da terminale `git tag v0.1.0 && git push origin v0.1.0`). Il workflow `build-windows` parte sul tag, esegue i test, compila e **allega lo zip e le note
+solo se tutto è andato bene**; ci vogliono circa 15 minuti, poi la pagina della Release mostra i file.
 
 **Con GitHub Actions** (per le build intermedie; serve un account GitHub e i file scadono dopo un po'): nel repository apri la scheda *Actions* → l'ultima esecuzione di `build-windows` →
 in fondo, sotto *Artifacts*, scarica **Cobalto-portatile** (consigliato: `Cobalto.exe` + guida + licenze) oppure **Cobalto-exe-unico** (solo `Cobalto.exe`). C'è anche

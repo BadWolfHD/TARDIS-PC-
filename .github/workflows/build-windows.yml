@@ -117,11 +117,16 @@ jobs:
           test -f Cobalto/Cobalto.exe && test -f Cobalto/LEGGIMI.txt && test -d Cobalto/Licenze
           zip -r Cobalto-portatile.zip Cobalto
           sha256sum Cobalto-portatile.zip | tee SHA256.txt
-      - name: Crea la Release
+      - name: Crea o completa la Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp scripts/portatile/NOTE-RELEASE.md note.md
           printf '\nImpronta SHA-256 di `Cobalto-portatile.zip`:\n\n```\n%s\n```\n' "$(cut -d' ' -f1 SHA256.txt)" >> note.md
-          gh release create "$GITHUB_REF_NAME" Cobalto-portatile.zip SHA256.txt --verify-tag --title "Cobalto ${GITHUB_REF_NAME#v}" --notes-file note.md
-
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # La Release esiste già (creata dal sito con questo tag): allega i file e mette le note.
+            gh release upload "$GITHUB_REF_NAME" Cobalto-portatile.zip SHA256.txt --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "Cobalto ${GITHUB_REF_NAME#v}" --notes-file note.md
+          else
+            gh release create "$GITHUB_REF_NAME" Cobalto-portatile.zip SHA256.txt --verify-tag --title "Cobalto ${GITHUB_REF_NAME#v}" --notes-file note.md
+          fi
