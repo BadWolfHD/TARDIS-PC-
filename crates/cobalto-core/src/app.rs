@@ -1151,6 +1151,12 @@ mod tests {
         let ids: Vec<String> = changes.iter().map(|c| c["id"].as_str().unwrap().to_string()).collect();
         assert_eq!(plan["nvidia"]["eligible"], json!(false), "senza lo strumento incorporato non è disponibile");
         assert_eq!(plan["gpu_pref"]["eligible"], json!(false));
+        // il rifiuto del driver per questo gioco viene ricordato (solo in locale) e il piano lo riferisce
+        assert_eq!(plan["nvidia"]["blocked"], json!(false));
+        core.db.setting_set(&format!("nvblocked:{gid}"), "1").unwrap();
+        let again = core.dispatch("gametune_plan", &json!({"game_id": gid, "goal": "balanced"})).unwrap();
+        assert_eq!(again["nvidia"]["blocked"], json!(true));
+        core.db.setting_set(&format!("nvblocked:{gid}"), "0").unwrap();
         assert!(plan["plan"]["manual"].as_array().unwrap().len() >= 5);
         assert!(plan["history"].as_array().unwrap().is_empty());
         assert!(core.dispatch("gametune_plan", &json!({"game_id": gid, "goal": "turbo"})).is_err());

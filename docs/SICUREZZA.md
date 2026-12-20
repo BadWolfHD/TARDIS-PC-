@@ -61,7 +61,9 @@ file `.sys` e conta i riferimenti a WinRing0 nella libreria.
   (`PREFERRED_PSTATE`, `PRERENDERLIMIT`, ID verificati nel codice dello strumento); prima esporta i profili personalizzati
   esistenti (backup `.nip`), dopo riesporta e controlla che il profilo sia davvero nel driver. I profili predefiniti di
   NVIDIA non vengono modificati né azzerati. Se l'eseguibile appartiene già a un profilo predefinito il driver rifiuta e
-  Cobalto lo dichiara (alternativa: Pannello di controllo NVIDIA). Lo strumento richiede l'amministratore: fino a 3 richieste
+  Cobalto lo dichiara, ricorda in locale (impostazione `nvblocked:<gioco>`, nessun invio) che il driver ha rifiutato quel gioco, non
+  preseleziona più la casella e mostra i passaggi esatti da fare a mano nel Pannello di controllo NVIDIA. Se nessuna parte
+  dell'ottimizzazione è riuscita, il risultato dice «Non è cambiato nulla» (mai «le altre sono state applicate»). Lo strumento richiede l'amministratore: fino a 3 richieste
   UAC se Cobalto non lo è già. Licenza dello strumento: `LICENZA-NVIDIA-Profile-Inspector.txt` accanto all'eseguibile.
 - **«Ottimizza per questo PC»** orchestra gli stessi tre passaggi (file, scheda video di Windows, profilo NVIDIA): il profilo del
   driver non è mai preselezionato e il tasto resta spento finché non si spunta la presa d'atto sullo strumento di terze parti.

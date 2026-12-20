@@ -37,6 +37,8 @@ pub struct NvSetting {
     pub value_label: &'static str,
     pub why: String,
     pub caution: Option<String>,
+    /// Come si imposta la stessa cosa a mano nel Pannello di controllo NVIDIA (Gestisci impostazioni 3D → Impostazioni programma).
+    pub panel: &'static str,
     pub selected: bool,
 }
 
@@ -54,6 +56,7 @@ pub fn settings(pc: &Pc, goal: Goal) -> Vec<NvSetting> {
             value_label: "Preferisci massime prestazioni",
             why: "Impedisce alla scheda di scendere di frequenza mentre il gioco è aperto, utile nei giochi con carico irregolare. L'effetto dipende dal gioco e può essere nullo.".into(),
             caution: Some(if laptop { "Su un portatile aumenta consumi e calore e riduce l'autonomia: non è preselezionata.".into() } else { "La scheda consuma e scalda di più mentre il gioco è aperto.".into() }),
+            panel: "Gestione alimentazione → Preferisci massime prestazioni (Prefer maximum performance)",
             selected: !laptop,
         },
         NvSetting {
@@ -64,6 +67,7 @@ pub fn settings(pc: &Pc, goal: Goal) -> Vec<NvSetting> {
             value_label: "1 fotogramma",
             why: "La CPU prepara al massimo un fotogramma in anticipo: meno ritardo ai comandi. Vale per i giochi DirectX 11; i giochi che usano DirectX 12 o Vulkan gestiscono questa coda da soli.".into(),
             caution: Some("Se la CPU è già al limite può dare un po' meno fluidità. Preselezionata solo con l'obiettivo «più fluidità».".into()),
+            panel: "Modalità bassa latenza → Attiva (On). Nei driver più vecchi: Numero massimo di fotogrammi pre-renderizzati → 1",
             selected: goal == Goal::Fluidity,
         },
     ]

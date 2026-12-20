@@ -72,7 +72,8 @@ oscuramento dei nomi nel rapporto) e interfaccia provata in un vero browser con 
   delle chiavi sono dalla documentazione e dai formati noti, non confrontati con un'installazione), registro delle preferenze
   GPU, avvio di NVIDIA Profile Inspector con UAC (`-exportCustomized`, `-silentImport -replaceImport`), nome dell'asset
   `nvidiaProfileInspector.zip` della release e contenuto dell'archivio. Limiti noti: il profilo NVIDIA non si crea per eseguibili
-  già in un profilo predefinito (si dichiara e si indica il Pannello NVIDIA); Steam Cloud/Riot/Epic possono riscrivere i file;
+  già in un profilo predefinito (si dichiara, si ricorda il rifiuto per quel gioco e si mostrano i passaggi a mano nel Pannello NVIDIA;
+  la causa è la più probabile ma NON confermata: primo esito reale visto con Baldur's Gate 3, l'errore esatto è nel registro comandi); Steam Cloud/Riot/Epic possono riscrivere i file;
   CS2/LoL: qualità non scritta (significato non verificato); nessuna misura di FPS prima/dopo.
 - **Ripristina com'era prima e tecnologie NVIDIA**: ripristino totale, copia di salvataggio e ricerca delle librerie sono provati con
   test su file temporanei (Linux). **Mai eseguiti su Windows**: lettura reale della versione dei file DLL (`filever`), riconoscimento

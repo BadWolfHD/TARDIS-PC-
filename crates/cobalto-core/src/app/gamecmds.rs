@@ -127,7 +127,7 @@ impl Core {
             "running": running, "goal": c.goal, "pc": c.pc, "gpus": gpus,
             "displays": c.displays, "display_error": c.display_error,
             "targets": c.targets, "plan": c.plan,
-            "nvidia": { "eligible": nv_reason.is_none(), "reason": nv_reason, "profile": nvidia::profile_name(&c.g.name), "exes": exes, "settings": sets, "is_admin": self.is_admin },
+            "nvidia": { "eligible": nv_reason.is_none(), "reason": nv_reason, "profile": nvidia::profile_name(&c.g.name), "exes": exes, "settings": sets, "is_admin": self.is_admin, "blocked": self.db.setting_get(&format!("nvblocked:{}", c.g.id)).ok().flatten().as_deref() == Some("1") },
             "gpu_pref": { "eligible": gp_reason.is_none(), "reason": gp_reason, "items": gp_items },
             "history": history,
             "can_restore_all": can_restore_all,
@@ -279,6 +279,8 @@ impl Core {
                 if !o.present {
                     self.backups.discard(&backup_id);
                 }
+                // Si ricorda l'esito (solo in locale) per avvisare la volta dopo e non far ripetere inutilmente le richieste di Windows.
+                let _ = self.db.setting_set(&format!("nvblocked:{}", c.g.id), if !o.applied && !o.present { "1" } else { "0" });
                 self.optimizer.record_with_backup("nvidia_profile", &title, if o.applied { "applicata" } else { "non applicata" }, if o.present { Some(backup_id.as_str()) } else { None }, &o.message);
                 Ok(json!({ "applied": o.applied, "message": o.message, "profile": o.profile, "backup_id": if o.present { Some(backup_id) } else { None }, "backup_nip": snap.nip_path, "restore": rp }))
             }

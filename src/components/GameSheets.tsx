@@ -23,6 +23,21 @@ function StepList({ steps }: { steps: Step[] }) {
   );
 }
 
+/** Le stesse impostazioni NVIDIA fatte a mano: il Pannello di controllo NVIDIA le gestisce anche per i profili predefiniti, che Cobalto non modifica. */
+function NvManual({ settings, game }: { settings: TunePlan["nvidia"]["settings"]; game: string }) {
+  return (
+    <details>
+      <summary style={{ cursor: "pointer" }}><strong>Come farlo a mano nel Pannello di controllo NVIDIA</strong></summary>
+      <ol className="mini-list" style={{ margin: "8px 0 0", paddingLeft: 20 }}>
+        <li>Apri il Pannello di controllo NVIDIA → <strong>Gestisci impostazioni 3D</strong> → scheda <strong>Impostazioni programma</strong>.</li>
+        <li>Scegli <strong>{game}</strong> dall'elenco (se non c'è, «Aggiungi»).</li>
+        {settings.map((s) => <li key={s.key}>{s.panel}</li>)}
+        <li>Premi <strong>Applica</strong>. Per tornare indietro, nella stessa scheda usa «Ripristina».</li>
+      </ol>
+    </details>
+  );
+}
+
 /** «Ottimizza per questo PC»: una sola finestra, ogni parte si sceglie e il profilo del driver è sempre una scelta esplicita. */
 export function OptimizeSheet({ p, onClose, onDone }: { p: TunePlan; onClose: () => void; onDone: () => void }) {
   const fileChanges = p.plan.files.flatMap((f) => f.changes.filter((c) => c.selected));
@@ -77,10 +92,13 @@ export function OptimizeSheet({ p, onClose, onDone }: { p: TunePlan; onClose: ()
 
   if (steps) {
     const allOk = steps.every((s) => s.ok);
+    const noneOk = !steps.some((s) => s.ok);
+    const nvFailed = steps.some((s) => s.what === "nvidia" && !s.ok);
     return (
-      <Modal title={allOk ? "Fatto" : "Fatto in parte"} onClose={onClose} footer={<Btn variant="primary" onClick={onClose}>Chiudi</Btn>}>
-        <Notice kind={allOk ? "ok" : "warn"} title={allOk ? `${p.game.name} è pronto per questo PC` : "Alcune parti non sono riuscite: le altre sono state applicate"} />
+      <Modal title={allOk ? "Fatto" : noneOk ? "Non è cambiato nulla" : "Fatto in parte"} onClose={onClose} footer={<Btn variant="primary" onClick={onClose}>Chiudi</Btn>}>
+        <Notice kind={allOk ? "ok" : "warn"} title={allOk ? `${p.game.name} è pronto per questo PC` : noneOk ? "Nessuna parte è stata applicata: il PC è rimasto com'era" : "Alcune parti non sono riuscite: le altre sono state applicate"} />
         <StepList steps={steps} />
+        {nvFailed && <NvManual settings={nv.settings.filter((s) => s.selected)} game={p.game.name} />}
         {inGame.length > 0 && (
           <div>
             <strong>Ora, dentro il gioco</strong>
@@ -111,6 +129,12 @@ export function OptimizeSheet({ p, onClose, onDone }: { p: TunePlan; onClose: ()
               <input type="checkbox" checked={useNv} onChange={(e) => { setUseNv(e.target.checked); if (!e.target.checked) setAck(false); }} />
               <span><strong>Profilo nel driver NVIDIA</strong><br /><span className="dim sm">Opzionale. Usa uno strumento di terze parti (NVIDIA Profile Inspector).</span></span>
             </label>
+            {nv.blocked && (
+              <div style={{ display: "grid", gap: 8 }}>
+                <p className="sm" style={{ margin: 0 }}>L'ultima volta il driver ha rifiutato il profilo per questo gioco: di solito vuol dire che è già in un profilo predefinito di NVIDIA, che Cobalto non modifica. Riprovando potresti ottenere lo stesso esito (e Windows richiede di nuovo il permesso): in questo caso conviene farlo a mano.</p>
+                <NvManual settings={nv.settings.filter((s) => s.selected)} game={p.game.name} />
+              </div>
+            )}
             {useNv && (
               <label className="switch">
                 <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} />
