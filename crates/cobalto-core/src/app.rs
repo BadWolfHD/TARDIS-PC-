@@ -184,6 +184,15 @@ impl Core {
     }
 
     /// Raccolta iniziale in background: inventario, poi eventi di stabilità e driver (sola lettura).
+    /// Chiusura ordinata (da chiamare all'uscita dell'app): ferma una registrazione in corso e i cicli di raccolta.
+    /// Il programma dei sensori avanzati NON viene terminato a forza: si chiude da solo quando Cobalto esce e così
+    /// ha il tempo di scaricare il proprio driver.
+    pub fn shutdown(&self) {
+        self.recorder.abort();
+        self.hub.shutdown();
+        self.monitor.shutdown();
+    }
+
     pub fn spawn_initial_scan(self: &Arc<Self>) {
         let c = self.clone();
         std::thread::spawn(move || {

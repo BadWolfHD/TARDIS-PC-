@@ -431,6 +431,22 @@ impl Recorder {
         RecorderStatus { active: true, id: a.id.clone(), game: a.game.clone(), process: a.process.clone(), elapsed_s: a.started.elapsed().as_secs() as u32, game_seen: a.game_seen.load(Ordering::Relaxed), fps_available: a.source.is_some() && header, fps_note: note, last_fps: last, frames }
     }
 
+    /// Chiusura dell'app con una registrazione in corso: ferma PresentMon senza salvare nulla, così non resta un
+    /// processo attivo (che terrebbe occupato il suo file) né una sessione di tracciamento aperta.
+    pub fn abort(&self) {
+        let taken = match self.active.lock() {
+            Ok(mut g) => g.take(),
+            Err(e) => e.into_inner().take(),
+        };
+        if let Some(mut a) = taken {
+            a.stop.store(true, Ordering::Relaxed);
+            if let Some(mut s) = a.source.take() {
+                let _ = s.child.kill();
+                let _ = s.child.wait();
+            }
+        }
+    }
+
     pub fn stop(&self, gpus: &[GpuInfo]) -> Result<Value2> {
         let a = self.active.lock().map_err(|_| anyhow!("stato interno non disponibile"))?.take().ok_or_else(|| anyhow!("Nessuna sessione in registrazione."))?;
         a.stop.store(true, Ordering::Relaxed);

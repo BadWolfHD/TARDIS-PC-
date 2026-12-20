@@ -11,7 +11,13 @@ foreach ($n in 'GPU Engine','GPU Adapter Memory','Thermal Zone Information','Pro
   $have[$n] = [bool]$s
 }
 
+# Se Cobalto si chiude (anche in modo brusco) questa sonda non deve restare in vita: finirebbe per tenere
+# occupata la cartella da cui e' stato avviato il programma. Controlla il processo padre a ogni giro.
+$parentPid = 0
+[void][int]::TryParse([string]$env:COBALTO_PARENT_PID, [ref]$parentPid)
+
 while ($true) {
+  if ($parentPid -gt 0 -and -not (Get-Process -Id $parentPid -ErrorAction SilentlyContinue)) { exit 0 }
   $o = @{ ts = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
   $paths = @()
   if ($have['Processor Information']) { $paths += '\Processor Information(_Total)\% Processor Performance' }
@@ -54,7 +60,14 @@ while ($true) {
       break
     }
   }
-  [Console]::Out.WriteLine(($o | ConvertTo-Json -Depth 6 -Compress))
-  [Console]::Out.Flush()
+  # Se nessuno legge piu' l'uscita (Cobalto chiuso) la scrittura fallisce: si esce invece di girare a vuoto.
+  $line = $o | ConvertTo-Json -Depth 6 -Compress
+  $wrote = $true
+  try {
+    $ErrorActionPreference = 'Stop'
+    [Console]::Out.WriteLine($line)
+    [Console]::Out.Flush()
+  } catch { $wrote = $false } finally { $ErrorActionPreference = 'SilentlyContinue' }
+  if (-not $wrote) { exit 0 }
   Start-Sleep -Milliseconds 800
 }

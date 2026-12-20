@@ -13,8 +13,9 @@ League of Legends) e ottimizzazioni sicure e reversibili. Italiano per primo, te
 1. Scarica **`Cobalto-portatile`** (uno zip con `Cobalto.exe`, una guida `LEGGIMI.txt` e le licenze; vedi sotto come ottenerlo), **estrai tutto** in una cartella tua (Desktop, una cartella, una chiavetta) e non aprire l'exe da dentro lo zip.
 2. Fai doppio clic. Alla **prima apertura crea da solo** accanto a sé la cartella `Cobalto-dati` con tutto ciò che
    serve (archivio, backup, report, componenti opzionali). Non servono permessi di amministratore per partire.
-3. Per **rimuoverlo del tutto**: chiudi Cobalto e cancella `Cobalto.exe` e la cartella `Cobalto-dati`. Non resta nulla
-   (nessun servizio, nessuna voce d'avvio, nessuna voce nell'elenco dei programmi).
+3. Per **rimuoverlo del tutto**: chiudi Cobalto e cancella `Cobalto.exe` e la cartella `Cobalto-dati`. Cobalto non
+   installa servizi, non crea voci d'avvio e non compare nell'elenco dei programmi. Se Windows dice che la cartella è
+   «in uso», un programma di Cobalto è ancora attivo: vedi `LEGGIMI.txt` (Gestione attività, oppure riavvio).
 
 Dettagli utili:
 - Se la cartella accanto all'exe non è scrivibile, oppure l'exe sta in Program Files (versione installata), i dati

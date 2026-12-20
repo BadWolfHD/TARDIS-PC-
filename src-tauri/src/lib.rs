@@ -26,6 +26,10 @@ async fn cobalto_call(core: State<'_, AppCore>, cmd: String, args: Option<Value>
 }
 
 pub fn run() {
+    // Cartella di lavoro neutra: ogni programma avviato da Cobalto (PowerShell, PresentMon, sensori) eredita la cartella
+    // di lavoro, e Windows non permette di cancellare una cartella usata da un processo ancora attivo. Così Cobalto non
+    // tiene mai «in uso» la cartella da cui è stato aperto. Il percorso dei dati si ricava dall'eseguibile, non da qui.
+    let _ = std::env::set_current_dir(std::env::temp_dir());
     tauri::Builder::default()
         .setup(|app| {
             let core = Core::open_portable(embedded::EMBEDDED).map_err(|e| format!("Impossibile aprire l'archivio locale: {e:#}"))?;
@@ -49,6 +53,14 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![cobalto_call])
-        .run(tauri::generate_context!())
-        .expect("errore durante l'avvio di Cobalto");
+        .build(tauri::generate_context!())
+        .expect("errore durante l'avvio di Cobalto")
+        .run(|app, event| {
+            // All'uscita normale (chiusura della finestra): niente processi lasciati in giro.
+            if let tauri::RunEvent::Exit = event {
+                if let Some(core) = app.try_state::<AppCore>() {
+                    core.0.shutdown();
+                }
+            }
+        });
 }

@@ -173,6 +173,7 @@ impl Ps {
         let mut cmd = Command::new(powershell_exe());
         cmd.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]).arg(&path);
         hide_window(&mut cmd);
+        cmd.env("COBALTO_PARENT_PID", std::process::id().to_string());
         cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
         let child = cmd.spawn().context("avvio sonda PowerShell")?;
         self.log.record("info", "comando", &format!("powershell:{} (persistente)", s.name), s.description);
@@ -293,6 +294,19 @@ pub fn script_path(dir: &Path, s: &Script) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// La sonda persistente non deve sopravvivere a Cobalto: controlla il processo padre e smette di girare a vuoto se
+    /// nessuno legge più l'uscita (altrimenti resterebbe attiva e terrebbe «in uso» la cartella da cui si è avviato Cobalto).
+    #[test]
+    fn probe_script_stops_when_cobalto_is_gone() {
+        let body = scripts::PROBE.body;
+        assert!(body.contains("COBALTO_PARENT_PID"), "la sonda deve ricevere il PID di Cobalto");
+        assert!(body.contains("Get-Process -Id $parentPid"), "la sonda deve controllare che Cobalto sia ancora vivo");
+        assert!(body.contains("exit 0"), "la sonda deve poter uscire da sola");
+        let write = body.find("[Console]::Out.WriteLine").expect("scrittura dell'uscita");
+        let before = &body[..write];
+        assert!(before.rfind("try {").map(|t| before[t..].contains("'Stop'")).unwrap_or(false), "la scrittura va protetta da try con errori bloccanti, altrimenti un errore di pipe viene ignorato");
+    }
 
     #[test]
     fn parses_json_with_bom_and_noise() {

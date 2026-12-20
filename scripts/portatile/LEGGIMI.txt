@@ -23,8 +23,14 @@ COSA SUCCEDE ALLE TUE MODIFICHE
 - Le modifiche restano in Windows e nei giochi anche se cancelli Cobalto: ripristina PRIMA di cancellare.
 
 COME RIMUOVERLO DEL TUTTO
-Chiudi Cobalto e cancella Cobalto.exe e la cartella Cobalto-dati. Non resta nulla: nessun servizio, nessuna voce
-d'avvio, nessuna voce nell'elenco dei programmi.
+Chiudi Cobalto e cancella Cobalto.exe e la cartella Cobalto-dati. Cobalto non installa servizi, non crea voci
+d'avvio e non compare nell'elenco dei programmi.
+
+SE WINDOWS DICE CHE LA CARTELLA E' "IN USO" (non si cancella)
+Vuol dire che un programma di Cobalto e' ancora attivo. Chiudi Cobalto, poi apri Gestione attivita' (Ctrl+Maiusc+Esc),
+scheda "Dettagli", e termina Cobalto.exe, CobaltoSensori.exe e PresentMon (se ci sono) e i powershell.exe rimasti.
+Se non basta, riavvia il PC: poi la cartella si cancella. Le versioni piu' vecchie di Cobalto potevano lasciare
+attiva una sonda PowerShell dopo la chiusura; da questa versione la sonda si ferma da sola insieme a Cobalto.
 
 PRIVACY
 Tutto resta sul tuo PC. Cobalto non invia dati o telemetria a nessuno. Si collega a internet solo se glielo chiedi

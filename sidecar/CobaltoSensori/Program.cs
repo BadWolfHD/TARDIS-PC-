@@ -20,6 +20,16 @@ namespace CobaltoSensori
     internal static class Program
     {
         private const string PipeName = "cobalto-sensori";
+        private static Computer _computer;
+        private static int _closing;
+
+        // Scarica il driver di LibreHardwareMonitor e libera i suoi file: va fatto prima di uscire, altrimenti il file del
+        // driver resta in uso fino al riavvio e la cartella di Cobalto non si può cancellare.
+        private static void CloseHardware()
+        {
+            if (Interlocked.Exchange(ref _closing, 1) != 0) return;
+            try { _computer?.Close(); } catch { }
+        }
 
         private static int Main(string[] args)
         {
@@ -41,8 +51,10 @@ namespace CobaltoSensori
                 IsPsuEnabled = false,
                 IsBatteryEnabled = false,
             };
+            _computer = computer;
+            AppDomain.CurrentDomain.ProcessExit += (s, e) => CloseHardware();
             try { computer.Open(); }
-            catch { return 2; }
+            catch { CloseHardware(); return 2; }
 
             var security = new PipeSecurity();
             var me = WindowsIdentity.GetCurrent().User;
@@ -78,6 +90,7 @@ namespace CobaltoSensori
             var t = new Thread(() =>
             {
                 try { Process.GetProcessById(pid).WaitForExit(); } catch { }
+                CloseHardware();
                 Environment.Exit(0);
             }) { IsBackground = true };
             t.Start();
