@@ -24,12 +24,16 @@ export default function Settings() {
 }
 
 function General() {
-  const { theme, setTheme, hints, setHints, info } = useApp();
+  const { theme, setTheme, hints, setHints, info, openTutorial } = useApp();
   return (
     <div className="grid g2">
       <Card title="Aspetto">
         <label className="field">Tema<select value={theme} onChange={(e) => setTheme(e.target.value as "dark" | "light")}><option value="dark">Scuro (predefinito)</option><option value="light">Chiaro</option></select></label>
         <label className="switch" style={{ marginTop: 14 }}><input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /><span>Mostra i suggerimenti «?» accanto ai valori<br /><span className="dim sm">Spiegano in italiano cosa significa ogni misura (Learn Mode).</span></span></label>
+      </Card>
+      <Card title="Tutorial e aiuto">
+        <p className="dim" style={{ margin: "0 0 12px" }}>Il pulsante «?» in alto (o il tasto <kbd>?</kbd>) spiega la pagina in cui sei e cosa fa ogni pulsante. Si naviga anche con le frecce, Invio per aprire ed Esc per tornare indietro.</p>
+        <Btn onClick={openTutorial}>Rivedi il tutorial</Btn>
       </Card>
       <Card title="Informazioni">
         <Kv k="Versione">{info?.version}</Kv>

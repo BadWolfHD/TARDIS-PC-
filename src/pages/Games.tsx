@@ -39,7 +39,7 @@ function GameList() {
     <div className="page">
       <PageHeader title="Giochi" subtitle="Ottimizza un gioco per questo PC e, se non ti piace, torna com'era prima." />
       {!games.data ? (games.error ? <ErrorBox error={games.error} onRetry={games.reload} /> : <Loading label="Cerco i tuoi giochi…" />) : list.length === 0 ? (
-        <Empty title="Nessun gioco trovato" action={<Btn variant="primary" onClick={() => setAdding(true)}>Aggiungi un gioco</Btn>}>Cobalto cerca nei launcher più comuni (Steam, Epic, GOG, EA, Ubisoft, Riot). Se il tuo gioco non c'è, aggiungi la sua cartella.</Empty>
+        <Empty title="Nessun gioco trovato" action={<Btn variant="primary" onClick={() => setAdding(true)}>Aggiungi un gioco</Btn>}>Cobalto cerca in Steam, Epic Games e Riot. GOG, EA e Ubisoft non sono ancora supportati: se il tuo gioco non c'è, aggiungi la sua cartella.</Empty>
       ) : (
         <div className="posters">
           {list.map((g) => <Poster key={g.id} g={g} />)}

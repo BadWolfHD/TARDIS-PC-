@@ -111,6 +111,14 @@ Risponde a «guasto o usura / limite della potenza / si sistema» con prove, dat
 (179 in tutto), 3 dell'interfaccia (12 in tutto), prova in browser reale con 4 scenari simulati SOLO per l'impaginazione. Da controllare su Windows reale:
 tutti i controlli di salute da cui dipende (dischi, SMART, WHEA, arresti anomali) sono scritti ma mai eseguiti su un PC vero; le soglie degli indizi
 (8 GB, 4 GB di memoria video, 4 thread, 8 anni, partita di almeno 120 s) sono scelte mie, non misure.
+Tutorial, aiuto e stile Apple TV (20-12-2026): tutorial di 5 schermate al primo avvio (impostazione `tutorial_done`, salvata solo
+in locale; si salta, si rivede da Impostazioni o dal pannello «?»); pannello «Come funziona» per ogni pagina (`src/lib/help.ts`, testi
+controllati uno a uno contro il codice, con un test che impedisce pagine senza spiegazione); navigazione da tastiera spaziale (`src/lib/spatial.ts`,
+`tvnav.ts`: frecce, Invio, Esc = un passo indietro, `?` = aiuto; non interferisce con campi di testo e finestre aperte); effetto «focus»
+da Apple TV (sollevamento, inclinazione e riflesso che seguono il mouse, rispetta «riduci movimento»). Corretta una frase falsa nella pagina Giochi
+e nel README: GOG, EA e Ubisoft NON sono rilevati (solo Steam, Epic, Riot). Verificato in un browser reale (Playwright, dati del solo ambiente di prova):
+primo avvio, Salta/Esc/Inizia con salvataggio, «?» su 16 pagine, frecce/Invio/Esc, effetto mouse, tema chiaro e finestra stretta. NON verificato
+su un PC Windows reale (aspetto e fluidità dell'effetto su GPU diverse).
 Chiusura pulita (20-12-2026): l'utente non riusciva più a cancellare le cartelle in cui aveva aperto Cobalto. Causa NON confermata su Windows; trovati due difetti reali nel codice che possono lasciare una cartella «in uso»:
 (1) la sonda PowerShell persistente (`probe.ps1`, `while ($true)` con `$ErrorActionPreference = 'SilentlyContinue'`) non si fermava se Cobalto usciva, perché la scrittura su una pipe chiusa veniva ignorata, e ereditava come cartella di lavoro quella dell'exe; ora controlla il PID di Cobalto (`COBALTO_PARENT_PID`) a ogni giro, esce se la scrittura fallisce, e Cobalto imposta una cartella di lavoro neutra (temp) all'avvio;
 (2) il programma dei sensori avanzati (solo se Cobalto gira da amministratore) usciva con `Environment.Exit` senza chiudere LibreHardwareMonitor, il cui driver poteva restare caricato con il proprio file nella cartella; ora chiama `Computer.Close()` prima di uscire. In più `Core::shutdown` (chiamato a `RunEvent::Exit`) ferma una registrazione PresentMon in corso. NON provato su Windows reale: né che questa fosse la causa né che il driver venga davvero scaricato; chiudere l'app con «Termina» da Gestione attività non esegue nessuna di queste protezioni. Corretta anche la frase «non resta nulla» in README e LEGGIMI.

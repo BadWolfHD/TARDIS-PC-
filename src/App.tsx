@@ -1,7 +1,9 @@
-import { Suspense, lazy, type ComponentType, type LazyExoticComponent } from "react";
+import { Suspense, lazy, useEffect, useState, type ComponentType, type LazyExoticComponent } from "react";
 import { NAV, TABS, type TabId } from "./nav";
 import { Btn, Loading, LocalOnly, Notice, PageHeader, Toasts } from "./components/ui";
+import { HelpIcon, HelpPanel, Tutorial } from "./components/Help";
 import { useApp, useRoute } from "./lib/store";
+import { useTvNav } from "./lib/tvnav";
 import { ago, dateTime } from "./lib/format";
 
 const pages: Record<string, LazyExoticComponent<ComponentType<{ param: string }>>> = {
@@ -29,8 +31,12 @@ const pages: Record<string, LazyExoticComponent<ComponentType<{ param: string }>
 const PARENT: Partial<Record<TabId, string>> = { diagnosis: "Diagnosi", games: "Giochi", pc: "Il mio PC", more: "Altro" };
 
 export function App() {
-  const { info, infoError, devices, deviceId, setDeviceId, device, isLocal, refreshInfo } = useApp();
+  const { info, infoError, devices, deviceId, setDeviceId, device, isLocal, refreshInfo, tutorialOpen } = useApp();
   const { page, param } = useRoute();
+  const [helpOpen, setHelpOpen] = useState(false);
+  useTvNav({ page, param, onHelp: () => setHelpOpen(true) });
+  // Cambiando pagina il pannello di aiuto si chiude: il testo è quello della pagina in cui è stato aperto.
+  useEffect(() => setHelpOpen(false), [page, param]);
   const hub = page === "pc" || page === "more" ? page : null;
   const nav = hub ? null : NAV.find((n) => n.id === page) ?? NAV[0];
   const pageId = hub ?? nav!.id;
@@ -93,6 +99,9 @@ export function App() {
               </option>
             ))}
           </select>
+          <button className="round-btn" onClick={() => setHelpOpen(true)} aria-label="Come funziona questa pagina" title="Come funziona questa pagina (tasto ?)">
+            <HelpIcon />
+          </button>
           <a className="round-btn" href="#/settings" aria-label="Impostazioni" title="Impostazioni">
             {NAV.find((n) => n.id === "settings")!.icon}
           </a>
@@ -127,6 +136,8 @@ export function App() {
         </footer>
       </main>
       <Toasts />
+      {helpOpen && <HelpPanel page={page} param={param} onClose={() => setHelpOpen(false)} />}
+      {tutorialOpen && <Tutorial />}
     </div>
   );
 }

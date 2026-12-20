@@ -593,7 +593,7 @@ impl Core {
                 let ok = match k {
                     "theme" => matches!(v, "dark" | "light"),
                     "monitor_window" => matches!(v, "300" | "900" | "3600" | "0"),
-                    "steam_requirements_optin" | "learn_hints" => matches!(v, "0" | "1"),
+                    "steam_requirements_optin" | "learn_hints" | "tutorial_done" => matches!(v, "0" | "1"),
                     "dashboard_sections" => v.len() <= 64 && v.split(',').all(|x| matches!(x, "improve" | "live" | "disks" | "procs" | "unavail" | "none")),
                     _ => false,
                 };
@@ -1278,6 +1278,10 @@ mod tests {
         // impostazioni: solo chiavi note
         assert!(core.dispatch("settings_set", &json!({ "key": "theme", "value": "light" })).is_ok());
         assert!(core.dispatch("settings_set", &json!({ "key": "evil", "value": "1" })).is_err());
+        // Il tutorial iniziale si segna come visto con "1"; qualunque altro valore è rifiutato.
+        assert!(core.dispatch("settings_set", &json!({ "key": "tutorial_done", "value": "1" })).is_ok());
+        assert!(core.dispatch("settings_set", &json!({ "key": "tutorial_done", "value": "si" })).is_err());
+        assert_eq!(core.dispatch("settings_get", &json!({})).unwrap()["tutorial_done"], "1");
         assert!(core.dispatch("health_config_set", &json!({ "config": { "penalty_warning": 50.0, "penalty_critical": 10.0 } })).is_err());
         // consenso di rete obbligatorio per i requisiti Steam
         assert!(core.dispatch("game_requirements", &json!({ "app_id": "1", "consent": true })).is_err());

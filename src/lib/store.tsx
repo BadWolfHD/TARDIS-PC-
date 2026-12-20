@@ -27,6 +27,11 @@ interface AppCtx {
   setDashSections: (v: string[]) => void;
   steamOptIn: boolean;
   setSteamOptIn: (v: boolean) => void;
+  /** Tutorial a schermo intero: si apre da solo al primo avvio (una volta) o quando lo chiede l'utente. */
+  tutorialOpen: boolean;
+  openTutorial: () => void;
+  /** Chiude il tutorial e lo segna come visto (salvato in locale, nella cartella dei dati). */
+  closeTutorial: () => void;
   toast: (text: string, kind?: ToastKind) => void;
   toasts: Toast[];
   dismissToast: (id: number) => void;
@@ -69,6 +74,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [hints, setHintsState] = useState(true);
   const [dashSections, setDashState] = useState<string[]>(DEFAULT_DASH);
   const [steamOptIn, setSteamState] = useState(false);
+  // null = impostazioni non ancora lette: finché non si sa, il tutorial non compare.
+  const [tutorialDone, setTutorialDone] = useState<boolean | null>(null);
+  const [tutorialManual, setTutorialManual] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [live, setLive] = useState<LiveSample | null>(null);
   const bufRef = useRef<LiveSample[]>([]);
@@ -108,8 +116,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setHintsState(s.learn_hints !== "0");
         if (s.dashboard_sections) setDashState(s.dashboard_sections === "none" ? [] : s.dashboard_sections.split(","));
         setSteamState(s.steam_requirements_optin === "1");
+        setTutorialDone(s.tutorial_done === "1");
       })
-      .catch(() => undefined);
+      .catch(() => setTutorialDone(true));
   }, [refreshInfo, refreshDevices]);
 
   // Mentre una scansione di avvio è in corso l'informazione cambia: si aggiorna più spesso.
@@ -177,11 +186,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [persist],
   );
 
+  const openTutorial = useCallback(() => setTutorialManual(true), []);
+  const closeTutorial = useCallback(() => {
+    setTutorialManual(false);
+    setTutorialDone(true);
+    persist("tutorial_done", "1");
+  }, [persist]);
+  const tutorialOpen = tutorialManual || tutorialDone === false;
+
   const device = devices.find((d) => d.id === deviceId);
   const isLocal = !!info && deviceId === info.local_device_id;
   const value = useMemo<AppCtx>(
-    () => ({ info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, setTheme, hints, setHints, dashSections, setDashSections, steamOptIn, setSteamOptIn, toast, toasts, dismissToast, tzOffsetMin: -new Date().getTimezoneOffset() }),
-    [info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, setTheme, hints, setHints, dashSections, setDashSections, steamOptIn, setSteamOptIn, toast, toasts, dismissToast],
+    () => ({ info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, setTheme, hints, setHints, dashSections, setDashSections, steamOptIn, setSteamOptIn, tutorialOpen, openTutorial, closeTutorial, toast, toasts, dismissToast, tzOffsetMin: -new Date().getTimezoneOffset() }),
+    [info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, setTheme, hints, setHints, dashSections, setDashSections, steamOptIn, setSteamOptIn, tutorialOpen, openTutorial, closeTutorial, toast, toasts, dismissToast],
   );
   const liveValue = useMemo(() => ({ live, buf }), [live, buf]);
   return (
