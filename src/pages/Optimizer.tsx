@@ -17,7 +17,7 @@ export default function Optimizer() {
   const acts = scan.data?.actions ?? [];
   return (
     <div className="page">
-      <PageHeader title="PC Optimizer" subtitle="Ogni intervento si può annullare e parte solo con la tua conferma." actions={<Btn onClick={scan.reload} busy={scan.loading}>Ricontrolla</Btn>} />
+      <PageHeader title="Ottimizzazione" subtitle="Ogni intervento si può annullare e parte solo con la tua conferma." actions={<Btn onClick={scan.reload} busy={scan.loading}>Ricontrolla</Btn>} />
       <Notice kind="info" fold title="Cosa non fa questa sezione">Non promette guadagni di FPS, non disattiva servizi di Windows in blocco, non modifica il registro senza motivo, non cancella file personali, non chiude processi di sistema o di sicurezza. <Hint id="tiers" /></Notice>
       {info && !info.is_windows && <Notice kind="warn" title="Interventi non disponibili">Le ottimizzazioni agiscono solo su Windows.</Notice>}
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "actions", label: "Interventi" }, { id: "startup", label: "Avvio automatico" }, { id: "services", label: "Servizi" }, { id: "apps", label: "Programmi installati" }, { id: "history", label: "Cronologia e ripristino" }]} />

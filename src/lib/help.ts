@@ -103,7 +103,7 @@ export const HELP: Record<string, HelpPage> = {
     intro: "Rapporto da salvare, spiegazioni semplici e impostazioni.",
     items: [
       { label: "Report", text: "Rapporto sulla salute del PC da stampare o salvare." },
-      { label: "Learn Mode", text: "Cosa significa ogni valore, in parole semplici." },
+      { label: "Spiegazioni", text: "Cosa significa ogni valore, in parole semplici." },
       { label: "Impostazioni", text: "Aspetto, privacy, punteggio, dispositivi e tutorial." },
     ],
   },
@@ -187,7 +187,7 @@ export const HELP: Record<string, HelpPage> = {
     ],
   },
   learn: {
-    title: "Learn Mode",
+    title: "Spiegazioni",
     intro: "Cosa significa ogni valore, in parole semplici.",
     items: [
       { label: "Elenco a sinistra", text: "Scegli un argomento per leggere la spiegazione." },
@@ -198,7 +198,7 @@ export const HELP: Record<string, HelpPage> = {
     title: "Impostazioni",
     intro: "Aspetto, punteggio, dispositivi, sensori e privacy.",
     items: [
-      { label: "Generale", text: "Tema chiaro o scuro, animazioni vivaci o sobrie, suggerimenti «?», tutorial e dove stanno i dati." },
+      { label: "Generale", text: "Tema chiaro o scuro, animazioni vivaci o sobrie (valgono anche per tutorial e avvio), suggerimenti «?», tutorial e dove stanno i dati." },
       { label: "Punteggio", text: "Pesi e soglie del voto di salute. Puoi tornare ai valori predefiniti." },
       { label: "Dispositivi", text: "Importa il pacchetto .cobalto di un altro PC per guardarlo qui in sola lettura." },
       { label: "Sensori", text: "Stato delle fonti di temperatura e dei sensori avanzati." },

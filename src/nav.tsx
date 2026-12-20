@@ -32,6 +32,6 @@ export const NAV: NavItem[] = [
   { id: "maintenance", label: "Manutenzione", tab: "pc", blurb: "Pulizia, pasta termica, backup: segna e ricorda", localOnly: true, icon: I("M14.7 6.3a4 4 0 0 0-5 5L4 17l3 3 5.7-5.7a4 4 0 0 0 5-5l-2.4 2.4-2.3-.6-.6-2.3 2.3-2.5Z") },
   { id: "drivers", label: "Driver & Windows", tab: "pc", hidden: true, blurb: "Elenco completo dei driver e Windows Update", localOnly: true, icon: I("M4 4h7v7H4V4Zm9 0h7v7h-7V4ZM4 13h7v7H4v-7Zm9 0h7v7h-7v-7Z") },
   { id: "report", label: "Report", tab: "more", blurb: "Rapporto da stampare o salvare", icon: I("M7 3h8l4 4v14H7V3Zm8 0v4h4M10 12h6m-6 4h6m-6-8h2") },
-  { id: "learn", label: "Learn Mode", tab: "more", blurb: "Spiegazioni semplici, senza gergo", icon: I("M3 8l9-4 9 4-9 4-9-4Zm4 3v5c0 1 2.2 2.5 5 2.5s5-1.5 5-2.5v-5") },
+  { id: "learn", label: "Spiegazioni", tab: "more", blurb: "Spiegazioni semplici, senza gergo", icon: I("M3 8l9-4 9 4-9 4-9-4Zm4 3v5c0 1 2.2 2.5 5 2.5s5-1.5 5-2.5v-5") },
   { id: "settings", label: "Impostazioni", tab: "more", blurb: "Aspetto, privacy e punteggio", icon: I("M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-2a7.6 7.6 0 0 0 0-2l2-1.5-2-3.4-2.3.9a7.6 7.6 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.6 7.6 0 0 0-1.7 1l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 2l-2 1.5 2 3.4 2.3-.9c.5.4 1.1.7 1.7 1l.4 2.5h4l.4-2.5c.6-.3 1.2-.6 1.7-1l2.3.9 2-3.4-2-1.5Z") },
 ];

@@ -181,7 +181,7 @@ pub fn diagnose(i: &DiagInput) -> Diagnosis {
     if total_cpu >= 8.0 && (s.cpu_core_max_avg >= 85.0 || s.cpu_avg >= 70.0) {
         b.status = "supported".into();
         b.evidence.push(format!("Insieme usano circa il {total_cpu:.0}% della CPU mentre la CPU è già molto carica."));
-        b.what_to_do = vec!["Chiudili prima di giocare (sezione PC Optimizer > Processi).".into()];
+        b.what_to_do = vec!["Chiudili prima di giocare (sezione Ottimizzazione → Processi).".into()];
     } else if i.background.is_empty() || total_cpu < 3.0 {
         b.status = "not_supported".into();
         if i.background.is_empty() {
@@ -200,7 +200,7 @@ pub fn diagnose(i: &DiagInput) -> Diagnosis {
         st.evidence.push(format!("Spazio libero sul disco di sistema: {fp:.0}%"));
         if fp < 10.0 {
             st.status = "supported".into();
-            st.what_to_do = vec!["Libera spazio: sotto il 10% Windows e i giochi rallentano. Usa la pulizia nel PC Optimizer.".into()];
+            st.what_to_do = vec!["Libera spazio: sotto il 10% Windows e i giochi rallentano. Usa la pulizia in «Archiviazione».".into()];
         } else {
             st.status = "not_supported".into();
         }
@@ -221,7 +221,7 @@ pub fn diagnose(i: &DiagInput) -> Diagnosis {
     if i.active_power_plan_is_saver == Some(true) {
         p.status = "supported".into();
         p.evidence.push("Il piano «Risparmio energia» è attivo.".into());
-        p.what_to_do = vec!["Passa a «Bilanciato» o «Prestazioni elevate» dal PC Optimizer (modifica reversibile).".into()];
+        p.what_to_do = vec!["Passa a «Bilanciato» o «Prestazioni elevate» da «Ottimizzazione» (modifica reversibile).".into()];
     }
     if let (Some(f), Some(base)) = (s.cpu_freq_avg, i.inv.cpu.max_mhz) {
         let ratio = f / base as f64;

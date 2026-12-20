@@ -136,7 +136,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   );
 }
 
-/** Pulsantino «?» con spiegazione contestuale tratta da Learn Mode. Rispetta l'impostazione «mostra suggerimenti».
+/** Pulsantino «?» con spiegazione contestuale tratta da «Spiegazioni». Rispetta l'impostazione «mostra suggerimenti».
  *  Il riquadro è disegnato sul <body> (non può essere coperto dalle schede vicine) e resta dentro lo schermo. */
 export function Hint({ id, extra }: { id: string; extra?: string | null }) {
   const { hints } = useApp();
@@ -195,7 +195,7 @@ export function Hint({ id, extra }: { id: string; extra?: string | null }) {
             <span>{e.short}</span>
             {extra && <span className="ctx">{extra}</span>}
             <a href={`#/learn/${e.id}`} onClick={() => setOpen(false)}>
-              Approfondisci in Learn Mode →
+              Approfondisci in «Spiegazioni» →
             </a>
           </span>,
           document.body,

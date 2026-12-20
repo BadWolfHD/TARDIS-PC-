@@ -520,7 +520,7 @@ fn performance(b: &mut Builder, i: &HealthInputs) {
     } else {
         let ev = vec![format!("Media {:.0}%, picco {:.0}% su {} campioni", st.cpu_avg, st.cpu_peak, st.samples)];
         if st.cpu_avg >= t.cpu_avg_warn_pct {
-            b.add(cat, "perf_cpu", "Carico medio della CPU", CheckStatus::Warning, CheckClass::Possible, "Il carico medio recente è alto: può essere lavoro legittimo (gioco, rendering) o un programma in background.", ev, 1.0, Some("cpu_usage"), Some("Guarda nel PC Optimizer quali processi consumano di più."));
+            b.add(cat, "perf_cpu", "Carico medio della CPU", CheckStatus::Warning, CheckClass::Possible, "Il carico medio recente è alto: può essere lavoro legittimo (gioco, rendering) o un programma in background.", ev, 1.0, Some("cpu_usage"), Some("Guarda in «Ottimizzazione» quali processi consumano di più."));
         } else {
             b.add(cat, "perf_cpu", "Carico medio della CPU", CheckStatus::Ok, CheckClass::Real, "Carico CPU nella norma.", ev, 1.0, Some("cpu_usage"), None);
         }
@@ -542,7 +542,7 @@ fn performance(b: &mut Builder, i: &HealthInputs) {
         if laptop_on_bat {
             b.add(cat, "perf_power", "Piano di alimentazione", CheckStatus::Info, CheckClass::Real, "Risparmio energia attivo: normale su un portatile a batteria, ma limita le prestazioni.", vec![format!("Piano attivo: {}", p.active_name)], 1.0, Some("power_plan"), None);
         } else {
-            b.add(cat, "perf_power", "Piano di alimentazione", CheckStatus::Warning, CheckClass::Real, "Il piano «Risparmio energia» limita la CPU anche su un PC fisso.", vec![format!("Piano attivo: {}", p.active_name)], 1.0, Some("power_plan"), Some("Passa a «Bilanciato» o «Prestazioni elevate» dal PC Optimizer (modifica reversibile)."));
+            b.add(cat, "perf_power", "Piano di alimentazione", CheckStatus::Warning, CheckClass::Real, "Il piano «Risparmio energia» limita la CPU anche su un PC fisso.", vec![format!("Piano attivo: {}", p.active_name)], 1.0, Some("power_plan"), Some("Passa a «Bilanciato» o «Prestazioni elevate» da «Ottimizzazione» (modifica reversibile)."));
         }
     } else {
         b.add(cat, "perf_power", "Piano di alimentazione", CheckStatus::Ok, CheckClass::Real, "Piano di alimentazione adeguato.", vec![format!("Piano attivo: {}", p.active_name)], 1.0, Some("power_plan"), None);

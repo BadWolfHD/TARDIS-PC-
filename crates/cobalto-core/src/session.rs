@@ -271,6 +271,33 @@ struct Shared {
     exited: bool,
 }
 
+/// Traduce in italiano i messaggi che PresentMon scrive (in inglese) su stderr. Il testo originale resta tra parentesi
+/// quando non lo riconosciamo, così non si perde nulla e non si inventa una spiegazione.
+pub fn it_presentmon(line: &str) -> String {
+    let l = line.trim();
+    let low = l.to_lowercase();
+    let text = if low.contains("requires elevated privilege") {
+        "PresentMon non vede i giochi avviati come amministratore o da un altro utente, perché Cobalto non è in esecuzione come amministratore. Riavvia Cobalto come amministratore.".to_string()
+    } else if low.contains("administrative privileges") || low.contains("performance log users") {
+        "PresentMon richiede i diritti di amministratore oppure l'appartenenza al gruppo «Performance Log Users». Riavvia Cobalto come amministratore.".to_string()
+    } else if low.contains("failed to start") && low.contains("session") {
+        "PresentMon non è riuscito ad avviare la sessione di tracciamento di Windows.".to_string()
+    } else if low.contains("session") && (low.contains("already") || low.contains("in use")) {
+        "Esiste già una sessione di tracciamento con lo stesso nome: chiudi l'altro programma che misura gli FPS e riprova.".to_string()
+    } else if low.contains("no process") || low.contains("process not found") {
+        "PresentMon non ha trovato il processo del gioco.".to_string()
+    } else {
+        format!("PresentMon ha risposto in inglese: «{l}»")
+    };
+    text
+}
+
+/// Sceglie la riga più utile tra quelle scritte su stderr: un «error» vale più di un «warning».
+pub fn pick_presentmon_note(lines: &[String]) -> Option<String> {
+    let best = lines.iter().find(|l| l.trim_start().to_lowercase().starts_with("error")).or_else(|| lines.first())?;
+    Some(it_presentmon(best))
+}
+
 fn spawn_source(exe: &Path, process: &str, shared: Arc<Mutex<Shared>>) -> Result<FrameSource> {
     let mut cmd = Command::new(exe);
     cmd.args(["--process_name", process, "--output_stdout", "--no_console_stats", "--stop_existing_session", "--terminate_on_proc_exit", "--session_name", "CobaltoSession", "--exclude_dropped"]);
@@ -426,7 +453,7 @@ impl Recorder {
             .unwrap_or((0, None, false, false));
         let mut note = a.fps_note.clone();
         if a.source.is_some() && exited && !header {
-            note = a.source.as_ref().and_then(|s| s.err_lines.lock().ok().and_then(|v| v.first().cloned())).unwrap_or_else(|| "PresentMon si è chiuso senza dati (spesso servono diritti di amministratore o l'appartenenza al gruppo «Performance Log Users»).".into());
+            note = a.source.as_ref().and_then(|s| s.err_lines.lock().ok().and_then(|v| pick_presentmon_note(&v))).unwrap_or_else(|| "PresentMon si è chiuso senza dati (spesso servono diritti di amministratore o l'appartenenza al gruppo «Performance Log Users»).".into());
         }
         RecorderStatus { active: true, id: a.id.clone(), game: a.game.clone(), process: a.process.clone(), elapsed_s: a.started.elapsed().as_secs() as u32, game_seen: a.game_seen.load(Ordering::Relaxed), fps_available: a.source.is_some() && header, fps_note: note, last_fps: last, frames }
     }
@@ -460,7 +487,7 @@ impl Recorder {
             let _ = s.child.wait();
             header = a.shared.lock().map(|s| s.header_seen).unwrap_or(false);
             if !header {
-                note = s.err_lines.lock().ok().and_then(|v| v.first().cloned()).unwrap_or_else(|| "PresentMon non ha prodotto dati (processo mai visto o permessi insufficienti).".into());
+                note = s.err_lines.lock().ok().and_then(|v| pick_presentmon_note(&v)).unwrap_or_else(|| "PresentMon non ha prodotto dati (processo mai visto o permessi insufficienti).".into());
             }
         }
         let samples = a.metrics.lock().map(|m| m.clone()).unwrap_or_default();
@@ -563,6 +590,21 @@ pub fn build_series(samples: &[LiveSample], buckets: &[Vec<f64>]) -> Vec<SeriesP
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn presentmon_messages_are_shown_in_italian() {
+        let w = "warning: PresentMon requires elevated privilege in order to query processes that are elevated or running on other users' sessions.";
+        let it = it_presentmon(w);
+        assert!(it.contains("amministratore") && !it.contains("requires"), "{it}");
+        assert!(it_presentmon("error: PresentMon requires either administrative privileges or to be run by a user in the \"Performance Log Users\" user group.").contains("Performance Log Users"));
+        // Un testo sconosciuto non viene spacciato per una spiegazione: resta citato, dichiarato in inglese.
+        let u = it_presentmon("error: something unexpected");
+        assert!(u.contains("in inglese") && u.contains("something unexpected"), "{u}");
+        // Un errore vale più di un avviso.
+        let n = pick_presentmon_note(&[w.to_string(), "error: failed to start trace session".to_string()]).unwrap();
+        assert!(n.contains("sessione di tracciamento"), "{n}");
+        assert!(pick_presentmon_note(&[]).is_none());
+    }
+
     use super::*;
 
     #[test]

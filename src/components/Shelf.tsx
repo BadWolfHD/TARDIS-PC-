@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { CobaltoMark } from "./Logo";
 import type { CleanGame } from "../lib/types";
 
 export const LAUNCHER: Record<string, string> = { steam: "Steam", epic: "Epic Games", riot: "Riot Games", gog: "GOG", ea: "EA", ubisoft: "Ubisoft" };
@@ -17,7 +18,7 @@ export function gameStatus(g: CleanGame): { label: string; tone: "ok" | "todo" }
 
 /** Il logo di Cobalto, grande e trasparente, dietro il testo della scheda in evidenza. */
 export function HeroArt() {
-  return <img className="hero-art" src="/logo.svg" alt="" aria-hidden />;
+  return <CobaltoMark className="hero-art" mode="beat" />;
 }
 
 /** Grande scheda in evidenza (stile Apple TV): una cosa sola, con uno o due pulsanti. */

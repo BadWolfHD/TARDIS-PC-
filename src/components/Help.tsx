@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NAV } from "../nav";
 import { TUTORIAL, helpFor } from "../lib/help";
 import { useApp } from "../lib/store";
+import { CobaltoMark, Wordmark } from "./Logo";
 
 export const HelpIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden>
@@ -84,15 +85,44 @@ function Art({ icon }: { icon: string }) {
   return <>{navIcon(icon === "pc" ? "hardware" : icon)}</>;
 }
 
+/** Larghezza e altezza del disegno del battito che fa da barra di avanzamento nel tutorial. */
+const ECG_W = 360;
+const ECG_H = 40;
+
+/**
+ * Il battito del tutorial: una linea piatta con un picco per ogni schermata. La parte accesa arriva fino al picco
+ * della schermata in cui sei. Le lunghezze si calcolano dai punti veri del disegno, non a occhio.
+ */
+export function ecgGeometry(n: number) {
+  const xs = Array.from({ length: n }, (_, k) => (n === 1 ? ECG_W / 2 : 28 + (k * (ECG_W - 56)) / (n - 1)));
+  const pts: [number, number][] = [[0, 24]];
+  const endIdx: number[] = [];
+  xs.forEach((x) => {
+    [[x - 16, 24], [x - 9, 24], [x - 4, 8], [x + 2, 38], [x + 7, 17], [x + 11, 24]].forEach((p) => pts.push(p as [number, number]));
+    endIdx.push(pts.length - 1);
+  });
+  pts.push([ECG_W, 24]);
+  const cum = [0];
+  for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]));
+  const total = cum[cum.length - 1];
+  return { xs, d: pts.map((p, k) => `${k ? "L" : "M"}${p[0]},${p[1]}`).join(" "), upTo: endIdx.map((e) => cum[e] / total) };
+}
+
 /** Tutorial a schermo intero: si apre da solo al primo avvio e si può rivedere da Impostazioni o dal «?». */
 export function Tutorial() {
   const { closeTutorial } = useApp();
   const [i, setI] = useState(0);
+  const [dir, setDir] = useState<"fwd" | "back">("fwd");
   const last = i === TUTORIAL.length - 1;
   const step = TUTORIAL[i];
   const primary = useRef<HTMLButtonElement>(null);
-  const next = () => (last ? closeTutorial() : setI((n) => n + 1));
-  const back = () => setI((n) => Math.max(0, n - 1));
+  const ecg = useMemo(() => ecgGeometry(TUTORIAL.length), []);
+  const go = (n: number) => {
+    setDir(n >= i ? "fwd" : "back");
+    setI(Math.max(0, Math.min(TUTORIAL.length - 1, n)));
+  };
+  const next = () => (last ? closeTutorial() : go(i + 1));
+  const back = () => go(i - 1);
   useEffect(() => {
     primary.current?.focus();
   }, [i]);
@@ -108,22 +138,51 @@ export function Tutorial() {
     return () => window.removeEventListener("keydown", key);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i]);
+  const words = step.title.split(" ");
   return createPortal(
-    <div className="tut" role="dialog" aria-modal="true" aria-label="Tutorial di Cobalto" style={{ ["--tc" as string]: COLORS[i % COLORS.length] }}>
-      <div className="tut-card" key={i}>
-        <div className="tut-art">
-          <Art icon={step.icon} />
-        </div>
-        <h2>{step.title}</h2>
+    <div className="tut" data-step={i} data-dir={dir} role="dialog" aria-modal="true" aria-label="Tutorial di Cobalto" style={{ ["--tc" as string]: COLORS[i % COLORS.length], ["--ti" as string]: i }}>
+      <div className="tut-stage" aria-hidden>
+        <CobaltoMark className="tut-crystal" mode="assemble" />
+      </div>
+      <div className="tut-brand" aria-hidden>
+        <CobaltoMark mode="static" />
+        <b>Cobalto</b>
+      </div>
+      <div className={`tut-card ${i === 0 ? "welcome" : ""}`} key={i}>
+        {i === 0 ? (
+          <h2 className="tut-hello">
+            <span className="hello">Benvenuto in</span>
+            <Wordmark className="huge" />
+          </h2>
+        ) : (
+          <>
+            <div className="tut-art">
+              <Art icon={step.icon} />
+            </div>
+            <h2>
+              {words.map((w, k) => (
+                <span key={k}>
+                  <span className="w" style={{ ["--w" as string]: k }}>
+                    <i>{w}</i>
+                  </span>{" "}
+                </span>
+              ))}
+            </h2>
+          </>
+        )}
         <p>{step.text}</p>
       </div>
       <div className="tut-foot">
         <button className="tut-skip" onClick={closeTutorial}>
           Salta
         </button>
-        <div className="tut-dots" aria-hidden>
-          {TUTORIAL.map((_, k) => (
-            <i key={k} className={k === i ? "on" : ""} />
+        <div className="tut-ecg" role="group" aria-label="Schermate del tutorial">
+          <svg viewBox={`0 0 ${ECG_W} ${ECG_H}`} aria-hidden>
+            <path className="ecg-track" d={ecg.d} pathLength={1} />
+            <path className="ecg-live" d={ecg.d} pathLength={1} style={{ strokeDasharray: `${ecg.upTo[i]} 1` }} />
+          </svg>
+          {ecg.xs.map((x, k) => (
+            <button key={k} className={`ecg-node ${k === i ? "on" : ""} ${k < i ? "past" : ""}`} style={{ left: `${(x / ECG_W) * 100}%` }} onClick={() => go(k)} aria-label={`Schermata ${k + 1} di ${TUTORIAL.length}: ${TUTORIAL[k].title}`} aria-current={k === i ? "step" : undefined} />
           ))}
         </div>
         <div className="tut-nav">
@@ -144,4 +203,3 @@ export function Tutorial() {
     document.body,
   );
 }
-

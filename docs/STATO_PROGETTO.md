@@ -86,7 +86,7 @@ oscuramento dei nomi nel rapporto) e interfaccia provata in un vero browser con 
 ## 3. Cosa è implementato (codice presente e coperto da test dove possibile)
 
 Fase 1–2: architettura, design system (token scuro/chiaro, componenti, grafici SVG propri), 11 sezioni della barra
-laterale con selettore PC sempre visibile, Learn Mode (~38 voci + suggerimenti «nel tuo caso»).
+laterale con selettore PC sempre visibile, «Spiegazioni» (ex Learn Mode, ~38 voci + suggerimenti «nel tuo caso»).
 Fase 3: database SQLite, dispositivi con ID univoco / nome / PSU manuale / note / storico, inventario hardware,
 monitoraggio con finestre 5 min / 15 min / 1 h / sessione, punteggio di salute 0–100 con pesi e soglie
 configurabili, distinzione problema reale / possibile anomalia / dato non disponibile.
@@ -178,3 +178,13 @@ Cambio di rotta richiesto dall'utente: Cobalto era troppo centrato sui giochi; l
 - **Animazioni**: anello con radar durante il controllo, alone a controllo finito, comparsa dei passi e delle righe, «+N» accanto al voto quando un intervento o un controllo lo fa salire davvero (confronto tra due letture vere). Impostazione `anim` (vivaci di default, sobrie a scelta); `prefers-reduced-motion` le ferma.
 - Verifiche: 207 test del nucleo (il test delle impostazioni ora copre `anim`), 29 dell'interfaccia (nuovo `bulk.test.ts`), tsc e build di produzione puliti, prova in un vero browser con risposte simulate SOLO per l'impaginazione (nuove prove: controllo con passi che avanzano, passo fallito dichiarato, «Sistema N cose» con conferma prima di applicare).
 - **Non verificato su Windows reale**: tempi del controllo (la pulizia può richiedere qualche secondo), aspetto con schermi e scale diverse, effetto visivo delle animazioni sul tuo monitor, comportamento di «Sistema N cose» con interventi veri. Non implementato: «Aggiorna firme» di Windows Defender (era nell'anteprima, non nell'app).
+
+## Italiano ovunque, tutorial animato, nome Cobalto più presente (20-12-2026)
+
+- **Testi in inglese tolti.** L'avviso di PresentMon («requires elevated privilege…») veniva mostrato com'era: ora `session.rs` lo traduce (`it_presentmon`, `pick_presentmon_note`; un «error» vale più di un «warning»). Un messaggio che non riconosce non viene spiegato a caso: viene citato e dichiarato «in inglese». Test: `presentmon_messages_are_shown_in_italian`.
+- **Nomi in italiano:** «Learn Mode» → «Spiegazioni», «PC Optimizer» → «Ottimizzazione» (interfaccia, testi di aiuto, messaggi del nucleo, README, `LEGGIMI.txt`); «Download/Upload» nei grafici → «In ricezione/In invio». Restano in inglese solo i nomi propri e i valori che i programmi di terze parti mostrano con quel nome (es. impostazioni NVIDIA, «overlay» spiegato come «sovrapposizioni a schermo»).
+- **Marchio animato** (`src/components/Logo.tsx`): `CobaltoMark` (cristallo + linea del battito come SVG, tre modalità), `Wordmark` (lettere che salgono), `BrandSignature` (nome grande in fondo alla Home con la frase sulla riservatezza). Usato in avvio, barra in alto (il battito si ripete **solo** mentre Cobalto sta davvero raccogliendo dati), schede in evidenza e tutorial.
+- **Tutorial rifatto** (`Help.tsx`): apertura con il cristallo che si compone, battito che si disegna e nome a lettere; il cristallo resta sullo sfondo e ruota a ogni passo; le schermate entrano da destra (o da sinistra tornando indietro); il battito in basso è la barra di avanzamento (un picco per schermata, cliccabile e con etichette per gli screen reader). Geometria del battito testata (`ecg.test.ts`).
+- **Animazioni:** tutto sotto `data-anim="vivid"`; con «Sobrie» e con «riduci movimento» di Windows non si muove nulla (verificato nel browser di prova).
+- **Non verificato su Windows reale:** resa e fluidità delle animazioni sul tuo schermo; il tutorial su finestre molto piccole; la traduzione di messaggi di PresentMon diversi da quelli noti (resta citato in inglese).
+- **Non fatto:** selettore della lingua inglese (da decidere: vedi proposta nella conversazione).

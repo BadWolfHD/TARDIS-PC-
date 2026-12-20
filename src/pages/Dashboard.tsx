@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { Badge, Bar, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Notice, PageHeader, Stat, StatusBadge, Tile, CLASS_LABEL, type Kind } from "../components/ui";
 import { Poster, PosterAction, ShelfHead } from "../components/Shelf";
 import { StatusHero, type ScanStep } from "../components/StatusHero";
+import { BrandSignature } from "../components/Logo";
 import { FixAllModal } from "../components/FixAll";
 import { bulkEligible } from "../lib/bulk";
 import { NAV } from "../nav";
@@ -236,7 +237,7 @@ export default function Dashboard() {
 
       <StatusHero
         score={report?.total ?? null}
-        title={scanning ? "Sto controllando il PC…" : heroTitle}
+        title={scanning ? "Cobalto sta controllando il PC…" : heroTitle}
         sub={heroSub || undefined}
         scanning={scanning}
         done={scanDone}
@@ -354,6 +355,8 @@ export default function Dashboard() {
         </div>
       )}
 
+      <BrandSignature />
+
       {fixAll && <FixAllModal actions={bulk} onClose={() => setFixAll(false)} onDone={() => void afterFix()} />}
       {showCats && report && (
         <Modal title="Salute del PC" onClose={() => setShowCats(false)} footer={<Btn onClick={() => { setShowCats(false); setShowWhy(true); }}>Come viene calcolato</Btn>}>
@@ -426,7 +429,7 @@ export function CheckModal({ check, onClose, onCrash }: { check: Check; onClose:
   const e = learnEntry(check.learn_id);
   const kind: Kind = check.status === "critical" ? "crit" : check.status === "warning" ? "warn" : check.status === "ok" ? "ok" : "na";
   return (
-    <Modal title={check.title} onClose={onClose} footer={<>{onCrash && <Btn variant="primary" onClick={onCrash}>Vedi cosa è successo</Btn>}{e && <Btn onClick={() => { window.location.hash = `#/learn/${e.id}`; onClose(); }}>Approfondisci in Learn Mode</Btn>}</>}>
+    <Modal title={check.title} onClose={onClose} footer={<>{onCrash && <Btn variant="primary" onClick={onCrash}>Vedi cosa è successo</Btn>}{e && <Btn onClick={() => { window.location.hash = `#/learn/${e.id}`; onClose(); }}>Approfondisci in «Spiegazioni»</Btn>}</>}>
       <div className="row"><StatusBadge status={check.status} cls={check.class} /><Badge kind={kind === "na" ? "na" : "accent"}>{CLASS_LABEL[check.class]}</Badge>{check.penalty > 0 && <Badge kind="warn">−{num(check.penalty, 1)} punti</Badge>}</div>
       <p>{check.summary}</p>
       {check.evidence.length > 0 && <div><strong>Prove misurate</strong><ul className="mini-list">{check.evidence.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}

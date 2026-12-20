@@ -94,7 +94,7 @@ export default function Gaming() {
                   </div></td></tr>))}</tbody></table></div>
           )}
         </Card>
-        <Card title="Programmi che possono interferire" subtitle="Overlay, registratori, launcher, chat, sincronizzazioni e software periferiche in esecuzione ora." hint="gamedvr">
+        <Card title="Programmi che possono interferire" subtitle="Sovrapposizioni a schermo (overlay), registratori, launcher, chat, sincronizzazioni e software periferiche in esecuzione ora." hint="gamedvr">
           {!procs.data ? <Loading /> : noisy.length === 0 ? <p className="dim">Nessun programma di questo tipo in esecuzione.</p> : (
             <table className="t"><thead><tr><th>Programma</th><th>Categoria</th><th className="num">CPU</th><th className="num">RAM</th></tr></thead>
               <tbody>{noisy.map((p) => <tr key={p.name}><td title={p.note}><strong>{p.name}</strong></td><td><Badge kind="info">{PROC_CLASS[p.class] ?? p.class}</Badge></td><td className="num">{pct(p.cpu_pct, 0)}</td><td className="num">{mb(p.mem_mb)}</td></tr>)}</tbody></table>

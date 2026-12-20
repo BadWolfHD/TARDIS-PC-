@@ -64,7 +64,7 @@ function useApply(a: ActionInfo, onDone: () => void) {
           <Notice kind={result.ok ? "ok" : "crit"} title={result.title}>{result.message}</Notice>
           {result.freed_bytes != null && <p>Spazio recuperato: <strong>{bytes(result.freed_bytes)}</strong></p>}
           {result.details.length > 0 && <ul className="mini-list">{result.details.slice(0, 12).map((d, i) => <li key={i} className="mono">{d}</li>)}</ul>}
-          {result.backup_id && <p className="dim sm">Ripristino salvato (codice {result.backup_id.slice(0, 8)}): disponibile in PC Optimizer → Cronologia.</p>}
+          {result.backup_id && <p className="dim sm">Ripristino salvato (codice {result.backup_id.slice(0, 8)}): disponibile in Ottimizzazione → Cronologia.</p>}
           {result.requires_restart && <p><Badge kind="info">Serve un riavvio di Windows per applicare del tutto la modifica.</Badge></p>}
         </Modal>
       )}

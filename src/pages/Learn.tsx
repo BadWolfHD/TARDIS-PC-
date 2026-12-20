@@ -15,7 +15,7 @@ export default function Learn({ param }: { param: string }) {
   const ctx = sel.ctx?.({ inv: inv.data?.inventory ?? null, live: isLocal ? live : null });
   return (
     <div className="page">
-      <PageHeader title="Learn Mode" subtitle="Cosa significa ogni valore, in parole semplici." actions={<label className="switch"><input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /><span>Mostra i suggerimenti «?» nell'app</span></label>} />
+      <PageHeader title="Spiegazioni" subtitle="Cosa significa ogni valore, in parole semplici." actions={<label className="switch"><input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /><span>Mostra i suggerimenti «?» nell'app</span></label>} />
       <div className="learn-grid">
         <Card flush>
           <div className="card-body" style={{ paddingBottom: 6 }}><input type="search" placeholder="Cerca (es. temperatura, FPS, SMART)" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%" }} /></div>

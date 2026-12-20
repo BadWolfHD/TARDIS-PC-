@@ -67,8 +67,8 @@ const README: &str = "Cobalto - cartella dei dati\r\n\r\n\
 Questa cartella è stata creata da Cobalto al primo avvio. Contiene l'archivio locale (cobalto.sqlite3), i backup per il \
 ripristino, le esportazioni, i report e i componenti opzionali (PresentMon, sensori). Nulla esce da questo computer.\r\n\r\n\
 Per rimuovere tutto: chiudi Cobalto e cancella questa cartella e il file Cobalto.exe.\r\n\
-Attenzione: le impostazioni di Windows modificate con il PC Optimizer restano come le hai lasciate. Se vuoi annullarle, \
-fallo PRIMA di cancellare la cartella, da PC Optimizer -> Cronologia -> Ripristina.\r\n";
+Attenzione: le impostazioni di Windows modificate con «Ottimizzazione» restano come le hai lasciate. Se vuoi annullarle, \
+fallo PRIMA di cancellare la cartella, da Ottimizzazione -> Cronologia -> Ripristina.\r\n";
 
 fn write_readme(dir: &Path) {
     let f = dir.join("LEGGIMI.txt");

@@ -31,7 +31,7 @@ function General() {
       <Card title="Aspetto">
         <label className="field">Tema<select value={theme} onChange={(e) => setTheme(e.target.value as "dark" | "light")}><option value="dark">Scuro (predefinito)</option><option value="light">Chiaro</option></select></label>
         <label className="field" style={{ marginTop: 14 }}>Animazioni<select value={anim} onChange={(e) => setAnim(e.target.value as "vivid" | "calm")}><option value="vivid">Vivaci (predefinite)</option><option value="calm">Sobrie</option></select><span className="dim sm">Se in Windows hai attivato «Riduci animazioni», qui restano comunque quasi ferme.</span></label>
-        <label className="switch" style={{ marginTop: 14 }}><input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /><span>Mostra i suggerimenti «?» accanto ai valori<br /><span className="dim sm">Spiegano in italiano cosa significa ogni misura (Learn Mode).</span></span></label>
+        <label className="switch" style={{ marginTop: 14 }}><input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /><span>Mostra i suggerimenti «?» accanto ai valori<br /><span className="dim sm">Spiegano in italiano cosa significa ogni misura («Spiegazioni»).</span></span></label>
       </Card>
       <Card title="Tutorial e aiuto">
         <p className="dim" style={{ margin: "0 0 12px" }}>Il pulsante «?» in alto (o il tasto <kbd>?</kbd>) spiega la pagina in cui sei e cosa fa ogni pulsante. Si naviga anche con le frecce, Invio per aprire ed Esc per tornare indietro.</p>

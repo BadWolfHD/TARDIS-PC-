@@ -20,8 +20,8 @@ League of Legends) e ottimizzazioni sicure e reversibili. Italiano per primo, te
 Dettagli utili:
 - Se la cartella accanto all'exe non è scrivibile, oppure l'exe sta in Program Files (versione installata), i dati
   vanno in `%LOCALAPPDATA%\Cobalto`.
-- Le modifiche fatte con il PC Optimizer restano in Windows anche se cancelli la cartella: per annullarle usa prima
-  *PC Optimizer → Cronologia → Ripristina* (il file `LEGGIMI.txt` nella cartella dati lo ricorda).
+- Le modifiche fatte con «Ottimizzazione» restano in Windows anche se cancelli la cartella: per annullarle usa prima
+  *Ottimizzazione → Cronologia → Ripristina* (il file `LEGGIMI.txt` nella cartella dati lo ricorda).
 - Richiede Microsoft WebView2 (già presente su Windows 11 e sulla maggior parte dei Windows 10 aggiornati).
 - Senza firma digitale Windows SmartScreen può mostrare «app non riconosciuta»: *Ulteriori informazioni → Esegui comunque*.
 

@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState, type ComponentType, type LazyExoti
 import { NAV, TABS, type TabId } from "./nav";
 import { Btn, Loading, LocalOnly, Notice, PageHeader, Toasts } from "./components/ui";
 import { HelpIcon, HelpPanel, Tutorial } from "./components/Help";
+import { CobaltoMark, Wordmark } from "./components/Logo";
 import { useApp, useRoute } from "./lib/store";
 import { useTvNav } from "./lib/tvnav";
 import { ago, dateTime } from "./lib/format";
@@ -50,8 +51,10 @@ export function App() {
     return (
       <div className="boot">
         <div>
-          <img src="/logo.svg" alt="" />
-          <h2>Cobalto</h2>
+          <CobaltoMark className="boot-mark" mode="assemble" />
+          <h2>
+            <Wordmark />
+          </h2>
           {infoError ? (
             <>
               <Notice kind="crit" title="Impossibile avviare il nucleo">
@@ -73,8 +76,8 @@ export function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <a className="brand" href="#/dashboard" aria-label="Cobalto, vai alla Home">
-          <img src="/logo.svg" alt="" />
+        <a className={`brand ${scanning.length > 0 ? "busy" : ""}`} href="#/dashboard" aria-label="Cobalto, vai alla Home">
+          <CobaltoMark mode="beat" />
           <b>Cobalto</b>
         </a>
         <nav className="pills" aria-label="Sezioni">

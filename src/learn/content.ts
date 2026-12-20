@@ -256,7 +256,7 @@ export const LEARN: LearnEntry[] = [
     why: "Il piano «Risparmio energia» può limitare le prestazioni in gioco.",
     normal: "«Bilanciato» o «Prestazioni elevate» sui desktop.",
     worry: "«Risparmio energia» su un PC fisso usato per giocare.",
-    todo: "Cambia il piano dal Optimizer (reversibile).",
+    todo: "Cambia il piano da «Ottimizzazione» (reversibile).",
     ctx: ({ inv }) => inv?.power.active_name ? `Piano attivo: ${inv.power.active_name}.` : null,
   },
   {
@@ -339,7 +339,7 @@ export const LEARN: LearnEntry[] = [
     why: "Quando attive usano risorse.",
     normal: "A te la scelta.",
     worry: "—",
-    todo: "Se non registri i giochi, puoi disattivarla dall'Optimizer. Nessun guadagno di FPS è promesso.",
+    todo: "Se non registri i giochi, puoi disattivarla da «Ottimizzazione». Nessun guadagno di FPS è promesso.",
   },
   {
     id: "gamemode", title: "Modalità Gioco di Windows", group: "Giochi e prestazioni",
@@ -348,7 +348,7 @@ export const LEARN: LearnEntry[] = [
     why: "In generale conviene tenerla attiva.",
     normal: "Attiva.",
     worry: "—",
-    todo: "L'Optimizer la attiva solo se è disattivata.",
+    todo: "«Ottimizzazione» la attiva solo se è disattivata.",
   },
   {
     id: "hags", title: "Pianificazione GPU con accelerazione hardware", group: "Giochi e prestazioni",
@@ -387,7 +387,7 @@ export const LEARN: LearnEntry[] = [
     todo: "Richiede amministratore o l'appartenenza al gruppo «Performance Log Users». Se manca, l'app registra comunque carico e temperature, senza FPS.",
   },
   {
-    id: "tiers", title: "Livelli di rischio dell'Optimizer", group: "Come funziona Cobalto",
+    id: "tiers", title: "Livelli di rischio degli interventi", group: "Come funziona Cobalto",
     short: "A sicuro, B consigliato, C avanzato, D rischioso.",
     what: "Ogni intervento ha un livello. A: nessun rischio concreto e annullabile. B: utile e annullabile. C: richiede attenzione. D: può avere effetti collaterali.",
     why: "Per capire cosa stai facendo prima di confermare.",

@@ -81,7 +81,7 @@ export default function Monitor() {
           ))}
         </Card>
         <Card title="Rete" subtitle="Dati letti dalle schede di rete">
-          <LineChart times={times} yFmt={(v) => bytes(v, 0)} series={[{ name: "Download", color: "var(--accent)", values: col((p) => p.net_rx), fmt: rate }, { name: "Upload", color: "var(--accent-2)", values: col((p) => p.net_tx), fmt: rate }]} />
+          <LineChart times={times} yFmt={(v) => bytes(v, 0)} series={[{ name: "In ricezione", color: "var(--accent)", values: col((p) => p.net_rx), fmt: rate }, { name: "In invio", color: "var(--accent-2)", values: col((p) => p.net_tx), fmt: rate }]} />
         </Card>
         <Card title="Dischi" subtitle="Velocità di lettura e scrittura complessive">
           <LineChart times={times} yFmt={(v) => bytes(v, 0)} series={[{ name: "Lettura", color: "var(--ok)", values: col((p) => p.disk_r), fmt: rate }, { name: "Scrittura", color: "var(--warn)", values: col((p) => p.disk_w), fmt: rate }]} />
