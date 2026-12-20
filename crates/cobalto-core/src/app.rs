@@ -1152,9 +1152,10 @@ mod tests {
         let fw = "22222222-3333-4444-5555-666666666666";
         core.st().updates = Some(crate::drivers::UpdateScan { scanned_ms: 1, items: vec![item(g1), crate::drivers::UpdateItem { id: fw.into(), title: "System Firmware - 3.1".into(), kind: "driver".into(), ..Default::default() }], error: None, verified_by: "Windows Update (Microsoft)".into() });
         assert!(core.dispatch("updates_install", &json!({"ids": [fw], "confirmed": true})).unwrap_err().to_string().contains("firmware o BIOS"));
-        // un aggiornamento mostrato è accettato fino al controllo su Windows: qui (Linux) si ferma lì e dice perché
-        let e = core.dispatch("updates_install", &json!({"ids": [g1.to_uppercase()], "confirmed": true})).unwrap_err().to_string();
-        if !cfg!(windows) {
+        // un aggiornamento mostrato è accettato fino al controllo su Windows: qui (Linux) si ferma lì e dice perché.
+        // Dove PowerShell c'è (Windows, anche in CI) il test NON avvia l'installazione vera: la prova arriva fin qui e basta.
+        if !core.ps.available() {
+            let e = core.dispatch("updates_install", &json!({"ids": [g1.to_uppercase()], "confirmed": true})).unwrap_err().to_string();
             assert!(e.contains("solo su Windows"), "{e}");
         }
         let g = core.dispatch("updates_install_get", &json!({})).unwrap();
