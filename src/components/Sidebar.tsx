@@ -29,7 +29,7 @@ function readOpen(): string[] {
 
 function Item({ n, active, child }: { n: NavItem; active: boolean; child?: boolean }) {
   return (
-    <a className={`side-item ${child ? "child" : ""} ${active ? "on" : ""}`} href={`#/${n.id}`} aria-current={active ? "page" : undefined} title={n.label}>
+    <a className={`side-item ${child ? "child" : ""} ${active ? "on" : ""}`} data-tour={n.id} href={`#/${n.id}`} aria-current={active ? "page" : undefined} title={n.label}>
       <span className={`tone-ic xs t-${n.tone}`}>{n.icon}</span>
       <span className="side-label">{n.label}</span>
     </a>
@@ -74,7 +74,7 @@ export function Sidebar({ page, busy, isLocal, status, onSearch }: { page: strin
           return (
             <div key={g.tab} className={`side-group ${open ? "open" : ""}`}>
               <div className="side-head">
-                <a className={`side-item side-head-link ${page === g.overview ? "on" : ""} ${activeGroup === g.tab && page !== g.overview ? "within" : ""}`} href={`#/${g.overview}`} aria-current={page === g.overview ? "page" : undefined} title={blurb}>
+                <a data-tour={g.tab} className={`side-item side-head-link ${page === g.overview ? "on" : ""} ${activeGroup === g.tab && page !== g.overview ? "within" : ""}`} href={`#/${g.overview}`} aria-current={page === g.overview ? "page" : undefined} title={blurb}>
                   <span className={`tone-ic xs t-${g.tone}`}>{NAV.find((n) => n.id === g.icon)?.icon}</span>
                   <span className="side-label">{g.label}</span>
                 </a>

@@ -2,9 +2,8 @@ import type { CSSProperties, ReactNode } from "react";
 import { useTween } from "../lib/motion";
 import { HeroArt } from "./Shelf";
 
-export type StepState = "wait" | "run" | "ok" | "fail";
-/** Un passo del controllo: lo stato cambia solo quando la chiamata vera è finita. */
-export interface ScanStep { id: string; label: string; state: StepState; note?: string }
+import type { ScanStep } from "../lib/scanPlan";
+export type { ScanStep, StepState } from "../lib/scanPlan";
 
 /** Colore dell'anello per il voto: stessa scala dell'anello classico, in tinte chiare per stare sullo sfondo blu. */
 export function ringColor(score: number | null): string {

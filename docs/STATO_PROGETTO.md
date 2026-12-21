@@ -299,3 +299,10 @@ Solo interfaccia: nessuna modifica al nucleo Rust, ai comandi, ai dati o alle fu
 - «Fammi vedere» apre un pannello dal basso con tutto quello che prima stava in Home: «Perché il PC laggia?», cosa non va e soluzioni, cosa va bene, voto per categoria, dischi e processi. Esc chiude solo il pannello più in alto.
 - Lo spazio liberato è contato dall'interfaccia sui risultati di pulizia, pulizia giochi, ottimizzazione e log di LoL (chiave `cobalto.freed`, massimo 500 voci); gli interventi del mese vengono dallo storico già esistente (`optimizer_history`), esclusa la chiusura dei processi. Nessuna modifica al nucleo.
 - Verifica: typecheck, 85 test, build; in Chromium con il nucleo reale via devbridge: primo avvio → «Controlla il PC» → frase e anelli → «Fammi vedere» → Esc → riapertura; tema scuro e chiaro, 1440 e 900 px; nessun errore in console.
+
+### Tutorial dal vivo (21-12-2026, fase 3)
+
+- Il tutorial è il primo controllo fatto davvero: «Ciao, sono Cobalto» (passa da solo dopo ~3 s) → «Do un'occhiata al tuo PC?» con «Controlla» o «Più tardi» → gli stessi passi di «Controlla il PC», spuntati quando la chiamata finisce → voto e 4 anelli veri → giro del menu con una luce sulle 4 voci reali della barra laterale → «Andiamo» porta alla Home.
+- «Più tardi» chiude senza controllare: la Home resta su «Ciao! Controllo il tuo PC?». Rivisto da Impostazioni dopo un controllo salta domanda e controllo e mostra il voto di adesso. Esc chiude sempre.
+- I passi del controllo stanno in un solo posto (`src/lib/scanPlan.ts`, con test) usato da Home e tutorial; a controllo finito il tutorial avvisa la Home, che rilegge i dati da sola.
+- Verifica: typecheck, 91 test, build; percorso intero in Chromium col nucleo reale (animazioni vivaci e calme; 1440, 900 e 600 px), anche col tutorial aperto sopra la Home; nessun errore in console.

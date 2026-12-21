@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NAV } from "../nav";
-import { HELP, TUTORIAL, helpFor } from "./help";
+import { HELP, helpFor } from "./help";
 import { backTarget } from "./tvnav";
 
 describe("aiuto «?»", () => {
@@ -26,13 +26,6 @@ describe("aiuto «?»", () => {
   });
   it("una pagina sconosciuta ripiega sul testo generico", () => {
     expect(helpFor("non-esiste", "")).toBe(HELP.default);
-  });
-  it("il tutorial ha passi completi", () => {
-    expect(TUTORIAL.length).toBeGreaterThanOrEqual(3);
-    for (const s of TUTORIAL) {
-      expect(s.title.trim()).not.toBe("");
-      expect(s.text.trim()).not.toBe("");
-    }
   });
 });
 

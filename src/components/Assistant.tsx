@@ -27,19 +27,28 @@ function Say({ text }: { text: string }) {
   );
 }
 
-function RingMini({ r, busy }: { r: Ring; busy: boolean }) {
+/** Un anello piccolo: voto vero della categoria o «—». Fuori dalla Home (tutorial) non è un collegamento. */
+export function RingMini({ r, busy, link = true }: { r: Ring; busy: boolean; link?: boolean }) {
   const R = 40;
   const C = 2 * Math.PI * R;
   const pct = r.score == null ? 0 : Math.max(0, Math.min(100, r.score)) / 100;
-  return (
-    <a className={`as-ring ${r.score == null ? "empty" : ""} ${busy ? "busy" : ""}`} href={r.href} style={{ "--rc": ringColor(r.score) } as CSSProperties} aria-label={`${r.label}: ${r.score == null ? "non misurato" : `${r.score} su 100`}`}>
+  const cls = `as-ring ${r.score == null ? "empty" : ""} ${busy ? "busy" : ""}`;
+  const style = { "--rc": ringColor(r.score) } as CSSProperties;
+  const label = `${r.label}: ${r.score == null ? "non misurato" : `${r.score} su 100`}`;
+  const inner = (
+    <>
       <svg viewBox="0 0 96 96" aria-hidden>
         <circle className="track" cx="48" cy="48" r={R} />
         <circle className="arc" cx="48" cy="48" r={R} strokeDasharray={`${C}`} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 48 48)" />
       </svg>
       <b>{r.score ?? "—"}</b>
       <span>{r.label}</span>
-    </a>
+    </>
+  );
+  return link ? (
+    <a className={cls} href={r.href} style={style} aria-label={label}>{inner}</a>
+  ) : (
+    <div className={cls} style={style} role="img" aria-label={label}>{inner}</div>
   );
 }
 

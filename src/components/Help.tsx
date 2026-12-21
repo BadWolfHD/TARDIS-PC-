@@ -1,8 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { NAV } from "../nav";
-import { TUTORIAL, helpFor } from "../lib/help";
-import { useApp } from "../lib/store";
+import { TOUR, helpFor } from "../lib/help";
+import { call } from "../lib/api";
+import { assistantState, ringsFrom } from "../lib/assistant";
+import { motionOn } from "../lib/motion";
+import { FIRST_CHECK_KEY, runPlan, SCANNED_EVENT, scanPlanSteps, tutorialScenes, type Scene, type ScanStep, type StepId } from "../lib/scanPlan";
+import type { HealthReport, HealthResponse } from "../lib/types";
+import { RingMini } from "./Assistant";
+import { ScanChecklist } from "./StatusHero";
+import { lsGet, lsSet, useApp } from "../lib/store";
 import { CobaltoMark, Wordmark } from "./Logo";
 
 export const HelpIcon = () => (
@@ -76,15 +82,6 @@ export function HelpPanel({ page, param, onClose }: { page: string; param: strin
   );
 }
 
-const COLORS = ["#0a3d91", "#4b2a8c", "#0b6a5c", "#8a3a12", "#1b4f9c"];
-const navIcon = (id: string) => NAV.find((n) => n.id === id)?.icon;
-
-function Art({ icon }: { icon: string }) {
-  if (icon === "logo") return <img src="/logo.svg" alt="" />;
-  if (icon === "help") return <HelpIcon />;
-  return <>{navIcon(icon === "pc" ? "hardware" : icon)}</>;
-}
-
 /** Larghezza e altezza del disegno del battito che fa da barra di avanzamento nel tutorial. */
 const ECG_W = 360;
 const ECG_H = 40;
@@ -108,96 +105,224 @@ export function ecgGeometry(n: number) {
   return { xs, d: pts.map((p, k) => `${k ? "L" : "M"}${p[0]},${p[1]}`).join(" "), upTo: endIdx.map((e) => cum[e] / total) };
 }
 
-/** Tutorial a schermo intero: si apre da solo al primo avvio e si può rivedere da Impostazioni o dal «?». */
+/** Colore di fondo di ogni scena. */
+const SCENE_COLOR: Record<Scene, string> = { hello: "#0a3d91", ask: "#1b4f9c", scan: "#123a8a", result: "#0b6a5c", tour: "#4b2a8c" };
+
+/** Parole che salgono una alla volta (con le animazioni calme compaiono e basta). */
+function Words({ text }: { text: string }) {
+  return (
+    <h2 aria-label={text}>
+      {text.split(" ").map((w, k) => (
+        <span key={k} aria-hidden>
+          <span className="w" style={{ ["--w" as string]: k }}>
+            <i>{w}</i>
+          </span>{" "}
+        </span>
+      ))}
+    </h2>
+  );
+}
+
+/** Dove sta ogni voce del menu: rettangoli veri, misurati sulla pagina. Le voci nascoste non ci sono. */
+function useTourRects(on: boolean) {
+  const [rects, setRects] = useState<(DOMRect | null)[]>([]);
+  useLayoutEffect(() => {
+    if (!on) return;
+    const measure = () =>
+      setRects(
+        TOUR.map((t) => {
+          const r = document.querySelector(`.side [data-tour="${t.id}"]`)?.getBoundingClientRect();
+          return r && r.width > 0 && r.height > 0 ? r : null;
+        }),
+      );
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [on]);
+  return rects;
+}
+
+/**
+ * Tutorial a schermo intero: si apre da solo al primo avvio e si può rivedere da Impostazioni.
+ * È il primo controllo fatto dal vivo: saluto → domanda → controllo vero → voto → giro del menu.
+ */
 export function Tutorial() {
-  const { closeTutorial } = useApp();
+  const { closeTutorial, isLocal, device, deviceId, info, dashSections } = useApp();
+  const [scenes] = useState(() => tutorialScenes(!isLocal || lsGet(FIRST_CHECK_KEY) === "1" || !!device?.last_check_ms));
   const [i, setI] = useState(0);
-  const [dir, setDir] = useState<"fwd" | "back">("fwd");
-  const last = i === TUTORIAL.length - 1;
-  const step = TUTORIAL[i];
+  const scene = scenes[i];
+  const last = i === scenes.length - 1;
+  const [steps, setSteps] = useState<ScanStep[]>([]);
+  const [report, setReport] = useState<HealthReport | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [stop, setStop] = useState(0);
   const primary = useRef<HTMLButtonElement>(null);
-  const ecg = useMemo(() => ecgGeometry(TUTORIAL.length), []);
-  const go = (n: number) => {
-    setDir(n >= i ? "fwd" : "back");
-    setI(Math.max(0, Math.min(TUTORIAL.length - 1, n)));
+  const ecg = useMemo(() => ecgGeometry(scenes.length), [scenes.length]);
+  const rects = useTourRects(scene === "tour");
+  const stops = TOUR.map((t, k) => ({ ...t, rect: rects[k] ?? null })).filter((t) => t.rect);
+  const next = () => setI((n) => Math.min(scenes.length - 1, n + 1));
+  const finish = () => {
+    closeTutorial();
+    if (scene === "tour") window.location.hash = "#/dashboard";
   };
-  const next = () => (last ? closeTutorial() : go(i + 1));
-  const back = () => go(i - 1);
+
+  // Il controllo vero: gli stessi passi di «Controlla il PC». Il voto arriva dalla salute calcolata adesso.
+  const runCheck = async () => {
+    lsSet(FIRST_CHECK_KEY, "1");
+    const win = !!info?.is_windows;
+    const fns: Record<StepId, () => Promise<unknown>> = {
+      inv: () => call("inventory_refresh", {}),
+      health: async () => setReport((await call<HealthResponse>("health_get", { save: false })).report),
+      verdict: () => call("verdict_get", {}),
+      opt: () => call("optimizer_scan", {}),
+      clean: () => call("clean_scan", {}),
+      tune: () => call("tuning_scan", {}),
+      maint: () => call("maintenance_get", {}),
+    };
+    const plan = scanPlanSteps({ win, improve: dashSections.includes("improve") }).map((p) => ({ ...p, fn: fns[p.id] }));
+    await runPlan(plan, setSteps);
+    setLoaded(true);
+    window.dispatchEvent(new Event(SCANNED_EVENT));
+  };
+
+  // Rivisto dopo un controllo: niente controllo nuovo, si mostra il voto di adesso.
+  useEffect(() => {
+    if (scene !== "result" || loaded) return;
+    let alive = true;
+    call<HealthResponse>("health_get", { device_id: deviceId })
+      .then((h) => alive && setReport(h.report))
+      .catch(() => {})
+      .finally(() => alive && setLoaded(true));
+    return () => {
+      alive = false;
+    };
+  }, [scene, loaded, deviceId]);
+
+  // Il saluto passa da solo; il controllo passa al voto quando l'ultimo passo è finito.
+  useEffect(() => {
+    if (scene === "hello") {
+      const t = setTimeout(next, 2800);
+      return () => clearTimeout(t);
+    }
+    if (scene === "scan" && loaded) {
+      const t = setTimeout(next, motionOn() ? 700 : 0);
+      return () => clearTimeout(t);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene, loaded]);
+
+  // Il giro del menu: una luce per voce, poi si ferma sull'ultima.
+  useEffect(() => {
+    if (scene !== "tour") return;
+    setStop(0);
+    const t = setInterval(() => setStop((k) => (k >= TOUR.length - 1 ? k : k + 1)), 1500);
+    return () => clearInterval(t);
+  }, [scene]);
+
   useEffect(() => {
     primary.current?.focus();
-  }, [i]);
+  }, [scene]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeTutorial();
-      else if (e.key === "ArrowRight") next();
-      else if (e.key === "ArrowLeft") back();
+      else if (e.key === "ArrowRight" && (scene === "hello" || scene === "result")) next();
       else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [i]);
-  const words = step.title.split(" ");
+  }, [scene]);
+
+  const st = assistantState({ local: true, checked: true, scanning: false, report, todoTitles: [], bulkCount: 0 });
+  const say = !loaded ? "Un attimo…" : !report || report.total == null ? st.say : `Voto ${report.total} su 100.`;
+  const cur = stops[Math.min(stop, stops.length - 1)];
+
   return createPortal(
-    <div className="tut" data-step={i} data-dir={dir} role="dialog" aria-modal="true" aria-label="Tutorial di Cobalto" style={{ ["--tc" as string]: COLORS[i % COLORS.length], ["--ti" as string]: i }}>
+    <div className={`tut s-${scene}`} data-step={i} role="dialog" aria-modal="true" aria-label="Tutorial di Cobalto" style={{ ["--tc" as string]: SCENE_COLOR[scene], ["--ti" as string]: i }}>
+      {scene === "tour" && cur?.rect && (
+        <>
+          <div className="tut-spot" aria-hidden style={{ width: cur.rect.width + 12, height: cur.rect.height + 12, transform: `translate(${cur.rect.left - 6}px, ${cur.rect.top - 6}px)` }} />
+          <div className="tut-bubble" style={{ transform: `translate(${cur.rect.right + 22}px, ${cur.rect.top + cur.rect.height / 2}px)` }}>
+            <span key={cur.id}>{cur.word}</span>
+          </div>
+        </>
+      )}
       <div className="tut-stage" aria-hidden>
-        <CobaltoMark className="tut-crystal" mode="assemble" />
+        <CobaltoMark className="tut-crystal" mode={scene === "hello" ? "assemble" : scene === "scan" && !loaded ? "beat" : "static"} />
       </div>
       <div className="tut-brand" aria-hidden>
         <CobaltoMark mode="static" />
         <b>Cobalto</b>
       </div>
-      <div className={`tut-card ${i === 0 ? "welcome" : ""}`} key={i}>
-        {i === 0 ? (
+      <div className={`tut-card ${scene === "hello" ? "welcome" : ""}`} key={scene}>
+        {scene === "hello" && (
           <h2 className="tut-hello">
-            <span className="hello">Benvenuto in</span>
+            <span className="hello">Ciao, sono</span>
             <Wordmark className="huge" />
           </h2>
-        ) : (
+        )}
+        {scene === "ask" && (
           <>
-            <div className="tut-art">
-              <Art icon={step.icon} />
-            </div>
-            <h2>
-              {words.map((w, k) => (
-                <span key={k}>
-                  <span className="w" style={{ ["--w" as string]: k }}>
-                    <i>{w}</i>
-                  </span>{" "}
-                </span>
-              ))}
-            </h2>
+            <Words text="Do un'occhiata al tuo PC?" />
+            <p>Meno di un minuto. Guardo e basta: non cambio niente.</p>
           </>
         )}
-        <p>{step.text}</p>
+        {scene === "scan" && (
+          <>
+            <Words text={loaded ? "Fatto." : "Sto guardando…"} />
+            <ScanChecklist steps={steps} />
+          </>
+        )}
+        {scene === "result" && (
+          <>
+            <Words text={say} />
+            <div className="tut-rings">
+              {ringsFrom(report).map((r) => (
+                <RingMini key={r.id} r={r} busy={!loaded} link={false} />
+              ))}
+            </div>
+            <p>In Home ti dico cosa fare, un passo alla volta.</p>
+          </>
+        )}
+        {scene === "tour" && (
+          <>
+            <Words text="Il resto è qui a sinistra." />
+            <p>Quattro voci. Le Impostazioni stanno in fondo.</p>
+          </>
+        )}
       </div>
       <div className="tut-foot">
-        <button className="tut-skip" onClick={closeTutorial}>
-          Salta
+        <button className="tut-skip" onClick={closeTutorial} hidden={last}>
+          {scene === "ask" ? "Più tardi" : "Salta"}
         </button>
-        <div className="tut-ecg" role="group" aria-label="Schermate del tutorial">
-          <svg viewBox={`0 0 ${ECG_W} ${ECG_H}`} aria-hidden>
+        <div className="tut-ecg" aria-hidden>
+          <svg viewBox={`0 0 ${ECG_W} ${ECG_H}`}>
             <path className="ecg-track" d={ecg.d} pathLength={1} />
             <path className="ecg-live" d={ecg.d} pathLength={1} style={{ strokeDasharray: `${ecg.upTo[i]} 1` }} />
           </svg>
           {ecg.xs.map((x, k) => (
-            <button key={k} className={`ecg-node ${k === i ? "on" : ""} ${k < i ? "past" : ""}`} style={{ left: `${(x / ECG_W) * 100}%` }} onClick={() => go(k)} aria-label={`Schermata ${k + 1} di ${TUTORIAL.length}: ${TUTORIAL[k].title}`} aria-current={k === i ? "step" : undefined} />
+            <span key={k} className={`ecg-node ${k === i ? "on" : ""} ${k < i ? "past" : ""}`} style={{ left: `${(x / ECG_W) * 100}%` }} />
           ))}
         </div>
         <div className="tut-nav">
-          {i > 0 && (
-            <button className="pill-btn" onClick={back}>
-              Indietro
+          {scene === "ask" ? (
+            <button ref={primary} className="pill-btn solid" onClick={() => { next(); void runCheck(); }}>
+              Controlla
+            </button>
+          ) : scene === "scan" ? (
+            <button ref={primary} className="pill-btn solid" disabled={!loaded} onClick={next}>
+              {loaded ? "Avanti" : "Sto controllando…"}
+            </button>
+          ) : (
+            <button ref={primary} className="pill-btn solid" onClick={last ? finish : next}>
+              {last ? "Andiamo" : "Avanti"}
             </button>
           )}
-          <button ref={primary} className="pill-btn solid" onClick={next}>
-            {last ? "Inizia" : "Avanti"}
-          </button>
         </div>
       </div>
       <span className="sr-only" aria-live="polite">
-        Schermata {i + 1} di {TUTORIAL.length}
+        Passo {i + 1} di {scenes.length}
       </span>
     </div>,
     document.body,

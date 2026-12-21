@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Badge, Bar, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Notice, PageHeader, StatusBadge, CLASS_LABEL, type Kind } from "../components/ui";
 import { ShelfHead } from "../components/Shelf";
-import { type ScanStep } from "../components/StatusHero";
+import { FIRST_CHECK_KEY, runPlan, SCANNED_EVENT, scanPlanSteps, type ScanStep, type StepId } from "../lib/scanPlan";
 import { Assistant } from "../components/Assistant";
 import { greeting } from "../lib/greeting";
 import { assistantState, nextThing, ringsFrom, type NextIcon } from "../lib/assistant";
@@ -15,7 +15,7 @@ import { TuningModal } from "../components/TuningCard";
 import { ScoreRing, Sparkline } from "../components/charts";
 import { learnEntry } from "../learn/content";
 import { ago, bytes, DASH, freePct, mb, num, pct, temp } from "../lib/format";
-import { DEFAULT_DASH, errText, lsGet, lsSet, useAction, useApp, useCall, useLive } from "../lib/store";
+import { DEFAULT_DASH, lsGet, lsSet, useAction, useApp, useCall, useLive } from "../lib/store";
 import { causeKind, CAUSE_STATUS_LABEL, VERDICT_COLOR } from "../lib/verdict";
 import { call } from "../lib/api";
 import type { Check, CleanScan, HealthResponse, InventoryResponse, MaintItem, OptHistoryRow, ProcInfo, ScanOutput, TuneItem, Verdict } from "../lib/types";
@@ -35,8 +35,6 @@ const SECTIONS: { id: string; title: string; text: string; local: boolean }[] = 
   { id: "procs", title: "Processi più attivi", text: "I programmi che usano più CPU e RAM adesso.", local: true },
   { id: "unavail", title: "Misure non disponibili", text: "Cosa l'app non ha potuto misurare (non sono problemi).", local: false },
 ];
-
-const FIRST_CHECK_KEY = "cobalto.home.checked";
 
 export default function Dashboard() {
   const { deviceId, isLocal, info, device, toast, refreshDevices, dashSections, setDashSections } = useApp();
@@ -73,6 +71,17 @@ export default function Dashboard() {
   const [delta, setDelta] = useState<number | null>(null);
   const deltaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (deltaTimer.current) clearTimeout(deltaTimer.current); }, []);
+  // Il tutorial fa il primo controllo per conto suo: quando finisce, la Home rilegge i dati.
+  useEffect(() => {
+    const on = () => {
+      setCheckedNow(true);
+      void inv.reload();
+      void maintQ.reload();
+    };
+    window.addEventListener(SCANNED_EVENT, on);
+    return () => window.removeEventListener(SCANNED_EVENT, on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const report = health.data?.report ?? null;
   const inventory = inv.data?.inventory ?? null;
@@ -149,34 +158,21 @@ export default function Dashboard() {
       setCheckedNow(true);
       lsSet(FIRST_CHECK_KEY, "1");
     }
-    const win = !!info?.is_windows;
     const before = report?.total ?? null;
     let after: number | null = before;
-    const plan: { id: string; label: string; fn: () => Promise<unknown> }[] = [
-      { id: "inv", label: "Leggo hardware, dischi e programmi", fn: async () => { await call("inventory_refresh", {}); await inv.reload(); } },
-      { id: "health", label: "Calcolo la salute del PC", fn: async () => { const h = await call<HealthResponse>("health_get", { save: false }); health.setData(h); after = h.report?.total ?? null; } },
-      { id: "verdict", label: "Cerco cosa rallenta il PC", fn: async () => verdictQ.setData(await call<Verdict>("verdict_get", {})) },
-    ];
-    if (show("improve")) {
-      plan.push({ id: "opt", label: "Cerco impostazioni da sistemare", fn: async () => scan.setData(await call<ScanOutput>("optimizer_scan", {})) });
-      if (win) {
-        plan.push({ id: "clean", label: "Misuro lo spazio che puoi liberare", fn: async () => clean.setData(await call<CleanScan>("clean_scan", {})) });
-        plan.push({ id: "tune", label: "Controllo RAM e monitor", fn: async () => tune.setData(await call<TuneItem[]>("tuning_scan", {})) });
-      }
-    }
-    plan.push({ id: "maint", label: "Controllo i promemoria di manutenzione", fn: () => maintQ.reload() });
+    const fns: Record<StepId, () => Promise<unknown>> = {
+      inv: async () => { await call("inventory_refresh", {}); await inv.reload(); },
+      health: async () => { const h = await call<HealthResponse>("health_get", { save: false }); health.setData(h); after = h.report?.total ?? null; },
+      verdict: async () => verdictQ.setData(await call<Verdict>("verdict_get", {})),
+      opt: async () => scan.setData(await call<ScanOutput>("optimizer_scan", {})),
+      clean: async () => clean.setData(await call<CleanScan>("clean_scan", {})),
+      tune: async () => tune.setData(await call<TuneItem[]>("tuning_scan", {})),
+      maint: () => maintQ.reload(),
+    };
+    const plan = scanPlanSteps({ win: !!info?.is_windows, improve: show("improve") }).map((p) => ({ ...p, fn: fns[p.id] }));
     setScanDone(false);
-    setSteps(plan.map((p) => ({ id: p.id, label: p.label, state: "wait" })));
     setScanning(true);
-    for (let i = 0; i < plan.length; i++) {
-      setSteps((st) => st.map((x, j) => (j === i ? { ...x, state: "run" } : x)));
-      try {
-        await plan[i].fn();
-        setSteps((st) => st.map((x, j) => (j === i ? { ...x, state: "ok" } : x)));
-      } catch (e) {
-        setSteps((st) => st.map((x, j) => (j === i ? { ...x, state: "fail", note: errText(e).slice(0, 90) } : x)));
-      }
-    }
+    await runPlan(plan, setSteps);
     setScanning(false);
     setScanDone(true);
     showDelta(before, after);
