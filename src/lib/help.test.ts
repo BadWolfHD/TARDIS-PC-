@@ -41,7 +41,7 @@ describe("Esc = un passo indietro", () => {
   it("da una sotto-pagina torna alla sua pagina a riquadri", () => {
     expect(backTarget("storage", "")).toBe("#/pc");
     expect(backTarget("report", "")).toBe("#/more");
-    expect(backTarget("gaming", "")).toBe("#/diagnosis");
+    expect(backTarget("gaming", "")).toBe("#/games"); // nella barra laterale sta fra i Giochi
   });
   it("dalle pagine principali torna alla Home", () => {
     expect(backTarget("pc", "")).toBe("#/dashboard");

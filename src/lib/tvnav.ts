@@ -6,6 +6,8 @@ import { pickNext, type Dir } from "./spatial";
 export function backTarget(page: string, param: string): string | null {
   if (page === "dashboard") return null;
   if (page === "games" && param) return "#/games";
+  // Nella barra laterale «Prestazioni di gioco» sta fra i Giochi: Esc torna lì, come il link in alto.
+  if (page === "gaming") return "#/games";
   const nav = NAV.find((n) => n.id === page);
   if (nav && nav.tab !== nav.id) return `#/${nav.tab}`;
   return "#/dashboard";

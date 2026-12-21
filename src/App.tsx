@@ -64,7 +64,9 @@ export function App() {
   const nav = hub ? null : NAV.find((n) => n.id === page) ?? NAV[0];
   const pageId = hub ?? nav!.id;
   const Page = pages[pageId];
-  const parent = nav && nav.id !== nav.tab ? PARENT[nav.tab] : undefined;
+  // «Prestazioni di gioco» appartiene alla Diagnosi, ma la barra laterale la mostra fra i Giochi: il ritorno segue la barra.
+  const backTab: TabId | undefined = nav && nav.id !== nav.tab ? (nav.id === "gaming" ? "games" : nav.tab) : undefined;
+  const parent = backTab ? PARENT[backTab] : undefined;
 
   if (!info) {
     return (
@@ -103,7 +105,7 @@ export function App() {
       <Sidebar page={page} busy={scanning.length > 0} isLocal={isLocal} status={status} onSearch={() => setPalOpen(true)} />
       <main className="main">
         <div className="toolbar">
-          {parent ? <a className="crumb" href={`#/${nav!.tab}`}><span aria-hidden>‹</span> {parent}</a> : <span />}
+          {parent ? <a className="crumb" href={`#/${backTab}`}><span aria-hidden>‹</span> {parent}</a> : <span />}
           <div className="toolbar-right">
             {devices.length > 1 ? (
               <select className="devsel" aria-label="PC selezionato" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>

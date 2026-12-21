@@ -220,7 +220,12 @@ export function Na({ why, children }: { why?: string; children?: ReactNode }) {
   return (
     <span className="na-text" title={why}>
       {children ?? "Non disponibile"}
-      {why && <span className="na-why"> · {why}</span>}
+      {why && (
+        <>
+          <span className="na-sep"> · </span>
+          <span className="na-why">{why}</span>
+        </>
+      )}
     </span>
   );
 }
