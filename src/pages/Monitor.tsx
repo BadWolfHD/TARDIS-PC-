@@ -6,6 +6,7 @@ import { call } from "../lib/api";
 import { bytes, mhz, pct, rate, temp, watts, num, time } from "../lib/format";
 import { useAction, useApp, useCall, useLive } from "../lib/store";
 import type { Extremes, HistPoint, LiveStats, ProcInfo, SensorsStatusResp } from "../lib/types";
+import { PAGE_SUB } from "../lib/copy";
 
 /** Tacca dell'asse dei byte: un decimale solo quando serve (1,5 MB sì, «2,0 MB» no). */
 const byteTick = (v: number) => bytes(v, 1).replace(/[.,]0 /, " ");
@@ -43,7 +44,7 @@ export default function Monitor() {
 
   return (
     <div className="page">
-      <PageHeader title="Monitoraggio" subtitle="Misure dal vivo. Un dato assente resta vuoto: non viene disegnato come zero." actions={<Tabs tabs={WINS} value={win} onChange={setWin} />} />
+      <PageHeader title="Monitoraggio" subtitle={PAGE_SUB.monitor} actions={<Tabs tabs={WINS} value={win} onChange={setWin} />} />
 
       <div className="grid g4">
         <Card><Stat label="CPU" hint="cpu_usage" value={pct(live?.cpu_pct, 0)} sub={s ? `media ${pct(s.cpu_avg, 0)} · picco ${pct(s.cpu_peak, 0)}` : undefined} /></Card>
@@ -118,7 +119,7 @@ export default function Monitor() {
         )}
       </Card>
 
-      <Card title="Programmi che usano più risorse" subtitle="Raggruppati per nome. Chiudere un programma lo ferma subito: salva prima il lavoro.">
+      <Card title="Programmi che usano più risorse" subtitle="Chiuderne uno lo ferma subito: salva prima.">
         {!procs.data ? <Loading /> : (
           <div className="scroll-x"><table className="t"><thead><tr><th>Programma</th><th>Tipo</th><th className="num">CPU</th><th className="num">RAM</th><th /></tr></thead>
             <tbody>{procs.data.slice(0, 15).map((p) => (

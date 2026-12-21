@@ -4,6 +4,7 @@ import { call } from "../lib/api";
 import { date } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { MaintItem, OverviewItem, UpdatesOverview } from "../lib/types";
+import { PAGE_SUB } from "../lib/copy";
 
 const STATUS: Record<OverviewItem["status"], { kind: "ok" | "warn" | "info" | "na"; label: string }> = {
   ok: { kind: "ok", label: "A posto" },
@@ -61,7 +62,7 @@ export default function Updates() {
     <div className="page">
       <PageHeader
         title="Aggiornamenti"
-        subtitle="BIOS, driver e Windows. Qui Cobalto legge e indica: non scarica nulla."
+        subtitle={PAGE_SUB.updates}
         actions={
           <Btn onClick={() => run("scan", async () => { await call("drivers_scan", {}); await q.reload(); }, "Driver riletti.")} busy={busy === "scan"} disabled={!info?.is_windows}>
             Controlla ora

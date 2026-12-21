@@ -9,17 +9,18 @@ const ASK = "Nessuna modifica parte senza la tua conferma.";
 export const HELP: Record<string, HelpPage> = {
   dashboard: {
     title: "Home",
-    intro: "Dice cosa va e cosa no nel PC, con un voto da 0 a 100, e ti fa sistemare da qui le cose sicure.",
+    intro: "Cobalto ti dice in una frase come sta il PC e ti propone una sola cosa da fare.",
     items: [
       { label: "Controlla il PC", text: "Rilegge hardware, dischi e impostazioni e cerca cosa si può sistemare. Ogni passo si spunta solo quando è davvero finito; se uno non riesce, lo dice. Non cambia nulla nel sistema." },
-      { label: "Voto nel tondo", text: "Toccalo per vedere il punteggio diviso per categoria e come viene calcolato. Se mancano dati il voto non viene inventato." },
-      { label: "Cosa non va", text: "Problemi misurati e consigli, dal più importante. «Sistema» apre una finestra che mostra cosa cambia: parte solo se confermi e salva com'era prima. Dove da software non c'è un rimedio sicuro (un disco che si consuma, per dire) Cobalto lo spiega e non mette un pulsante." },
-      { label: "Sistema N cose", text: "Compare quando ci sono almeno due interventi sicuri e annullabili. Mostra l'elenco, chiede conferma e li applica uno alla volta, dicendo l'esito di ognuno." },
-      { label: "Cosa va bene", text: "I controlli misurati e a posto. Toccane uno per vedere le prove." },
-      { label: "Dati dal vivo", text: "CPU, RAM, scheda video, temperature, dischi e programmi più attivi: sono solo letture. Quanti ne vedi lo scegli con «Personalizza»." },
-      { label: "Perché il PC laggia?", text: "Apre la Diagnosi: guasto, limite dell'hardware o qualcosa da sistemare, con le prove misurate." },
+      { label: "La frase e i punti", text: "Dice quante cose ci sono da sistemare e mostra le prime tre. Se è tutto a posto, lo dice." },
+      { label: "Sistema tutto", text: "Compare quando ci sono interventi sicuri e annullabili. Mostra l'elenco, chiede conferma, crea un punto di ripristino e li applica uno alla volta, dicendo l'esito di ognuno." },
+      { label: "I quattro anelli", text: "Velocità, Spazio, Protezione e Componenti: il voto vero di ogni categoria. Se mancano misure l'anello resta vuoto con «—», mai un numero inventato. Toccane uno per aprire la sua pagina." },
+      { label: "Fammi vedere", text: "Apre tutto quello che Cobalto ha visto: perché il PC laggia, cosa non va con le soluzioni, cosa va bene, voto per categoria, dischi e programmi più attivi." },
+      { label: "Prossima cosa", text: "La prossima cosa utile: una manutenzione in scadenza, il disco quasi pieno, aggiornamenti o un riavvio in attesa. Compare solo se c'è." },
+      { label: "Questo mese", text: "Spazio liberato e interventi applicati da Cobalto in questo mese, contati sui risultati veri." },
+      { label: "Adesso", text: "CPU, RAM, scheda video e temperatura dal vivo. Toccala per il Monitoraggio. Cosa vedere lo scegli con «Personalizza»." },
       { label: "Aggiorna dati", text: "Rilegge le misure del PC. Non cambia nulla nel sistema." },
-      { label: "Salva questa analisi", text: "Salva una fotografia dello stato attuale nello storico, solo su questo PC." },
+      { label: "Salva analisi", text: "Salva una fotografia dello stato attuale nello storico, solo su questo PC." },
     ],
   },
   diagnosis: {
@@ -43,6 +44,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Aggiungi gioco", text: "Per i giochi che Cobalto non trova: scrivi il nome e scegli la cartella. Cobalto cerca da solo in Steam, Epic Games e Riot." },
       { label: "Per giocare meglio", text: "Scorciatoie a NVIDIA, Prestazioni di gioco (misura una partita) e League of Legends." },
     ],
+    notes: ["Ottimizza un gioco per questo PC e, se non ti piace, torna com'era prima."],
   },
   game: {
     title: "Pagina del gioco",
@@ -55,7 +57,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Tecnologie NVIDIA", text: "Dice se la tua scheda e il gioco supportano DLSS, Reflex e simili, con la fonte. Un'assenza non prova che il gioco non le abbia." },
       { label: "Driver NVIDIA", text: "Le due voci del driver (gestione dell'alimentazione, bassa latenza) da cambiare a mano nell'app NVIDIA, con il percorso. Cobalto non scrive nel driver. «Apri app NVIDIA» compare solo se Cobalto trova l'app e la apre solo se lo chiedi." },
     ],
-    notes: ["Nessuna promessa di FPS: le impostazioni sono un punto di partenza, e il ripristino resta sempre disponibile.", ASK],
+    notes: ["Le voci che Cobalto non scrive (o i giochi di cui non riconosce i file) si impostano a mano con gli stessi valori del calcolo.", "«Scheda video preferita» dice a Windows di usare la scheda più potente per questo gioco: serve nei portatili con due schede.", "Nessuna promessa di FPS: le impostazioni sono un punto di partenza, e il ripristino resta sempre disponibile.", ASK],
   },
   nvidia: {
     title: "NVIDIA",
@@ -75,7 +77,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Termina e analizza", text: "Chiude la registrazione e mostra i risultati. Per la Diagnosi sul limite della potenza servono almeno 2 minuti di gioco." },
       { label: "Confronta le 2 selezionate", text: "Mette a fianco due partite, per esempio prima e dopo una modifica." },
     ],
-    notes: ["Se PresentMon non è incluso o non parte, Cobalto lo scrive e registra solo carico e temperature."],
+    notes: ["I giochi si cercano in Steam, Epic Games e Riot. GOG non è ancora supportato.", "«In esecuzione ora» elenca overlay, registratori, launcher, chat, sincronizzazioni e software delle periferiche.", "Misura gli FPS reali durante una partita e trova cosa la rallenta.", "Se PresentMon non è incluso o non parte, Cobalto lo scrive e registra solo carico e temperature."],
   },
   lol: {
     title: "League of Legends",
@@ -85,6 +87,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Registra una partita", text: "Misura una partita e la analizza." },
       { label: "Log vecchi", text: "L'eliminazione dei log più vecchi di 14 giorni chiede conferma e non si annulla." },
     ],
+    notes: ["I cali a metà partita che ti costringono a reinstallare hanno cause diverse: Cobalto le distingue invece di indovinare. Il passo consigliato è evidenziato.", "Trova la causa dei cali di FPS e ripara dal passo meno invasivo. Non reinstalla mai da solo."],
   },
   pc: {
     title: "Il mio PC",
@@ -115,7 +118,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Alimentatore", text: "Non si può leggere via software: modello e potenza li scrivi tu e «Salva» li tiene sul PC." },
       { label: "Memoria RAM", text: "Mostra i moduli, gli slot occupati e la capacità massima, quando Windows li espone." },
     ],
-    notes: ["Questa pagina è solo lettura, tranne il salvataggio dell'alimentatore."],
+    notes: ["Quello che Windows non espone è indicato come «non disponibile»: l'app non lo indovina.", "Questa pagina è solo lettura, tranne il salvataggio dell'alimentatore."],
   },
   monitor: {
     title: "Monitoraggio",
@@ -125,6 +128,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Chiudi…", text: "Chiude un programma dopo la tua conferma, e solo se non è di sistema o di sicurezza: quelli risultano «protetto» e Cobalto non li chiude mai." },
       { label: "Sensori attivi", text: "Dice da dove arrivano i dati. Per le temperature più complete servono i diritti di amministratore." },
     ],
+    notes: ["I programmi sono raggruppati per nome.", "Un dato assente resta vuoto: non viene disegnato come zero."],
   },
   storage: {
     title: "Archiviazione",
@@ -145,7 +149,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Ripristina…", text: "Riporta un intervento allo stato di prima, rileggendo quello attuale e riscrivendo solo ciò che Cobalto aveva cambiato." },
       { label: "Ricontrolla", text: "Rilegge la situazione." },
     ],
-    notes: ["I programmi installati sono solo elencati: per disinstallare si usa «App installate» di Windows."],
+    notes: ["I servizi di Windows non vengono mai toccati. Nella scheda Servizi compaiono solo servizi di terze parti avviati automaticamente, e l'unico intervento possibile è portarli da «automatico» a «manuale» (si ripristina dalla Cronologia). Richiede amministratore.", "Le voci di sistema, sicurezza e driver non vengono mai proposte.", "Cobalto non rimuove programmi: per disinstallare si usa «App installate» di Windows.", "Ogni intervento si può annullare e parte solo con la tua conferma.", "I programmi installati sono solo elencati: per disinstallare si usa «App installate» di Windows."],
   },
   updates: {
     title: "Aggiornamenti",
@@ -157,7 +161,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Prima di aggiornare il BIOS", text: "Promemoria: un aggiornamento interrotto può rendere il PC inutilizzabile. Aggiornalo solo se serve." },
       { label: "Ho controllato oggi", text: "Segna la data in Manutenzione, per il promemoria." },
     ],
-    notes: ["Il processore non ha un «driver»: si mostra solo la revisione del microcode, come informazione."],
+    notes: ["Qui Cobalto legge e indica: non scarica nulla.", "Il processore non ha un «driver»: si mostra solo la revisione del microcode, come informazione."],
   },
   maintenance: {
     title: "Manutenzione",
@@ -169,7 +173,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Come si fa", text: "Consigli generali scritti a mano, non dipendono dalle misure del tuo PC." },
       { label: "Guide di cura", text: "Per ogni cosa che nessun programma può fare (polvere, pasta termica, batteria, ciabatta, copie dei dati…) dicono quando farla, come, e se aiuta davvero, con quanta certezza. Dichiarano anche cosa Cobalto può misurare e cosa no." },
     ],
-    notes: ["I tempi (3, 6 e 12 mesi) sono scelte di Cobalto, non misure: regolati in base all'ambiente e all'uso."],
+    notes: ["Le date che segni restano solo su questo PC.", "I tempi (3, 6 e 12 mesi) sono scelte di Cobalto, non misure: regolati in base all'ambiente e all'uso."],
   },
   trends: {
     title: "Nel tempo",
@@ -181,7 +185,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Stanza e stagione", text: "Cobalto non misura la temperatura della stanza: in estate qualche grado in più è normale." },
       { label: "Cancella lo storico", text: "Svuota tutte le misure registrate. Chiede conferma e non si annulla." },
     ],
-    notes: ["Le soglie (6 gradi, due settimane, fasce della batteria) sono scelte di Cobalto, non misure."],
+    notes: ["La prima temperatura a riposo arriva dopo dieci minuti con il PC fermo e Cobalto aperto; usura dei dischi e spazio libero dopo il primo controllo.", "Cobalto registra solo mentre è aperto, e le misure restano su questo PC.", "Le soglie (6 gradi, due settimane, fasce della batteria) sono scelte di Cobalto, non misure."],
   },
   integrity: {
     title: "Controlli di Windows",
@@ -193,7 +197,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Ripara…", text: "Compare solo se un controllo ha trovato qualcosa da riparare. Chiede la tua conferma, può durare a lungo e per i componenti serve internet." },
       { label: "Memoria RAM", text: "Apre lo strumento di Windows: per controllare la RAM serve riavviare il PC, e Windows lo chiede prima." },
     ],
-    notes: ["Servono i diritti di amministratore: senza, Cobalto lo dice e non fa nulla.", ASK],
+    notes: ["In sola lettura: chiede a Windows se i suoi file e il disco di sistema risultano a posto, senza cambiare nulla.", "Servono i diritti di amministratore: senza, Cobalto lo dice e non fa nulla.", ASK],
   },
   tidy: {
     title: "Fai spazio",
@@ -206,7 +210,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Programmi pesanti", text: "I programmi che occupano più spazio. Windows non dice quanto li usi, quindi Cobalto non dice quali siano inutili. «Apri App e funzionalità» ti porta a Windows per disinstallare." },
       { label: "Pesi nascosti", text: "Windows.old e il file di ibernazione: se ci sono, ne dice il peso e come liberarli. Cobalto non li tocca." },
     ],
-    notes: [ASK],
+    notes: ["Cobalto cerca solo nelle tue cartelle personali e non cancella nulla da solo.", ASK],
   },
   drivers: {
     title: "Driver & Windows",
@@ -215,6 +219,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Fonti ufficiali", text: "Link ai siti dei produttori. Da qui Cobalto non scarica né installa nulla." },
       { label: "Dispositivi con errori", text: "Elenca ciò che Windows segnala come non funzionante." },
     ],
+    notes: ["La ricerca contatta Microsoft solo quando premi il pulsante e non scarica nulla. Scarica i driver solo da Windows Update o dal sito del produttore del tuo PC: Cobalto apre solo domini ufficiali.", "Questa pagina è solo lettura."],
   },
   report: {
     title: "Report",
@@ -243,6 +248,7 @@ export const HELP: Record<string, HelpPage> = {
       { label: "Sensori", text: "Stato delle fonti di temperatura e dei sensori avanzati." },
       { label: "Privacy e trasparenza", text: "Registro di tutto ciò che Cobalto esegue e rapporto di diagnostica copiabile, senza nome utente né nome del PC. Cobalto non invia nulla in rete da solo." },
     ],
+    notes: ["Ogni PC ha un nome e un identificativo propri. Cobalto non usa un server: per vedere un altro PC esporti un pacchetto da quel computer e lo importi qui (sola lettura, firmato con un'impronta per rilevare modifiche).", "Il rapporto per l'assistenza contiene versione, sistema, stato delle scansioni ed errori recenti; nome utente e nome del PC vengono oscurati. Non viene inviato da nessuna parte."],
   },
   default: {
     title: "Cobalto",

@@ -102,7 +102,7 @@ export function DeepClean() {
   return (
     <>
       <Notice kind="info" fold title="Come funziona">Cobalto elenca solo cartelle che conosce e misura lo spazio reale. Sono preselezionate soltanto le voci sicure; le altre le scegli tu, leggendo l'avvertenza. Non elimina documenti, immagini, download, password, cookie né salvataggi dei giochi.</Notice>
-      <Card title="Pulizia profonda di Windows" subtitle="File temporanei, rapporti di errore, cache di Windows Update e dei browser, cache delle schede video e dei launcher." actions={<Btn onClick={scan.reload} busy={scan.loading}>Ricalcola</Btn>}>
+      <Card title="Pulizia profonda di Windows" subtitle="Temporanei, rapporti di errore e cache." actions={<Btn onClick={scan.reload} busy={scan.loading}>Ricalcola</Btn>}>
         {scan.error && !scan.data ? <ErrorBox error={scan.error} onRetry={scan.reload} /> : !scan.data ? <Loading label="Misuro lo spazio recuperabile (può richiedere qualche secondo)…" /> : entries.length === 0 ? <Empty title="Nulla da pulire">{info?.is_windows ? "Non ho trovato cartelle da pulire." : "La pulizia di Windows è disponibile solo su Windows."}</Empty> : (
           <Checklist entries={entries} isAdmin={scan.data.is_admin} canRestore run={(ids, restore) => call<CleanRun>("clean_run", { ids, confirmed: true, restore_point: restore })} onDone={scan.reload} />
         )}
@@ -128,7 +128,7 @@ export function GameCleanFor({ game }: { game: CleanGame }) {
     void analyze();
   }, [game.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Card title={`Pulizia di ${game.name}`} subtitle="Solo log, rapporti di crash e cache. Il gioco deve essere chiuso.">
+    <Card title={`Pulizia di ${game.name}`} subtitle="Log, crash e cache. Chiudi prima il gioco.">
       <Notice kind="info" fold title="Cosa non viene mai toccato">Salvataggi, configurazioni, mod, profili, screenshot e file del gioco. Cobalto cerca nella cartella del gioco solo log, rapporti di crash e cache e, per Steam, gli shader di quel gioco.</Notice>
       {err ? <ErrorBox error={err} onRetry={analyze} /> : !res ? <Loading label="Analizzo la cartella del gioco…" /> : (
         <Checklist entries={res.entries} isAdmin={false} canRestore={false} blocked={res.running ? `${game.name} risulta aperto (${res.running}). Chiudilo e ricalcola.` : null}

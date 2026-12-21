@@ -4,6 +4,7 @@ import { call } from "../lib/api";
 import { ago, dateTime } from "../lib/format";
 import { useApp, useAction, useCall } from "../lib/store";
 import type { IntegrityOp, IntegrityState } from "../lib/types";
+import { PAGE_SUB } from "../lib/copy";
 
 const KIND = { ok: "ok", problem: "warn", unknown: "info", need_admin: "na", error: "na" } as const;
 const LABEL = { ok: "A posto", problem: "Da guardare", unknown: "Da leggere", need_admin: "Serve admin", error: "Non concluso" } as const;
@@ -94,7 +95,7 @@ export default function Integrity() {
   const pairs: [string, string | undefined][] = [["image_check", undefined], ["image_scan", "image_repair"], ["sfc", "sfc_repair"], ["disk", undefined]];
   return (
     <div className="page">
-      <PageHeader title="Controlli di Windows" subtitle="Chiede a Windows se i suoi file e il disco di sistema risultano a posto. In sola lettura: non cambia nulla." />
+      <PageHeader title="Controlli di Windows" subtitle={PAGE_SUB.integrity} />
       {!d.available && <Notice kind="info" title="Disponibile solo su Windows">Questi controlli usano strumenti di Windows e qui non si possono eseguire.</Notice>}
       {d.available && !d.is_admin && (
         <Notice kind="warn" title="Serve l'avvio come amministratore">

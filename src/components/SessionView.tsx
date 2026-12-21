@@ -40,7 +40,7 @@ export function SessionView({ s, d }: { s: GameSession; d: Diagnosis | null }) {
         <Card title="Frame time" hint="frametime">
           {m.fps_available ? <LineChart times={t} yFmt={(v) => `${Math.round(v)} ms`} series={[{ name: "medio", color: "var(--accent-2)", values: s.series.map((p) => p.ft_avg), fmt: (v) => `${num(v, 1)} ms` }, { name: "massimo", color: "var(--warn)", values: s.series.map((p) => p.ft_max), fmt: (v) => `${num(v, 1)} ms` }]} /> : <div className="chart-empty" style={{ height: 170 }}>Non disponibile senza PresentMon.</div>}
         </Card>
-        <Card title="Carico di CPU e GPU" subtitle="Il core più carico spiega i limiti della CPU anche quando la media è bassa" hint="bottleneck">
+        <Card title="Carico di CPU e GPU" subtitle="Il core più carico spiega i limiti." hint="bottleneck">
           <LineChart times={t} yMax={100} yFmt={(v) => `${Math.round(v)}%`} series={[
             { name: "CPU media", color: "var(--accent)", values: s.series.map((p) => p.cpu), fmt: (v) => pct(v, 0) },
             { name: "Core più carico", color: "var(--warn)", values: s.series.map((p) => p.cpu_core_max), fmt: (v) => pct(v, 0) },
@@ -73,7 +73,7 @@ export function DiagnosisView({ d }: { d: Diagnosis }) {
   const order = { supported: 0, unknown: 1, not_supported: 2 } as const;
   const hs = [...d.hypotheses].sort((a, b) => order[a.status] - order[b.status]);
   return (
-    <Card title="Diagnosi" subtitle="Ogni ipotesi è valutata solo con le misure della sessione. Nessuna causa viene attribuita senza prove." hint="bottleneck">
+    <Card title="Diagnosi" subtitle="Solo cause con prove dalla sessione." hint="bottleneck">
       <Notice kind={d.hypotheses.some((h) => h.status === "supported") ? "warn" : "info"} title="Sintesi">{d.verdict}</Notice>
       <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
         {hs.map((h) => (
@@ -99,7 +99,7 @@ export function CompareView({ a, b }: { a: GameSession; b: GameSession }) {
   const ft = alignBySecond(a.series.map((p) => ({ t: p.t, v: p.ft_max })), b.series.map((p) => ({ t: p.t, v: p.ft_max })));
   return (
     <div style={{ display: "grid", gap: 14 }}>
-      <Card title="Confronto tra sessioni" subtitle="A = la prima (di solito «prima della modifica»), B = la seconda. Si confrontano solo misure presenti in entrambe.">
+      <Card title="Confronto tra sessioni" subtitle="A = prima, B = dopo. Solo misure comuni.">
         {!sameGame && <Notice kind="warn" title="Sono giochi diversi">«{a.game}» e «{b.game}» non sono lo stesso programma: il confronto dice poco. Serve a verificare una modifica sullo stesso gioco.</Notice>}
         <Notice kind={head.kind === "na" ? "info" : head.kind} title="In breve">{head.text}</Notice>
         <div className="scroll-x" style={{ marginTop: 10 }}>

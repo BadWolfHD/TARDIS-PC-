@@ -122,7 +122,7 @@ function Devices() {
   };
   return (
     <>
-      <Card title="I tuoi PC" subtitle="Ogni PC ha un nome e un identificativo propri. Cobalto non usa un server: per vedere un altro PC esporti un pacchetto da quel computer e lo importi qui (sola lettura, firmato con un'impronta per rilevare modifiche).">
+      <Card title="I tuoi PC" subtitle="Per vedere un altro PC: esporta e importa.">
         <table className="t"><thead><tr><th>Nome</th><th>Tipo</th><th>Ultima analisi</th><th className="num">Salute</th><th /></tr></thead>
           <tbody>{devices.map((d) => <tr key={d.id}><td><strong>{d.name}</strong><div className="faint sm mono" title="Identificativo univoco">{d.id.slice(0, 8)}…</div></td><td>{d.is_local ? <Badge kind="ok">questo PC</Badge> : <Badge kind="info">importato</Badge>}</td><td>{d.is_local ? ago(d.last_check_ms) : `importato ${ago(d.imported_ms)}`}</td><td className="num">{d.last_health ?? <Na />}</td>
             <td className="num"><div className="row" style={{ justifyContent: "flex-end" }}>{d.id !== deviceId && <Btn small onClick={() => setDeviceId(d.id)}>Seleziona</Btn>}<Btn small busy={busy === `exp${d.id}`} onClick={() => run(`exp${d.id}`, () => call<{ path: string }>("device_export", { id: d.id }), (r) => `Pacchetto salvato: ${r.path}`)}>Esporta</Btn>{!d.is_local && <Btn small variant="danger" onClick={() => run("del", async () => { await call("device_delete", { id: d.id }); await refreshDevices(); }, "PC rimosso dall'elenco.")}>Rimuovi</Btn>}</div></td></tr>)}</tbody></table>
@@ -159,7 +159,7 @@ function Sensors() {
   const p = s.data.cpu_profile;
   return (
     <div className="grid g2">
-      <Card title="Origine delle misure" subtitle="Più fonti sono attive, più misure sono disponibili e affidabili.">
+      <Card title="Origine delle misure" subtitle="Più fonti, più misure affidabili.">
         <Kv k="Contatori di Windows">{s.data.status.probe_running ? <Badge kind="ok">attivi</Badge> : <Badge kind="na">non attivi</Badge>}</Kv>
         <Kv k="Driver NVIDIA">{s.data.status.nvidia_smi ? <Badge kind="ok">disponibile</Badge> : <Badge kind="na">non trovato</Badge>}</Kv>
         <Kv k="LibreHardwareMonitor">{s.data.status.lhm_wmi ? <Badge kind="ok">{s.data.status.lhm_wmi}</Badge> : <Badge kind="na">non in esecuzione</Badge>}</Kv>

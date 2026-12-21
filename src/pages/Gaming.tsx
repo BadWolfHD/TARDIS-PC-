@@ -5,6 +5,7 @@ import { call } from "../lib/api";
 import { bytes, dateTime, duration, num, pct, mb } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { Diagnosis, Game, GameSession, ProcInfo, RecorderStatus, Requirements } from "../lib/types";
+import { PAGE_SUB } from "../lib/copy";
 
 interface SessionRow { id: string; game: string; process: string; label: string; started_ms: number; ended_ms: number; summary: GameSession["summary"] }
 const NOISY = new Set(["overlay", "peripheral", "sync", "communication", "launcher"]);
@@ -50,7 +51,7 @@ export default function Gaming() {
 
   return (
     <div className="page">
-      <PageHeader title="Prestazioni di gioco" subtitle="Misura gli FPS reali durante una partita e trova cosa la rallenta." actions={<a className="btn ghost" href="#/games" title="Impostazioni, NVIDIA e pulizia di ogni gioco">I miei giochi</a>} />
+      <PageHeader title="Prestazioni di gioco" subtitle={PAGE_SUB.gaming} actions={<a className="btn ghost" href="#/games" title="Impostazioni, NVIDIA e pulizia di ogni gioco">I miei giochi</a>} />
       {info && !info.presentmon.available && (
         <Notice kind="warn" title="PresentMon non incluso: niente FPS">
           {info.presentmon.note} Le sessioni registreranno comunque carico, temperature e memoria, ma gli FPS e il frame time non saranno misurati. <Hint id="presentmon" />{" "}
@@ -58,7 +59,7 @@ export default function Gaming() {
         </Notice>
       )}
 
-      <Card title={st?.active ? "Registrazione in corso" : "Registra una sessione di gioco"} subtitle="Misura mentre giochi e produce un rapporto con grafici e diagnosi.">
+      <Card title={st?.active ? "Registrazione in corso" : "Registra una sessione di gioco"} subtitle="Misura mentre giochi: grafici e diagnosi.">
         {st?.active ? (
           <div style={{ display: "grid", gap: 12 }}>
             <div className="grid g4">
@@ -83,7 +84,7 @@ export default function Gaming() {
       </Card>
 
       <div className="grid g2">
-        <Card title="Giochi rilevati" subtitle="Cercati in Steam, Epic Games e Riot. GOG non è ancora supportato." flush>
+        <Card title="Giochi rilevati" subtitle="Da Steam, Epic Games e Riot." flush>
           {games.error && !games.data ? <div className="card-body"><ErrorBox error={games.error} onRetry={games.reload} /></div> : !games.data ? <div className="card-body"><Loading /></div> : games.data.length === 0 ? <div className="card-body"><Empty title="Nessun gioco rilevato">Nessuna libreria Steam, Epic o Riot trovata. Puoi comunque registrare una sessione scrivendo a mano il nome del programma.</Empty></div> : (
             <div className="scroll-x"><table className="t"><thead><tr><th>Gioco</th><th>Launcher</th><th className="num">Dimensione</th><th /></tr></thead>
               <tbody>{games.data.map((g) => (
@@ -94,7 +95,7 @@ export default function Gaming() {
                   </div></td></tr>))}</tbody></table></div>
           )}
         </Card>
-        <Card title="Programmi che possono interferire" subtitle="Sovrapposizioni a schermo (overlay), registratori, launcher, chat, sincronizzazioni e software periferiche in esecuzione ora." hint="gamedvr">
+        <Card title="Programmi che possono interferire" subtitle="Overlay, registratori, launcher e chat attivi ora." hint="gamedvr">
           {!procs.data ? <Loading /> : noisy.length === 0 ? <p className="dim">Nessun programma di questo tipo in esecuzione.</p> : (
             <table className="t"><thead><tr><th>Programma</th><th>Categoria</th><th className="num">CPU</th><th className="num">RAM</th></tr></thead>
               <tbody>{noisy.map((p) => <tr key={p.name}><td title={p.note}><strong>{p.name}</strong></td><td><Badge kind="info">{PROC_CLASS[p.class] ?? p.class}</Badge></td><td className="num">{pct(p.cpu_pct, 0)}</td><td className="num">{mb(p.mem_mb)}</td></tr>)}</tbody></table>

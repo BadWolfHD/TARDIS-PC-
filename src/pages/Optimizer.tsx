@@ -7,6 +7,7 @@ import { call } from "../lib/api";
 import { bytes, dateTime } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { ActionInfo, AppEntry, BackupRecord, OptHistoryRow, ScanOutput, ServiceInfo, StartupEntry, StartupSigs } from "../lib/types";
+import { PAGE_SUB } from "../lib/copy";
 
 type Tab = "actions" | "startup" | "services" | "apps" | "history";
 
@@ -17,7 +18,7 @@ export default function Optimizer() {
   const acts = scan.data?.actions ?? [];
   return (
     <div className="page">
-      <PageHeader title="Ottimizzazione" subtitle="Ogni intervento si può annullare e parte solo con la tua conferma." actions={<Btn onClick={scan.reload} busy={scan.loading}>Ricontrolla</Btn>} />
+      <PageHeader title="Ottimizzazione" subtitle={PAGE_SUB.optimizer} actions={<Btn onClick={scan.reload} busy={scan.loading}>Ricontrolla</Btn>} />
       <Notice kind="info" fold title="Cosa non fa questa sezione">Non promette guadagni di FPS, non disattiva servizi di Windows in blocco, non modifica il registro senza motivo, non cancella file personali, non chiude processi di sistema o di sicurezza. <Hint id="tiers" /></Notice>
       {info && !info.is_windows && <Notice kind="warn" title="Interventi non disponibili">Le ottimizzazioni agiscono solo su Windows.</Notice>}
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "actions", label: "Interventi" }, { id: "startup", label: "Avvio automatico" }, { id: "services", label: "Servizi" }, { id: "apps", label: "Programmi installati" }, { id: "history", label: "Cronologia e ripristino" }]} />
@@ -56,7 +57,7 @@ function Startup({ actions, onDone }: { actions: ActionInfo[]; onDone: () => voi
   const sigOf = (exe: string) => sigs.data?.items.find((x) => x.path.toLowerCase() === exe.toLowerCase());
   const checked = sigs.data?.checked_ms != null;
   return (
-    <Card title="Programmi che partono con Windows" hint="startup" subtitle="Disattivare una voce NON la elimina: puoi riattivarla dalla Cronologia. Le voci di sistema, sicurezza e driver non sono mai proponibili."
+    <Card title="Programmi che partono con Windows" hint="startup" subtitle="Disattivare non elimina: si riattiva dalla Cronologia."
       actions={<Btn small busy={busy === "sig"} onClick={() => setAskSig(true)} title="Controlla se i programmi all'avvio hanno una firma digitale">{checked ? "Ricontrolla le firme" : "Controlla le firme"}</Btn>} flush>
       {checked && <div style={{ padding: "0 16px 8px" }}><p className="faint sm">Firme controllate il {dateTime(sigs.data!.checked_ms)}. «Non firmato» non vuol dire pericoloso: molti programmi piccoli e legittimi non sono firmati. Vuol solo dire che Windows non può dirti chi li ha fatti.</p></div>}
       <div className="scroll-x"><table className="t"><thead><tr><th>Programma</th><th>Tipo</th><th>Stato</th><th>Editore</th><th /></tr></thead>
@@ -94,7 +95,7 @@ function Services({ actions, onDone }: { actions: ActionInfo[]; onDone: () => vo
   const third = list.data.filter((s) => s.third_party);
   return (
     <>
-      <Notice kind="warn" title="Prudenza con i servizi" >I servizi di Windows non vengono mai toccati. Qui compaiono solo servizi di terze parti avviati automaticamente, e l'unico intervento possibile è portarli da «automatico» a «manuale» (si ripristina dalla Cronologia). Richiede amministratore. <Hint id="services" /></Notice>
+      <Notice kind="warn" title="Prudenza con i servizi" >Mai i servizi di Windows: solo quelli di altri programmi, da «automatico» a «manuale», annullabile. <Hint id="services" /></Notice>
       <Card title={`Servizi di terze parti (${third.length})`} flush>
         <div className="scroll-x"><table className="t"><thead><tr><th>Servizio</th><th>Stato</th><th>Avvio</th><th /></tr></thead>
           <tbody>{third.map((s) => {
@@ -116,7 +117,7 @@ function Apps() {
   if (!list.data) return <Loading />;
   const sorted = [...list.data].sort((a, b) => (b.size_kb ?? -1) - (a.size_kb ?? -1));
   return (
-    <Card title={`Programmi installati (${sorted.length})`} subtitle="Elenco in sola lettura, per i più pesanti. Per disinstallare usa «App installate» di Windows: Cobalto non rimuove programmi." flush>
+    <Card title={`Programmi installati (${sorted.length})`} subtitle="Solo elenco: si disinstalla da «App installate»." flush>
       <div className="scroll-x"><table className="t"><thead><tr><th>Nome</th><th>Editore</th><th>Versione</th><th className="num">Dimensione</th></tr></thead>
         <tbody>{sorted.slice(0, 200).map((a, i) => <tr key={i}><td>{a.name}</td><td className="sm">{a.publisher || <Na />}</td><td className="sm">{a.version || <Na />}</td><td className="num">{a.size_kb != null ? bytes(a.size_kb * 1024) : <Na />}</td></tr>)}</tbody></table></div>
     </Card>

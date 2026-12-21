@@ -85,7 +85,7 @@ export function FilesCard({ p, onDone }: { p: TunePlan; onDone: () => void }) {
 
 export function ManualCard({ p }: { p: TunePlan }) {
   return (
-    <Card title="Valori da impostare a mano" subtitle="Per le voci che Cobalto non scrive (o per giochi di cui non riconosce i file): sono gli stessi valori del calcolo.">
+    <Card title="Valori da impostare a mano" subtitle="Gli stessi valori, da mettere a mano.">
       <details open={p.plan.files.length === 0}>
         <summary>{p.plan.files.length === 0 ? "Scheda dei valori" : "Mostra la scheda dei valori"}</summary>
         <table className="t" style={{ marginTop: 8 }}><thead><tr><th>Impostazione</th><th>Valore</th><th>Perché</th></tr></thead>
@@ -119,7 +119,7 @@ export function GpuPrefCard({ p, onDone }: { p: TunePlan; onDone: () => void }) 
     }, "Preferenza impostata e verificata.");
   if (!gp.eligible) return <Card title="Scheda video di Windows"><p className="dim sm" style={{ margin: 0 }}>{gp.reason}</p></Card>;
   return (
-    <Card title="Scheda video di Windows · alte prestazioni" subtitle="Dice a Windows di usare la scheda più potente per questo gioco (utile nei portatili con due schede).">
+    <Card title="Scheda video di Windows · alte prestazioni" subtitle="La scheda più potente, per i portatili.">
       <table className="t"><thead><tr><th /><th>Programma</th><th>Ora</th></tr></thead>
         <tbody>{gp.items.map((i) => (
           <tr key={i.path}><td><input type="checkbox" checked={sel.has(i.path)} onChange={() => setSel((s) => { const n = new Set(s); if (n.has(i.path)) n.delete(i.path); else n.add(i.path); return n; })} aria-label={`Alte prestazioni per ${i.rel}`} /></td><td className="mono sm">{i.rel}</td><td>{PREF(i.current)}</td></tr>
@@ -149,7 +149,7 @@ export function HistoryCard({ p, onDone }: { p: TunePlan; onDone: () => void }) 
       return r;
     }, (r) => r.message ?? "Stato precedente ripristinato.");
   return (
-    <Card title="Annulla le modifiche" subtitle="Ogni modifica di Cobalto a questo gioco ha un backup: da qui riporti tutto com'era.">
+    <Card title="Annulla le modifiche" subtitle="Ogni modifica ha un backup: torna com'era.">
       <div style={{ display: "grid", gap: 6 }}>
         {p.history.map((h) => (
           <div key={h.id} className="row" style={{ gap: 10 }}>

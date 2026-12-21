@@ -3,6 +3,7 @@ import { Btn, Card, Empty, Notice, PageHeader } from "../components/ui";
 import { LEARN, learnEntry, learnSearch } from "../learn/content";
 import { useApp, useCall, useLive } from "../lib/store";
 import type { InventoryResponse } from "../lib/types";
+import { PAGE_SUB } from "../lib/copy";
 
 export default function Learn({ param }: { param: string }) {
   const { hints, setHints, deviceId, isLocal } = useApp();
@@ -15,7 +16,7 @@ export default function Learn({ param }: { param: string }) {
   const ctx = sel.ctx?.({ inv: inv.data?.inventory ?? null, live: isLocal ? live : null });
   return (
     <div className="page">
-      <PageHeader title="Spiegazioni" subtitle="Cosa significa ogni valore, in parole semplici." actions={<label className="switch"><input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /><span>Mostra i suggerimenti «?» nell'app</span></label>} />
+      <PageHeader title="Spiegazioni" subtitle={PAGE_SUB.learn} actions={<label className="switch"><input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /><span>Mostra i suggerimenti «?» nell'app</span></label>} />
       <div className="learn-grid">
         <Card flush>
           <div className="card-body" style={{ paddingBottom: 6 }}><input type="search" placeholder="Cerca (es. temperatura, FPS, SMART)" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: "100%" }} /></div>

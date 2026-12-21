@@ -306,3 +306,10 @@ Solo interfaccia: nessuna modifica al nucleo Rust, ai comandi, ai dati o alle fu
 - «Più tardi» chiude senza controllare: la Home resta su «Ciao! Controllo il tuo PC?». Rivisto da Impostazioni dopo un controllo salta domanda e controllo e mostra il voto di adesso. Esc chiude sempre.
 - I passi del controllo stanno in un solo posto (`src/lib/scanPlan.ts`, con test) usato da Home e tutorial; a controllo finito il tutorial avvisa la Home, che rilegge i dati da sola.
 - Verifica: typecheck, 91 test, build; percorso intero in Chromium col nucleo reale (animazioni vivaci e calme; 1440, 900 e 600 px), anche col tutorial aperto sopra la Home; nessun errore in console.
+
+### Testi più corti (21-12-2026, fase 4)
+
+- Sottotitoli di pagina in 8 parole al massimo, raccolti in `src/lib/copy.ts`; un test ne controlla la lunghezza, insieme alle descrizioni del menu e dei riquadri.
+- Sottotitoli delle schede e avvisi lunghi accorciati; le frasi tolte non spariscono: stanno nel pannello «?» della pagina (`help.ts`, sezione note). Le avvertenze di sicurezza (Cestino, file non toccati, chiudere il gioco, salvare prima di chiudere un programma) restano dove servono.
+- Il «?» della Home descrive la Home nuova (frase, «Sistema tutto», anelli, «Fammi vedere», «Prossima cosa», «Questo mese», «Adesso»).
+- Verifica: typecheck, 96 test, build; giro di tutte le pagine in Chromium senza errori in console.
