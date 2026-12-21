@@ -113,16 +113,22 @@ export function Tile({ href, icon, title, text, badge, off, tone = "blue", compa
   );
 }
 
-export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, footer, wide, sheet }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; /** Pannello che sale dal basso, largo quanto la pagina. */ sheet?: boolean }) {
+  const back = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const f = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // Con due finestre aperte (un dettaglio sopra «Fammi vedere») Esc chiude solo quella in cima.
+    const f = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const all = document.querySelectorAll(".modal-back");
+      if (all[all.length - 1] === back.current) onClose();
+    };
     window.addEventListener("keydown", f);
     return () => window.removeEventListener("keydown", f);
   }, [onClose]);
   // Disegnata sul <body>: le schede hanno uno sfondo sfocato che intrappola gli elementi «fixed» dei loro figli.
   return createPortal(
-    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={back} className={`modal-back ${sheet ? "sheet-back" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`modal ${wide ? "wide" : ""} ${sheet ? "sheet" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <header>
           <h3>{title}</h3>
           <button className="icon-btn" onClick={onClose} aria-label="Chiudi">

@@ -291,3 +291,11 @@ Solo interfaccia: nessuna modifica al nucleo Rust, ai comandi, ai dati o alle fu
 - Nuova pagina a riquadri «Strumenti» (`#/tools`): Ottimizzazione, Controlli di Windows, Fai spazio, Manutenzione, Report. «Il mio PC» tiene Hardware, Monitoraggio, Archiviazione, Aggiornamenti, Nel tempo. «Altro» non c'è più: `#/more` apre Strumenti.
 - Diagnosi fuori dal menu (Home, Ctrl+K, link indietro); Spiegazioni dentro Impostazioni (pulsante) e Ctrl+K; «Prestazioni di gioco» sta nei Giochi anche per Esc e la freccia indietro.
 - Progetto e piano: `docs/superpowers/specs/2026-12-21-cobalto-assistente-design.md`, `docs/superpowers/plans/2026-12-21-cobalto-assistente.md`.
+
+### Home «Cobalto ti parla» (21-12-2026, fase 2)
+
+- La Home è una scheda sola: Cobalto dice una frase (scritta una parola alla volta; subito intera con le animazioni calme), mostra al massimo tre punti da sistemare e propone un solo pulsante: «Controlla il PC», «Sistema tutto», «Mostrami il primo» o «Controlla di nuovo». Accanto, 4 anelli dai voti reali per categoria: Velocità (→ Diagnosi), Spazio (→ Archiviazione), Protezione (→ Controlli di Windows), Componenti (→ Hardware); «—» se la misura manca.
+- Sotto: «Prossima cosa» (manutenzione in scadenza, disco quasi pieno, aggiornamenti o riavvio in attesa) e «Questo mese» (spazio liberato e interventi applicati), mostrate solo se c'è qualcosa da dire; poi la striscia «Adesso» con CPU, RAM, scheda video e temperatura (→ Monitoraggio).
+- «Fammi vedere» apre un pannello dal basso con tutto quello che prima stava in Home: «Perché il PC laggia?», cosa non va e soluzioni, cosa va bene, voto per categoria, dischi e processi. Esc chiude solo il pannello più in alto.
+- Lo spazio liberato è contato dall'interfaccia sui risultati di pulizia, pulizia giochi, ottimizzazione e log di LoL (chiave `cobalto.freed`, massimo 500 voci); gli interventi del mese vengono dallo storico già esistente (`optimizer_history`), esclusa la chiusura dei processi. Nessuna modifica al nucleo.
+- Verifica: typecheck, 85 test, build; in Chromium con il nucleo reale via devbridge: primo avvio → «Controlla il PC» → frase e anelli → «Fammi vedere» → Esc → riapertura; tema scuro e chiaro, 1440 e 900 px; nessun errore in console.

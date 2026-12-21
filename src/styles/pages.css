@@ -1,7 +1,61 @@
 /* Cobalto – pagine. Solo disposizione e dettagli propri di ogni pagina: il materiale viene da components.css. */
 
-/* ───────── Home ───────── */
-.page.home { gap: var(--s-8); }
+/* ───────── Home: Cobalto ti parla ───────── */
+.page.home { gap: var(--s-6); }
+.assistant { min-height: 340px; padding: var(--s-10) var(--s-12); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-10); }
+.assistant::after { content: ""; position: absolute; right: -8%; top: -40%; width: 520px; height: 520px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255, 255, 255, .2), transparent 62%); }
+[data-anim="vivid"] .assistant::after { animation: as-drift 14s ease-in-out infinite alternate; }
+@keyframes as-drift { to { transform: translate(-80px, 60px); } }
+.as-body { position: relative; z-index: 1; min-width: 0; }
+.as-who { display: flex; align-items: center; gap: var(--s-3); font-size: 15px; font-weight: 600; color: rgba(255, 255, 255, .85); }
+.as-mark { width: 38px; height: 38px; }
+[data-anim="vivid"] .assistant:not(.k-scanning) .as-mark { animation: as-float 4s ease-in-out infinite; }
+@keyframes as-float { 50% { transform: translateY(-4px) rotate(-3deg); } }
+.as-say { margin: var(--s-4) 0 0; max-width: 18ch; min-height: 1.05em; font-size: clamp(36px, 4.4vw, 56px); line-height: 1.05; font-weight: 700; letter-spacing: -.035em; color: #fff; }
+.as-note { margin: var(--s-3) 0 0; font-size: 16px; color: rgba(255, 255, 255, .8); }
+.as-chips { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-5) 0 0; padding: 0; list-style: none; }
+.as-chips li { display: flex; align-items: center; gap: var(--s-2); max-width: 100%; padding: 7px 14px 7px 7px; border-radius: var(--r-pill); background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .2); font-size: 14.5px; font-weight: 600; color: #fff; }
+.as-chips b { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: #fff; color: #1a3290; font-size: 12.5px; }
+[data-anim="vivid"] .as-chips li { animation: rise .5s var(--ease) both; animation-delay: calc(.35s + var(--i, 0) * .12s); }
+.as-cta { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
+.pill-btn.big { padding: 15px 30px; font-size: 17px; }
+.as-rings { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(2, 112px); gap: var(--s-4) var(--s-5); }
+.as-ring { position: relative; display: grid; justify-items: center; gap: 6px; color: #fff; text-decoration: none; border-radius: 20px; padding: 6px 0; transition: transform var(--t-panel) var(--ease); }
+.as-ring:hover { transform: translateY(-3px) scale(1.04); }
+.as-ring:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.as-ring svg { width: 96px; height: 96px; }
+.as-ring circle { fill: none; stroke-width: 9; stroke-linecap: round; }
+.as-ring .track { stroke: rgba(255, 255, 255, .16); }
+.as-ring .arc { stroke: var(--rc); transition: stroke-dashoffset 1.2s var(--ease), stroke .4s; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--rc) 55%, transparent)); }
+.as-ring.empty .arc { opacity: 0; }
+.as-ring b { position: absolute; top: 38px; font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
+.as-ring.empty b { opacity: .6; }
+.as-ring span { font-size: 13px; font-weight: 600; color: rgba(255, 255, 255, .88); }
+[data-anim="vivid"] .as-ring .arc { animation: as-arc 1.3s var(--ease) .2s both; }
+@keyframes as-arc { from { stroke-dashoffset: 252; } }
+[data-anim="vivid"] .as-ring.busy svg { animation: spin 2.4s linear infinite; }
+@media (max-width: 1100px) { .assistant { grid-template-columns: minmax(0, 1fr); padding: var(--s-8); } .as-rings { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .as-rings { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.home-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: var(--s-4); }
+.home-cards .card { display: flex; align-items: center; gap: var(--s-4); padding: var(--s-5) var(--s-6); color: var(--text); text-decoration: none; transition: transform var(--t-panel) var(--ease), background var(--t-fast); }
+.home-cards .card:hover { transform: translateY(-2px); background: var(--glass-hover); }
+.home-cards strong { display: block; font-size: 17px; }
+.ahead-ic { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 14px; color: #fff; background: linear-gradient(150deg, #a78bfa, #6d28d9); box-shadow: 0 10px 22px -10px #7c3aed; }
+.ahead-ic.i-disk { background: linear-gradient(150deg, #fdba74, #ea580c); box-shadow: 0 10px 22px -10px #ea580c; }
+.ahead-ic.i-update, .ahead-ic.i-reboot { background: linear-gradient(150deg, #93c5fd, #2563eb); box-shadow: 0 10px 22px -10px #2563eb; }
+.ahead-ic svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.card.month { flex-direction: column; align-items: flex-start; gap: 2px; }
+.month-row { display: flex; flex-wrap: wrap; gap: var(--s-5); font-size: 15px; color: var(--text-dim); }
+.month-row b { font-size: 26px; letter-spacing: -.02em; color: var(--ok); margin-right: 4px; }
+
+.now-strip { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-6); padding: var(--s-3) var(--s-5); border-radius: var(--r-pill); background: var(--glass); border: 1px solid var(--glass-line); color: var(--text-dim); font-size: 14px; text-decoration: none; transition: background var(--t-fast); }
+.now-strip:hover { background: var(--glass-hover); }
+.now-strip b { color: var(--text); font-size: 15px; margin-right: 3px; font-variant-numeric: tabular-nums; }
+.now-k { font-weight: 650; color: var(--text); }
+.now-strip svg { width: 120px; height: 26px; margin-left: auto; }
+@media (max-width: 760px) { .now-strip { border-radius: var(--r-card); } .now-strip svg { display: none; } }
+.home-foot { gap: var(--s-2); }
 .status-hero { min-height: 300px; padding: var(--s-10) var(--s-12); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-8); }
 .status-hero .hero-body { z-index: 1; max-width: 620px; }
 .status-hero h1 { font-size: clamp(34px, 4.2vw, 54px); }
@@ -47,18 +101,6 @@
 .good-chip:hover { background: color-mix(in srgb, var(--ok) 16%, transparent); }
 .good-chip.more { border-color: var(--glass-line); background: var(--control); color: var(--text-dim); }
 
-.home-intro { display: grid; gap: var(--s-4); padding: var(--s-5) var(--s-6); border-radius: var(--r-card); }
-.home-intro.compact { gap: 0; padding: 14px var(--s-5); }
-.home-intro.open .intro-points { margin-top: var(--s-4); }
-.intro-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); }
-.intro-head h2 { margin: 0; font-size: var(--fs-title2); }
-.home-intro.compact .intro-head h2 { font-size: 16px; }
-.intro-head p { margin: 2px 0 0; }
-.intro-points { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
-.intro-points li { display: flex; gap: var(--s-3); align-items: flex-start; }
-.intro-points li > span:last-child { display: grid; gap: 2px; }
-.intro-ic { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-2); }
-@media (max-width: 900px) { .intro-points { grid-template-columns: 1fr; } }
 
 /* Firma in fondo alla Home */
 .brand-sign { display: grid; justify-items: center; gap: var(--s-2); padding: var(--s-12) 0 var(--s-6); text-align: center; }
@@ -328,7 +370,6 @@ iframe.report { width: 100%; height: 70vh; border: 1px solid var(--glass-line); 
 [data-anim="vivid"] .tidy-row.leaving { animation: slide-away .4s var(--ease) both; pointer-events: none; }
 [data-anim="vivid"] .tm-cell { animation: pop .42s var(--ease) both; animation-delay: calc(min(var(--i, 0), 14) * 28ms); }
 [data-anim="vivid"] .hero-greet { animation: fade .9s ease .1s both; }
-[data-anim="vivid"] .home-intro { animation: rise .6s var(--ease) .15s both; }
 [data-anim="vivid"] .cmark.assemble .f-top { animation: facet-top .9s var(--ease) .05s both; }
 [data-anim="vivid"] .cmark.assemble .f-left { animation: facet-left .9s var(--ease) .22s both; }
 [data-anim="vivid"] .cmark.assemble .f-right { animation: facet-right .9s var(--ease) .38s both; }
