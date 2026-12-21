@@ -277,3 +277,10 @@ Solo interfaccia: nessuna modifica al nucleo Rust, ai comandi, ai dati o alle fu
 - Verifica: typecheck, **63 test superati**, build; schermate di tutte le pagine in tema scuro e chiaro a 1440, 1000 e 600 px; prova automatica di barra laterale (link e gruppi), ricerca, aiuto con Esc, linguette, dettagli degli interventi, frecce, tutorial: nessun errore in console. Non provato su Windows né in WebView2.
 - Rifiniture: avvisi del tema chiaro in ambra/rosso/verde/blu chiari (prima risultavano grigio-marrone); pulsante principale disattivato in grigio leggibile; stati vuoti dentro le schede più bassi; «Ctrl K» nella ricerca laterale non si allarga più; «Non disponibile» nei valori grandi senza il «·» iniziale sulla riga sotto.
 - «Prestazioni di gioco»: link in alto ed Esc tornano a «Giochi», come nella barra laterale (prima a «Diagnosi»; test aggiornato).
+
+### Primo controllo solo su richiesta (21-12-2026)
+
+- Alla prima apertura la Home non calcola né mostra voto, «Perché il PC laggia?», problemi e consigli: dice «Pronto per il primo controllo», l'anello resta vuoto («Non ancora controllato») e aspetta che la persona prema «Controlla il PC». I dati dal vivo (CPU, RAM, dischi, processi) restano visibili perché sono misure, non giudizi.
+- Dopo il primo controllo la scelta resta salvata (`cobalto.home.checked` nella memoria dell'interfaccia, come il tema): alle aperture successive la Home mostra subito il voto come prima. Vale come già fatto anche un'analisi salvata in passato, così chi aggiorna l'app non rivede la schermata iniziale.
+- Solo interfaccia: il nucleo non cambia (la chiave non passa da `settings_set`, che accetta solo un elenco fisso di impostazioni). Diagnosi e Report, se aperti a mano, calcolano come prima.
+- Verifica: typecheck, 63 test, build; percorso in Chromium con il nucleo reale via devbridge: primo avvio senza voto → «Controlla il PC» → voto → riapertura con il voto, nessun errore in console.

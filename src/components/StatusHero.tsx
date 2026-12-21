@@ -36,7 +36,7 @@ export function ScanChecklist({ steps }: { steps: ScanStep[] }) {
 }
 
 /** La grande scheda della Home: voto di salute nell'anello, titolo, pulsante «Controlla il PC» e, durante il controllo, i passi veri. */
-export function StatusHero({ score, title, sub, scanning, done, steps, actions, onRing, delta, greet, explain }: {
+export function StatusHero({ score, title, sub, scanning, done, steps, actions, onRing, delta, greet, explain, idle }: {
   score: number | null;
   title: string;
   sub?: ReactNode;
@@ -52,6 +52,8 @@ export function StatusHero({ score, title, sub, scanning, done, steps, actions, 
   greet?: string;
   /** Una frase che spiega cosa vuol dire il voto. */
   explain?: string;
+  /** Nessun controllo fatto finora: l'anello resta vuoto e dice «Non ancora controllato». */
+  idle?: boolean;
 }) {
   const r = 54;
   const c = 2 * Math.PI * r;
@@ -59,7 +61,7 @@ export function StatusHero({ score, title, sub, scanning, done, steps, actions, 
   // Quando il voto cambia dopo un controllo o un intervento, il numero scorre dal valore di prima a quello misurato.
   const shown = useTween(score);
   return (
-    <section className={`hero status-hero ${scanning ? "scanning" : ""} ${done && !scanning ? "done" : ""}`} aria-label={title}>
+    <section className={`hero status-hero ${idle ? "idle" : ""} ${scanning ? "scanning" : ""} ${done && !scanning ? "done" : ""}`} aria-label={title}>
       <HeroArt />
       <div className="hero-body">
         <div className="hero-eyebrow">{greet ? <span className="hero-greet">{greet}</span> : "Stato del PC"}</div>
@@ -68,7 +70,7 @@ export function StatusHero({ score, title, sub, scanning, done, steps, actions, 
         {explain && !scanning && <p className="hero-explain">{explain}</p>}
         {scanning ? <ScanChecklist steps={steps} /> : actions && <div className="hero-cta">{actions}</div>}
       </div>
-      <button className="status-ring" onClick={onRing} style={{ "--rc": col } as CSSProperties} aria-label={`Salute del PC: ${score ?? "non calcolabile"}. Apri i dettagli`}>
+      <button className="status-ring" onClick={onRing} disabled={!onRing} style={{ "--rc": col } as CSSProperties} aria-label={idle ? "Salute del PC: non ancora controllata" : `Salute del PC: ${score ?? "non calcolabile"}. Apri i dettagli`}>
         <span className="radar" aria-hidden />
         <svg viewBox="0 0 128 128" aria-hidden>
           <circle className="track" cx="64" cy="64" r={r} fill="none" strokeWidth="8" />
@@ -76,7 +78,7 @@ export function StatusHero({ score, title, sub, scanning, done, steps, actions, 
         </svg>
         <span className="ring-center">
           <b>{shown ?? "—"}</b>
-          <span>Salute del PC</span>
+          <span>{idle ? "Non ancora controllato" : "Salute del PC"}</span>
         </span>
         {delta != null && delta > 0 && <span className="ring-delta" role="status">+{delta}</span>}
       </button>

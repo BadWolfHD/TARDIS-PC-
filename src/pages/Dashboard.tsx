@@ -15,7 +15,7 @@ import { TuningModal } from "../components/TuningCard";
 import { ScoreRing, Sparkline } from "../components/charts";
 import { learnEntry } from "../learn/content";
 import { ago, bytes, DASH, freePct, mb, num, pct, temp } from "../lib/format";
-import { DEFAULT_DASH, errText, useAction, useApp, useCall, useLive } from "../lib/store";
+import { DEFAULT_DASH, errText, lsGet, lsSet, useAction, useApp, useCall, useLive } from "../lib/store";
 import { causeKind, CAUSE_STATUS_LABEL, VERDICT_COLOR } from "../lib/verdict";
 import { call } from "../lib/api";
 import type { Check, CleanGame, CleanScan, HealthResponse, InventoryResponse, MaintItem, ProcInfo, ScanOutput, TrendMetric, Trends, TuneItem, Verdict } from "../lib/types";
@@ -31,21 +31,28 @@ const SECTIONS: { id: string; title: string; text: string; local: boolean }[] = 
   { id: "unavail", title: "Misure non disponibili", text: "Cosa l'app non ha potuto misurare (non sono problemi).", local: false },
 ];
 
+const FIRST_CHECK_KEY = "cobalto.home.checked";
+
 export default function Dashboard() {
-  const { deviceId, isLocal, info, toast, refreshDevices, dashSections, setDashSections } = useApp();
+  const { deviceId, isLocal, info, device, toast, refreshDevices, dashSections, setDashSections } = useApp();
   const show = (id: string) => dashSections.includes(id);
   const { live, buf } = useLive();
-  const health = useCall<HealthResponse>("health_get", { device_id: deviceId }, { every: isLocal ? 15000 : undefined });
+  const settingsQ = useCall<Record<string, string>>("settings_get", {});
+  // Il primo controllo lo chiede la persona: finché non preme «Controlla il PC» la Home non calcola né mostra voto, diagnosi e consigli.
+  // Vale come già fatto anche un'analisi salvata in passato (chi aggiorna l'app non lo rivede).
+  const [checkedNow, setCheckedNow] = useState(() => lsGet(FIRST_CHECK_KEY) === "1");
+  const checked = !isLocal || checkedNow || !!device?.last_check_ms;
+  const firstRun = isLocal && !checked;
+  const health = useCall<HealthResponse>(checked ? "health_get" : null, { device_id: deviceId }, { every: isLocal ? 15000 : undefined });
   const inv = useCall<InventoryResponse>("inventory_get", { device_id: deviceId }, { every: isLocal ? 10000 : undefined });
-  const verdictQ = useCall<Verdict>(isLocal ? "verdict_get" : null, {}, { every: 30000 });
+  const verdictQ = useCall<Verdict>(isLocal && checked ? "verdict_get" : null, {}, { every: 30000 });
   const maintQ = useCall<MaintItem[]>(isLocal ? "maintenance_get" : null, {});
   const trendsQ = useCall<Trends>(isLocal ? "history_get" : null, {}, { every: 120000 });
-  const settingsQ = useCall<Record<string, string>>("settings_get", {});
   const [introGone, setIntroGone] = useState(false);
   const procs = useCall<ProcInfo[]>(isLocal && show("procs") ? "top_processes" : null, {}, { every: 4000 });
-  const scan = useCall<ScanOutput>(isLocal && show("improve") ? "optimizer_scan" : null, {});
-  const clean = useCall<CleanScan>(isLocal && show("improve") && info?.is_windows ? "clean_scan" : null, { cached: true });
-  const tune = useCall<TuneItem[]>(isLocal && show("improve") && info?.is_windows ? "tuning_scan" : null, {});
+  const scan = useCall<ScanOutput>(isLocal && checked && show("improve") ? "optimizer_scan" : null, {});
+  const clean = useCall<CleanScan>(isLocal && checked && show("improve") && info?.is_windows ? "clean_scan" : null, { cached: true });
+  const tune = useCall<TuneItem[]>(isLocal && checked && show("improve") && info?.is_windows ? "tuning_scan" : null, {});
   const { busy, run } = useAction();
   const [open, setOpen] = useState<Check | null>(null);
   const [showWhy, setShowWhy] = useState(false);
@@ -101,7 +108,7 @@ export default function Dashboard() {
 
   const gamesQ = useCall<CleanGame[]>(isLocal ? "clean_games_list" : null, {});
   const gameList = gamesQ.data ?? [];
-  const heroTitle = !report ? "Un momento…" : report.total == null ? "Servono più misure" : problems.length === 0 && possible.length === 0 ? "Il tuo PC sta bene" : "Ci sono cose da guardare";
+  const heroTitle = firstRun ? "Pronto per il primo controllo" : !report ? "Un momento…" : report.total == null ? "Servono più misure" : problems.length === 0 && possible.length === 0 ? "Il tuo PC sta bene" : "Ci sono cose da guardare";
   const scrollTodo = () => document.getElementById("shelf-todo")?.scrollIntoView({ behavior: "smooth", block: "start" });
   const goods = checks.filter((c) => c.status === "ok");
 
@@ -139,6 +146,10 @@ export default function Dashboard() {
   // Il controllo: ogni passo è una chiamata vera, e passa a «fatto» solo quando la chiamata è finita.
   const runScan = async () => {
     if (scanning || !isLocal) return;
+    if (!checked) {
+      setCheckedNow(true);
+      lsSet(FIRST_CHECK_KEY, "1");
+    }
     const win = !!info?.is_windows;
     const before = report?.total ?? null;
     let after: number | null = before;
@@ -187,6 +198,8 @@ export default function Dashboard() {
   const tips = todos.length - problems.length - possible.length + solutions.length;
   const heroSub = scanning
     ? `Passo ${Math.max(stepNow, 0) + 1} di ${steps.length}: ${steps[Math.max(stepNow, 0)]?.label ?? ""}.`
+    : firstRun
+    ? "Premi «Controlla il PC»: Cobalto legge hardware, dischi e impostazioni e ti dice cosa va e cosa no. Non cambia nulla sul PC."
     : (verdict || (health.loading ? "Sto leggendo il tuo PC…" : undefined)) && (
         <>
           {verdict || "Sto leggendo il tuo PC…"}
@@ -244,6 +257,7 @@ export default function Dashboard() {
       <StatusHero
         score={report?.total ?? null}
         title={scanning ? "Cobalto sta controllando il PC…" : heroTitle}
+        idle={firstRun && !scanning}
         sub={heroSub || undefined}
         scanning={scanning}
         done={scanDone}
@@ -292,7 +306,9 @@ export default function Dashboard() {
               {isLocal && <a className="chip" href="#/optimizer">Tutti gli interventi</a>}
             </>} />
             <Card>
-              {!report ? <Loading /> : todos.length === 0 && solutions.length === 0 ? (
+              {firstRun ? (
+                <Empty title="Ancora nessun controllo">Problemi e consigli compaiono qui dopo il primo «Controlla il PC».</Empty>
+              ) : !report ? <Loading /> : todos.length === 0 && solutions.length === 0 ? (
                 <Empty title="Non c'è niente che non vada">{report.coverage_pct < 100 ? `Alcune misure non erano disponibili (${100 - report.coverage_pct}%): non contano come problemi.` : "Nessun problema e nessun consiglio da segnalare."}</Empty>
               ) : (
                 <div className="todo-list">
