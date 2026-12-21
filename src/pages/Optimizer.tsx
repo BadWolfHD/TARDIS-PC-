@@ -21,7 +21,7 @@ export default function Optimizer() {
       <Notice kind="info" fold title="Cosa non fa questa sezione">Non promette guadagni di FPS, non disattiva servizi di Windows in blocco, non modifica il registro senza motivo, non cancella file personali, non chiude processi di sistema o di sicurezza. <Hint id="tiers" /></Notice>
       {info && !info.is_windows && <Notice kind="warn" title="Interventi non disponibili">Le ottimizzazioni agiscono solo su Windows.</Notice>}
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "actions", label: "Interventi" }, { id: "startup", label: "Avvio automatico" }, { id: "services", label: "Servizi" }, { id: "apps", label: "Programmi installati" }, { id: "history", label: "Cronologia e ripristino" }]} />
-      {tab === "actions" && <Card><RestorePointBar /></Card>}
+      {tab === "actions" && info?.is_windows && <Card><RestorePointBar /></Card>}
       {tab === "actions" && (
         scan.error && !scan.data ? <ErrorBox error={scan.error} onRetry={scan.reload} /> : !scan.data ? <Loading label="Analisi in corso: ogni voce viene riverificata sul PC…" /> : (
           <>

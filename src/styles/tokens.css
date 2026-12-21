@@ -31,6 +31,18 @@
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --mono: "SF Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
   --ease: cubic-bezier(0.22, 0.8, 0.2, 1);
+  /* Colori di categoria (icone delle sezioni): stessi nei due temi, il testo sopra è sempre bianco. */
+  --t-blue: #0a84ff;
+  --t-indigo: #5e5ce6;
+  --t-purple: #a05cf0;
+  --t-pink: #ff375f;
+  --t-red: #ff453a;
+  --t-orange: #ff8a1f;
+  --t-gold: #e8a400;
+  --t-green: #28b84c;
+  --t-teal: #17a8a0;
+  --t-cyan: #1aa3d9;
+  --t-gray: #7c7c86;
 }
 
 :root[data-theme="light"] {

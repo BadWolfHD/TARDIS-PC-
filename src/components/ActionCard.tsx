@@ -79,24 +79,29 @@ export function ActionCard({ a, onDone }: { a: ActionInfo; onDone: () => void })
   const t = TIER[a.tier] ?? TIER.B;
   const s = STATE[a.state];
 
+  // Un solo segnale per riga: il livello (colore + parola). Lo stato compare solo quando non si può applicare;
+  // le note pratiche (riavvio, amministratore, annullabile) stanno in una riga di testo, non in tante etichette.
+  const meta = [
+    a.estimated_bytes != null ? `circa ${bytes(a.estimated_bytes)} recuperabili` : null,
+    a.reversible ? "si può annullare" : null,
+    a.requires_restart ? "serve un riavvio" : null,
+    a.requires_admin ? "richiede amministratore" : null,
+  ].filter(Boolean);
+
   return (
-    <Card className="action">
-      <div className="row">
-        <span className={`tier ${a.tier}`} title={`Livello ${a.tier}: ${t.label}`}>{a.tier}</span>
-        <strong style={{ flex: 1, minWidth: 200 }}>{a.title}</strong>
-        <Badge kind={t.kind}>{t.label}</Badge>
-        <Badge kind={s.kind}>{s.label}</Badge>
-        {a.state === "applicable" && <Btn variant="primary" small onClick={start}>Applica…</Btn>}
+    <Card className={`action tier-${a.tier} ${a.state === "applicable" ? "" : "idle"}`}>
+      <div className="action-head">
+        <span className={`tier-tag ${a.tier}`} title={`Livello ${a.tier}: ${t.label}`}>{t.label}</span>
+        <strong className="action-title">{a.title}</strong>
+        {a.state === "applicable" ? <Btn variant="primary" small onClick={start}>Applica…</Btn> : <Badge kind={s.kind}>{s.label}</Badge>}
       </div>
-      <p className="dim" style={{ margin: 0 }}>{a.state === "applicable" || a.state === "info" ? a.problem : a.state_reason || a.problem}</p>
-      {a.evidence.length > 0 && <ul className="mini-list sm">{a.evidence.slice(0, 4).map((e, i) => <li key={i}>{e}</li>)}</ul>}
-      <div className="row">
-        <button className="chip" onClick={() => setOpen(!open)}>{open ? "Nascondi dettagli" : "Dettagli completi"}</button>
-        {a.estimated_bytes != null && <Badge kind="info">circa {bytes(a.estimated_bytes)} recuperabili</Badge>}
-        {a.requires_admin && <Badge kind="warn">richiede amministratore</Badge>}
-        {a.requires_restart && <Badge kind="info">serve un riavvio</Badge>}
-        <Badge kind={a.reversible ? "ok" : "warn"}>{a.reversible ? "annullabile" : "non annullabile"}</Badge>
-        {a.state_reason && a.state !== "applicable" && <span className="faint sm">{a.state_reason}</span>}
+      <p className="action-text">{a.state === "applicable" || a.state === "info" ? a.problem : a.state_reason || a.problem}</p>
+      {a.evidence.length > 0 && <ul className="mini-list sm action-evidence">{a.evidence.slice(0, 4).map((e, i) => <li key={i}>{e}</li>)}</ul>}
+      <div className="action-foot">
+        <button className="link-btn" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "Nascondi dettagli" : "Dettagli, rischi e ripristino"}</button>
+        {meta.length > 0 && <span className="faint sm">{meta.join(" · ")}</span>}
+        {!a.reversible && <span className="sm warn-text">Non si può annullare</span>}
+        {a.state === "info" && a.state_reason && <span className="faint sm">{a.state_reason}</span>}
       </div>
       {open && <Details a={a} />}
       {modals}

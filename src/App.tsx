@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, useState, type ComponentType, type LazyExoti
 import { NAV, TABS, type TabId } from "./nav";
 import { Btn, Loading, LocalOnly, Notice, PageHeader, Toasts } from "./components/ui";
 import { HelpIcon, HelpPanel, Tutorial } from "./components/Help";
+import { Palette, SearchIcon } from "./components/Palette";
 import { CobaltoMark, Wordmark } from "./components/Logo";
 import { useApp, useRoute } from "./lib/store";
 import { useTvNav } from "./lib/tvnav";
@@ -40,7 +41,24 @@ export function App() {
   const { info, infoError, devices, deviceId, setDeviceId, device, isLocal, refreshInfo, tutorialOpen } = useApp();
   const { page, param } = useRoute();
   const [helpOpen, setHelpOpen] = useState(false);
+  const [palOpen, setPalOpen] = useState(false);
   useTvNav({ page, param, onHelp: () => setHelpOpen(true) });
+  // Ricerca rapida: Ctrl+K (⌘K sul Mac) ovunque; «/» quando non si sta scrivendo in un campo.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      const typing = !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalOpen((o) => !o);
+      } else if (e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !document.querySelector('[role="dialog"]')) {
+        e.preventDefault();
+        setPalOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   // Cambiando pagina il pannello di aiuto si chiude: il testo è quello della pagina in cui è stato aperto.
   useEffect(() => setHelpOpen(false), [page, param]);
   const hub = page === "pc" || page === "more" ? page : null;
@@ -99,6 +117,11 @@ export function App() {
               {device.last_health != null && ` · salute ${device.last_health}`}
             </span>
           )}
+          <button className="search-btn" onClick={() => setPalOpen(true)} aria-label="Cerca in Cobalto (Ctrl+K)" title="Cerca una sezione o una spiegazione (Ctrl+K)">
+            <SearchIcon />
+            <span>Cerca</span>
+            <kbd>Ctrl K</kbd>
+          </button>
           <select className="devsel" aria-label="PC selezionato" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
             {devices.map((d) => (
               <option key={d.id} value={d.id}>
@@ -146,6 +169,7 @@ export function App() {
       <Toasts />
       {helpOpen && <HelpPanel page={page} param={param} onClose={() => setHelpOpen(false)} />}
       {tutorialOpen && <Tutorial />}
+      {palOpen && <Palette onClose={() => setPalOpen(false)} onHelp={() => setHelpOpen(true)} />}
     </div>
   );
 }

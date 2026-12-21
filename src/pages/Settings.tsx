@@ -34,7 +34,7 @@ function General() {
         <label className="switch" style={{ marginTop: 14 }}><input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /><span>Mostra i suggerimenti «?» accanto ai valori<br /><span className="dim sm">Spiegano in italiano cosa significa ogni misura («Spiegazioni»).</span></span></label>
       </Card>
       <Card title="Tutorial e aiuto">
-        <p className="dim" style={{ margin: "0 0 12px" }}>Il pulsante «?» in alto (o il tasto <kbd>?</kbd>) spiega la pagina in cui sei e cosa fa ogni pulsante. Si naviga anche con le frecce, Invio per aprire ed Esc per tornare indietro.</p>
+        <p className="dim" style={{ margin: "0 0 12px" }}>Il pulsante «?» in alto (o il tasto <kbd>?</kbd>) spiega la pagina in cui sei e cosa fa ogni pulsante. Con <kbd>Ctrl</kbd> <kbd>K</kbd> (o <kbd>/</kbd>) cerchi qualsiasi sezione o spiegazione. Si naviga anche con le frecce, Invio per aprire ed Esc per tornare indietro.</p>
         <Btn onClick={openTutorial}>Rivedi il tutorial</Btn>
       </Card>
       <Card title="Informazioni">

@@ -7,6 +7,9 @@ import { bytes, mhz, pct, rate, temp, watts, num, time } from "../lib/format";
 import { useAction, useApp, useCall, useLive } from "../lib/store";
 import type { Extremes, HistPoint, LiveStats, ProcInfo, SensorsStatusResp } from "../lib/types";
 
+/** Tacca dell'asse dei byte: un decimale solo quando serve (1,5 MB sì, «2,0 MB» no). */
+const byteTick = (v: number) => bytes(v, 1).replace(/[.,]0 /, " ");
+
 type Win = "300" | "900" | "3600" | "0";
 const WINS: { id: Win; label: string }[] = [{ id: "300", label: "5 min" }, { id: "900", label: "15 min" }, { id: "3600", label: "1 ora" }, { id: "0", label: "Sessione" }];
 
@@ -84,10 +87,10 @@ export default function Monitor() {
           ))}
         </Card>
         <Card title="Rete" subtitle="Dati letti dalle schede di rete">
-          <LineChart times={times} yFmt={(v) => bytes(v, 0)} series={[{ name: "In ricezione", color: "var(--accent)", values: col((p) => p.net_rx), fmt: rate }, { name: "In invio", color: "var(--accent-2)", values: col((p) => p.net_tx), fmt: rate }]} />
+          <LineChart times={times} yNice="bin" yFmt={byteTick} series={[{ name: "In ricezione", color: "var(--accent)", values: col((p) => p.net_rx), fmt: rate }, { name: "In invio", color: "var(--accent-2)", values: col((p) => p.net_tx), fmt: rate }]} />
         </Card>
         <Card title="Dischi" subtitle="Velocità di lettura e scrittura complessive">
-          <LineChart times={times} yFmt={(v) => bytes(v, 0)} series={[{ name: "Lettura", color: "var(--ok)", values: col((p) => p.disk_r), fmt: rate }, { name: "Scrittura", color: "var(--warn)", values: col((p) => p.disk_w), fmt: rate }]} />
+          <LineChart times={times} yNice="bin" yFmt={byteTick} series={[{ name: "Lettura", color: "var(--ok)", values: col((p) => p.disk_r), fmt: rate }, { name: "Scrittura", color: "var(--warn)", values: col((p) => p.disk_w), fmt: rate }]} />
         </Card>
       </div>
 
@@ -123,7 +126,7 @@ export default function Monitor() {
                 <td><strong>{p.name}</strong>{p.count > 1 && <span className="faint"> ×{p.count}</span>}{p.note && <div className="faint sm">{p.note}</div>}</td>
                 <td><Badge kind={p.class === "system" || p.class === "security" ? "info" : "na"}>{PROC_CLASS[p.class] ?? p.class}</Badge></td>
                 <td className="num">{pct(p.cpu_pct, 0)}</td><td className="num">{bytes(p.mem_mb * 1048576, 0)}</td>
-                <td className="num">{p.closable ? <Btn small variant="danger" onClick={() => setClosing(p)}>Chiudi…</Btn> : <span className="faint sm" title="Componente di sistema o di sicurezza: l'app non lo chiude mai">protetto</span>}</td>
+                <td className="num">{p.closable ? <Btn small className="row-act" onClick={() => setClosing(p)}>Chiudi…</Btn> : <span className="faint sm" title="Componente di sistema o di sicurezza: l'app non lo chiude mai">protetto</span>}</td>
               </tr>))}</tbody></table></div>
         )}
       </Card>

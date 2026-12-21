@@ -20,9 +20,8 @@ import { causeKind, CAUSE_STATUS_LABEL, VERDICT_COLOR } from "../lib/verdict";
 import { call } from "../lib/api";
 import type { Check, CleanGame, CleanScan, HealthResponse, InventoryResponse, MaintItem, ProcInfo, ScanOutput, TrendMetric, Trends, TuneItem, Verdict } from "../lib/types";
 
-const PC_TILES = ["diagnosis", "hardware", "storage", "optimizer", "updates"];
-/** «Per far durare il PC»: cura nel tempo. Ogni riquadro porta una pagina che lavora solo su misure vere. */
-const CARE_TILES = ["trends", "integrity", "tidy", "maintenance"];
+/** Riquadri compatti della Home: cosa c'è dentro, cura nel tempo e interventi. La Diagnosi si apre dalla striscia «Perché il PC laggia?». */
+const PC_TILES = ["hardware", "storage", "optimizer", "updates", "trends", "integrity", "tidy", "maintenance"];
 
 const SECTIONS: { id: string; title: string; text: string; local: boolean }[] = [
   { id: "live", title: "Prestazioni in tempo reale", text: "CPU, RAM, scheda video e temperatura con mini-grafico.", local: true },
@@ -236,7 +235,7 @@ export default function Dashboard() {
       )}
     </Card>
   );
-  const hasSide = !!(liveCards || disksCard);
+  const hasSide = !!(liveCards || disksCard || procsCard);
 
   return (
     <div className="page home">
@@ -311,8 +310,6 @@ export default function Dashboard() {
             </Card>
           </section>
 
-          {procsCard}
-
           {goods.length > 0 && (
             <section aria-label="Cosa va bene">
               <ShelfHead title="Cosa va bene" sub="Controlli misurati e a posto: toccane uno per vedere le prove." />
@@ -333,32 +330,22 @@ export default function Dashboard() {
           <div className="home-col">
             {liveCards}
             {disksCard}
+            {procsCard}
           </div>
         )}
       </div>
 
       <section aria-label="Il mio PC">
-        <ShelfHead title="Il mio PC" sub="Cosa c'è dentro, come sta e cosa si può sistemare." actions={<a className="chip" href="#/pc">Tutto</a>} />
-        <div className="tile-grid">
-          {NAV.filter((n) => PC_TILES.includes(n.id) && (isLocal || !n.localOnly)).sort((x, y) => PC_TILES.indexOf(x.id) - PC_TILES.indexOf(y.id)).map((n) => (
-            <Tile key={n.id} href={`#/${n.id}`} icon={n.icon} title={n.label} text={n.blurb} />
-          ))}
+        <ShelfHead title="Il mio PC" sub="Cosa c'è dentro, come sta nel tempo e cosa si può sistemare." actions={<a className="chip" href="#/pc">Tutto</a>} />
+        <div className="tile-grid tile-grid-4 compact">
+          {NAV.filter((n) => PC_TILES.includes(n.id) && (isLocal || !n.localOnly)).sort((x, y) => PC_TILES.indexOf(x.id) - PC_TILES.indexOf(y.id)).map((n) => {
+            const watch = n.id === "trends" ? (trendsQ.data?.metrics ?? []).filter((m: TrendMetric) => m.state === "watch").length : 0;
+            const due = n.id === "maintenance" ? (maintQ.data ?? []).filter((m) => m.state === "due").length : 0;
+            const badge = watch > 0 ? <Badge kind="warn">{watch} da guardare</Badge> : due > 0 ? <Badge kind="warn">{due} da rifare</Badge> : undefined;
+            return <Tile key={n.id} compact href={`#/${n.id}`} icon={n.icon} tone={n.tone} title={n.label} text={n.blurb} badge={badge} />;
+          })}
         </div>
       </section>
-
-      {isLocal && (
-        <section aria-label="Per far durare il PC">
-          <ShelfHead title="Per far durare il PC" sub="Cose da tenere d'occhio nel tempo e abitudini di cura. Cobalto misura quello che può e dice onestamente il resto." />
-          <div className="tile-grid tile-grid-4">
-            {NAV.filter((n) => CARE_TILES.includes(n.id)).sort((x, y) => CARE_TILES.indexOf(x.id) - CARE_TILES.indexOf(y.id)).map((n) => {
-              const watch = n.id === "trends" ? (trendsQ.data?.metrics ?? []).filter((m: TrendMetric) => m.state === "watch").length : 0;
-              const due = n.id === "maintenance" ? (maintQ.data ?? []).filter((m) => m.state === "due").length : 0;
-              const badge = watch > 0 ? <Badge kind="warn">{watch} da guardare</Badge> : due > 0 ? <Badge kind="warn">{due} da rifare</Badge> : undefined;
-              return <Tile key={n.id} href={`#/${n.id}`} icon={n.icon} title={n.label} text={n.blurb} badge={badge} />;
-            })}
-          </div>
-        </section>
-      )}
 
       {isLocal && gamesQ.data && (
         <section aria-label="I tuoi giochi">

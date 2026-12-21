@@ -52,8 +52,20 @@ export interface Series {
 }
 export interface Mark { value: number; label: string; color?: string }
 
+/** Massimo «tondo» per l'asse verticale, diviso in 4 tacche: 2,6 MB → 4 MB (tacche 1-2-3-4 MB) invece di 2,9 MB con tacche da 727 KB.
+ *  `bin` = unità binarie (byte, ×1024), come le mostra `bytes()`. */
+export function niceTop(span: number, bin = false): number {
+  if (!(span > 0) || !Number.isFinite(span)) return 1;
+  const base = bin ? 1024 : 1000;
+  const unit = bin ? Math.pow(base, Math.max(0, Math.floor(Math.log(span) / Math.log(base)))) : 1;
+  const step = span / unit / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(step)));
+  const nice = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((v) => v >= step - 1e-9) ?? 10 * mag;
+  return nice * 4 * unit;
+}
+
 /** Grafico a linee con asse tempo, griglia, linee guida opzionali e tooltip. */
-export function LineChart({ times, series, yMin = 0, yMax, height = 170, marks = [], yFmt, emptyText = "Nessun dato in questo intervallo." }: { times: number[]; series: Series[]; yMin?: number; yMax?: number; height?: number; marks?: Mark[]; yFmt?: (v: number) => string; emptyText?: string }) {
+export function LineChart({ times, series, yMin = 0, yMax, yNice = "dec", height = 170, marks = [], yFmt, emptyText = "Nessun dato in questo intervallo." }: { times: number[]; series: Series[]; yMin?: number; yMax?: number; yNice?: "dec" | "bin"; height?: number; marks?: Mark[]; yFmt?: (v: number) => string; emptyText?: string }) {
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(600);
   const [hover, setHover] = useState<number | null>(null);
@@ -67,8 +79,8 @@ export function LineChart({ times, series, yMin = 0, yMax, height = 170, marks =
   });
   const padL = 46, padR = 10, padT = 8, padB = 22;
   const all = series.flatMap((s) => s.values.filter(nz));
-  const hi = yMax ?? (all.length ? Math.max(...all, ...marks.map((m) => m.value)) * 1.1 : 1);
   const lo = yMin;
+  const hi = yMax ?? (all.length ? lo + niceTop(Math.max(...all, ...marks.map((m) => m.value)) * 1.05 - lo, yNice === "bin") : 1);
   const t0 = times[0] ?? 0;
   const t1 = times[times.length - 1] ?? 1;
   const x = (i: number) => padL + (times.length > 1 ? ((times[i] - t0) / (t1 - t0 || 1)) * (w - padL - padR) : 0);

@@ -4,6 +4,7 @@ import { learnEntry } from "../learn/content";
 import { useApp } from "../lib/store";
 import type { CheckClass, CheckStatus, Confidence, Sensor } from "../lib/types";
 import { DASH } from "../lib/format";
+import type { Tone } from "../nav";
 import { CopyReportButton } from "./DiagnosticReport";
 
 export type Kind = "ok" | "info" | "warn" | "crit" | "na" | "accent";
@@ -98,11 +99,11 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
   );
 }
 
-/** Tessera della Home: icona, titolo, una riga di spiegazione. */
-export function Tile({ href, icon, title, text, badge, off }: { href: string; icon: ReactNode; title: string; text: string; badge?: ReactNode; off?: boolean }) {
+/** Tessera della Home: icona nel colore della sezione, titolo, una riga di spiegazione e, se serve, lo stato. */
+export function Tile({ href, icon, title, text, badge, off, tone = "blue", compact }: { href: string; icon: ReactNode; title: string; text: string; badge?: ReactNode; off?: boolean; tone?: Tone; compact?: boolean }) {
   return (
-    <a className={`tile ${off ? "off" : ""}`} href={href} aria-disabled={off || undefined}>
-      <span className="tile-ic">{icon}</span>
+    <a className={`tile ${compact ? "compact" : ""} ${off ? "off" : ""}`} href={href} aria-disabled={off || undefined}>
+      <span className={`tile-ic tone-ic t-${tone}`}>{icon}</span>
       <span className="tile-t">
         <strong>{title}</strong>
         <span className="dim sm">{text}</span>
@@ -257,9 +258,10 @@ export function Bar({ value, max = 100, kind = "accent" }: { value: number | nul
   );
 }
 
-export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+export function Empty({ title, children, action, icon }: { title: string; children?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="empty">
+    <div className={`empty ${icon ? "with-ic" : ""}`}>
+      {icon && <span className="empty-ic" aria-hidden>{icon}</span>}
       <strong>{title}</strong>
       {children && <p className="dim">{children}</p>}
       {action}
