@@ -264,3 +264,14 @@ Richiesta dell'utente: «miglioriamo l'app a livello grafico e di uso». Aree sc
 - **Monitoraggio**: «Chiudi…» dei processi è neutro e diventa rosso solo sotto il puntatore; assi dei grafici con valori tondi (`niceTop` in `charts.tsx`, 3 test: 2 MB / 1,5 MB / 1 MB / 512 KB invece di 666 KB).
 - Stati vuoti con icona (Giochi senza giochi).
 - Verifica: `npm run typecheck`, **63 test dell'interfaccia superati**, `npm run build`; schermate in Chromium (tema scuro e chiaro) con il nucleo reale via devbridge su Linux, nessun errore in console. Non provato su Windows né in WebView2.
+
+### Nuova veste grafica «Cobalto in vetro» (21-12-2026)
+
+Solo interfaccia: nessuna modifica al nucleo Rust, ai comandi, ai dati o alle funzioni. Stesso framework (React + CSS scritto a mano), nessuna libreria nuova.
+
+- **Fogli di stile riorganizzati**: `app.css` (un unico file cresciuto a strati) sostituito da cinque file in ordine: `tokens.css` (colori, vetro, raggi, spaziature, caratteri, movimento, tema chiaro), `base.css` (testo, moduli, utilità, animazioni base), `shell.css` (barra laterale, barra in alto, pagina), `components.css` (schede, pulsanti, linguette, finestre, ricerca, aiuto…), `pages.css` (Home, Diagnosi e le altre pagine, tutorial).
+- **Navigazione laterale** (`components/Sidebar.tsx`) al posto della barra a pillole in alto: pannello di vetro fluttuante con Cerca (Ctrl K), Home, Diagnosi e i gruppi Giochi / Il mio PC / Altro richiudibili (la scelta resta salvata; il gruppo della pagina aperta resta sempre aperto), Impostazioni e stato dell'ultima analisi in fondo. Sotto i 1100 px diventa una colonna di sole icone.
+- **Barra in alto** ridotta a «‹ sezione superiore», nome o scelta del dispositivo (la tendina compare solo se i dispositivi sono più di uno) e aiuto «?».
+- **Materiale**: sfocatura vera (`backdrop-filter`) solo sui livelli fluttuanti (barra laterale, barra in alto, finestre, ricerca, aiuto, avvisi); le schede usano un vetro simulato (sfumatura, bordo luminoso sottile, riflesso interno) senza sfocatura, per non pesare su WebView2. Quattro raggi (28/20/12/pillola), scala tipografica unica, niente etichette in maiuscolo, una sola curva di movimento.
+- Linguette e scelte a segmenti hanno lo stesso aspetto; su finestre strette scorrono in orizzontale invece di andare a capo.
+- Verifica: typecheck, **63 test superati**, build; schermate di tutte le pagine in tema scuro e chiaro a 1440, 1000 e 600 px; prova automatica di barra laterale (link e gruppi), ricerca, aiuto con Esc, linguette, dettagli degli interventi, frecce, tutorial: nessun errore in console. Non provato su Windows né in WebView2.

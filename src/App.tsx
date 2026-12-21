@@ -1,8 +1,9 @@
 import { Suspense, lazy, useEffect, useState, type ComponentType, type LazyExoticComponent } from "react";
-import { NAV, TABS, type TabId } from "./nav";
+import { NAV, type TabId } from "./nav";
 import { Btn, Loading, LocalOnly, Notice, PageHeader, Toasts } from "./components/ui";
 import { HelpIcon, HelpPanel, Tutorial } from "./components/Help";
-import { Palette, SearchIcon } from "./components/Palette";
+import { Palette } from "./components/Palette";
+import { Sidebar } from "./components/Sidebar";
 import { CobaltoMark, Wordmark } from "./components/Logo";
 import { useApp, useRoute } from "./lib/store";
 import { useTvNav } from "./lib/tvnav";
@@ -34,8 +35,6 @@ const pages: Record<string, LazyExoticComponent<ComponentType<{ param: string }>
 
 // Dove torna la freccia «‹» in alto nelle sezioni che stanno dentro una pagina a riquadri.
 const PARENT: Partial<Record<TabId, string>> = { dashboard: "Home", diagnosis: "Diagnosi", games: "Giochi", pc: "Il mio PC", more: "Altro" };
-// «Prestazioni di gioco» sta sotto Diagnosi, che a sua volta sta nella Home: la barra in alto illumina la Home.
-const BAR_TAB: Partial<Record<TabId, TabId>> = { diagnosis: "dashboard" };
 
 export function App() {
   const { info, infoError, devices, deviceId, setDeviceId, device, isLocal, refreshInfo, tutorialOpen } = useApp();
@@ -64,7 +63,6 @@ export function App() {
   const hub = page === "pc" || page === "more" ? page : null;
   const nav = hub ? null : NAV.find((n) => n.id === page) ?? NAV[0];
   const pageId = hub ?? nav!.id;
-  const activeTab: TabId = BAR_TAB[hub ?? nav!.tab] ?? hub ?? nav!.tab;
   const Page = pages[pageId];
   const parent = nav && nav.id !== nav.tab ? PARENT[nav.tab] : undefined;
 
@@ -94,61 +92,39 @@ export function App() {
   }
   const scanning = Object.entries(info.scan_state).filter(([, v]) => v === "running").map(([k]) => k);
 
+  const status = scanning.length > 0
+    ? "Raccolta dati in corso…"
+    : device && (device.is_local ? device.last_check_ms : device.imported_ms)
+      ? `${device.is_local ? "Analisi" : "Importato"} ${ago(device.is_local ? device.last_check_ms : device.imported_ms)}${device.last_health != null ? `, salute ${device.last_health}` : ""}`
+      : undefined;
+
   return (
     <div className="app">
-      <header className="topbar">
-        <a className={`brand ${scanning.length > 0 ? "busy" : ""}`} href="#/dashboard" aria-label="Cobalto, vai alla Home">
-          <CobaltoMark mode="beat" />
-          <b>Cobalto</b>
-        </a>
-        <nav className="pills" aria-label="Sezioni">
-          {TABS.map((t) => (
-            <a key={t.id} href={`#/${t.id}`} className={t.id === activeTab ? "active" : ""} aria-current={t.id === activeTab ? "page" : undefined}>
-              {t.label}
-            </a>
-          ))}
-        </nav>
-        <div className="top-right">
-          {scanning.length > 0 && <span className="top-meta">Raccolta dati in corso…</span>}
-          {scanning.length === 0 && device && (device.is_local ? device.last_check_ms : device.imported_ms) && (
-            <span className="top-meta">
-              {device.is_local ? "Analisi " : "Importato "}
-              {ago(device.is_local ? device.last_check_ms : device.imported_ms)}
-              {device.last_health != null && ` · salute ${device.last_health}`}
-            </span>
-          )}
-          <button className="search-btn" onClick={() => setPalOpen(true)} aria-label="Cerca in Cobalto (Ctrl+K)" title="Cerca una sezione o una spiegazione (Ctrl+K)">
-            <SearchIcon />
-            <span>Cerca</span>
-            <kbd>Ctrl K</kbd>
-          </button>
-          <select className="devsel" aria-label="PC selezionato" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
-            {devices.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}
-                {d.is_local ? " (questo PC)" : " (importato)"}
-              </option>
-            ))}
-          </select>
-          <button className="round-btn" onClick={() => setHelpOpen(true)} aria-label="Come funziona questa pagina" title="Come funziona questa pagina (tasto ?)">
-            <HelpIcon />
-          </button>
-          <a className="round-btn" href="#/settings" aria-label="Impostazioni" title="Impostazioni">
-            {NAV.find((n) => n.id === "settings")!.icon}
-          </a>
-        </div>
-      </header>
+      <Sidebar page={page} busy={scanning.length > 0} isLocal={isLocal} status={status} onSearch={() => setPalOpen(true)} />
       <main className="main">
+        <div className="toolbar">
+          {parent ? <a className="crumb" href={`#/${nav!.tab}`}><span aria-hidden>‹</span> {parent}</a> : <span />}
+          <div className="toolbar-right">
+            {devices.length > 1 ? (
+              <select className="devsel" aria-label="PC selezionato" value={deviceId} onChange={(e) => setDeviceId(e.target.value)}>
+                {devices.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                    {d.is_local ? " (questo PC)" : " (importato)"}
+                  </option>
+                ))}
+              </select>
+            ) : device && <span className="devname" title="PC che stai guardando">{device.name}</span>}
+            <button className="round-btn" onClick={() => setHelpOpen(true)} aria-label="Come funziona questa pagina" title="Come funziona questa pagina (tasto ?)">
+              <HelpIcon />
+            </button>
+          </div>
+        </div>
         {!info.is_windows && (
-          <div className="page" style={{ marginBottom: 14 }}>
+          <div className="page page-note">
             <Notice kind="warn" title="Questo non è un computer Windows">
               Le misure di Windows (hardware dettagliato, driver, sicurezza, ottimizzazioni) non sono disponibili qui e l'app lo dichiara invece di mostrare valori inventati. Sono reali solo CPU, RAM, processi e volumi letti dal sistema in uso.
             </Notice>
-          </div>
-        )}
-        {parent && (
-          <div className="page" style={{ marginBottom: 6 }}>
-            <a className="crumb" href={`#/${nav!.tab}`}>‹ {parent}</a>
           </div>
         )}
         <Suspense fallback={<Loading />}>

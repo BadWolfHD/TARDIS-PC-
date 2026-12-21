@@ -142,7 +142,7 @@ function Details({ a }: { a: ActionInfo }) {
   const rows: [string, string, string?][] = [["Problema", a.problem], ["Perché", a.why], ["Cosa cambia", a.changes], ["Benefici", a.benefits], ["Rischi", a.risks], ["Come ripristinare", a.restore]];
   return (
     <div className="grid g2" style={{ gap: "10px 18px" }}>
-      {rows.map(([k, v]) => <div key={k}><b className="faint sm" style={{ textTransform: "uppercase", letterSpacing: ".05em" }}>{k}</b><div className="sm">{v}</div></div>)}
+      {rows.map(([k, v]) => <div key={k}><b className="faint sm">{k}</b><div className="sm">{v}</div></div>)}
       <div className="faint sm">Informazioni: <Hint id="tiers" /></div>
     </div>
   );
