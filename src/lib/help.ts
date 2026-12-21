@@ -88,23 +88,24 @@ export const HELP: Record<string, HelpPage> = {
   },
   pc: {
     title: "Il mio PC",
-    intro: "Tutto quello che riguarda il computer: cosa c'è dentro, come sta e cosa fare per tenerlo in forma.",
+    intro: "Com'è fatto il computer e come sta, dal vivo e nel tempo.",
     items: [
       { label: "Hardware", text: "Cosa c'è dentro il PC." },
       { label: "Monitoraggio", text: "Uso e temperature dal vivo." },
       { label: "Archiviazione", text: "Dischi e pulizia profonda di Windows." },
-      { label: "Ottimizzazione", text: "Interventi sicuri uno alla volta, ciascuno ripristinabile." },
       { label: "Aggiornamenti", text: "BIOS, driver, processore e Windows: dove sei e dove cercare." },
-      { label: "Manutenzione", text: "Promemoria per pulizia, pasta termica e copie di sicurezza." },
+      { label: "Nel tempo", text: "Temperature, dischi e batteria: come cambiano." },
     ],
   },
-  more: {
-    title: "Altro",
-    intro: "Rapporto da salvare, spiegazioni semplici e impostazioni.",
+  tools: {
+    title: "Strumenti",
+    intro: "Quello che puoi fare per tenere il PC in forma. Ogni intervento chiede la tua conferma.",
     items: [
+      { label: "Ottimizzazione", text: "Interventi sicuri uno alla volta, ciascuno ripristinabile." },
+      { label: "Fai spazio", text: "File grandi, doppioni e programmi pesanti." },
+      { label: "Manutenzione", text: "Promemoria per pulizia, pasta termica e copie di sicurezza." },
+      { label: "Controlli di Windows", text: "File di sistema e disco, in sola lettura." },
       { label: "Report", text: "Rapporto sulla salute del PC da stampare o salvare." },
-      { label: "Spiegazioni", text: "Cosa significa ogni valore, in parole semplici." },
-      { label: "Impostazioni", text: "Aspetto, privacy, punteggio, dispositivi e tutorial." },
     ],
   },
   hardware: {
@@ -246,7 +247,7 @@ export const HELP: Record<string, HelpPage> = {
   default: {
     title: "Cobalto",
     intro: "Spiega cosa succede nel PC e cosa si può fare, senza modificare nulla senza la tua conferma.",
-    items: [{ label: "Barra in alto", text: "Home, Giochi, Il mio PC e Altro. La Diagnosi si apre dalla Home, NVIDIA dai Giochi." }],
+    items: [{ label: "Menu a sinistra", text: "Home, Giochi, Il mio PC, Strumenti e, in fondo, Impostazioni. La Diagnosi si apre dalla Home, le Spiegazioni dalle Impostazioni." }],
   },
 };
 
@@ -254,6 +255,7 @@ export const HELP: Record<string, HelpPage> = {
 export function helpFor(page: string, param: string): HelpPage {
   if (page === "games" && param) return HELP.game;
   if (page === "gaming") return HELP.diagnosisGaming;
+  if (page === "more") return HELP.tools; // vecchio indirizzo di «Altro»
   return HELP[page] ?? HELP.default;
 }
 

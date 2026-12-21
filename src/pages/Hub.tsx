@@ -3,11 +3,11 @@ import { NAV, TABS } from "../nav";
 import { useApp } from "../lib/store";
 import { useNavBadges } from "../lib/navStatus";
 
-/** Pagina a riquadri di «Il mio PC» e «Altro»: ogni riquadro apre una sezione. */
-function Hub({ tab }: { tab: "pc" | "more" }) {
+/** Pagina a riquadri di «Il mio PC» e «Strumenti»: ogni riquadro apre una sezione. */
+function Hub({ tab }: { tab: "pc" | "tools" }) {
   const { isLocal } = useApp();
   const t = TABS.find((x) => x.id === tab)!;
-  const badges = useNavBadges(isLocal && tab === "pc");
+  const badges = useNavBadges(isLocal);
   const items = NAV.filter((n) => n.tab === tab && !n.hidden && (isLocal || !n.localOnly));
   return (
     <div className="page">
@@ -22,5 +22,5 @@ function Hub({ tab }: { tab: "pc" | "more" }) {
 }
 
 export const PcHub = (_: { param: string }) => <Hub tab="pc" />;
-export const MoreHub = (_: { param: string }) => <Hub tab="more" />;
+export const ToolsHub = (_: { param: string }) => <Hub tab="tools" />;
 export default PcHub;

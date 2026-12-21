@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NAV, TABS, type NavItem, type TabId } from "../nav";
+import { NAV, TABS, type NavItem, type TabId, type Tone } from "../nav";
 import { CobaltoMark } from "./Logo";
 import { SearchIcon } from "./Palette";
 
@@ -10,16 +10,18 @@ const CHEV = (
 );
 
 /** I gruppi apribili della barra laterale: la loro voce principale è la pagina di panoramica (o la sezione stessa). */
-const GROUPS: { tab: TabId; overview: string; label: string }[] = [
-  { tab: "games", overview: "games", label: "Giochi" },
-  { tab: "pc", overview: "pc", label: "Il mio PC" },
-  { tab: "more", overview: "more", label: "Altro" },
+const GROUPS: { tab: TabId; overview: string; label: string; icon: string; tone: Tone }[] = [
+  { tab: "games", overview: "games", label: "Giochi", icon: "games", tone: "purple" },
+  { tab: "pc", overview: "pc", label: "Il mio PC", icon: "hardware", tone: "teal" },
+  { tab: "tools", overview: "tools", label: "Strumenti", icon: "optimizer", tone: "cyan" },
 ];
 
-const STORE_KEY = "cobalto.side.closed";
-function readClosed(): string[] {
+// I gruppi partono chiusi: si ricordano quelli che hai aperto tu. Quello della pagina in cui sei è sempre aperto.
+const STORE_KEY = "cobalto.side.open";
+function readOpen(): string[] {
   try {
-    return JSON.parse(localStorage.getItem(STORE_KEY) ?? "[]") as string[];
+    const v = JSON.parse(localStorage.getItem(STORE_KEY) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
   } catch {
     return [];
   }
@@ -36,19 +38,18 @@ function Item({ n, active, child }: { n: NavItem; active: boolean; child?: boole
 
 /** Navigazione laterale flottante: tutte le sezioni sempre visibili, raggruppate come le pagine a riquadri. */
 export function Sidebar({ page, busy, isLocal, status, onSearch }: { page: string; busy: boolean; isLocal: boolean; status?: string; onSearch: () => void }) {
-  const [closed, setClosed] = useState<string[]>(readClosed);
+  const [opened, setOpened] = useState<string[]>(readOpen);
   useEffect(() => {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(closed));
+      localStorage.setItem(STORE_KEY, JSON.stringify(opened));
     } catch {
       /* nessuna memoria disponibile: la scelta vale solo per questa sessione */
     }
-  }, [closed]);
+  }, [opened]);
   const visible = (n: NavItem) => !n.hidden && (isLocal || !n.localOnly);
   const home = NAV.find((n) => n.id === "dashboard")!;
-  const diag = NAV.find((n) => n.id === "diagnosis")!;
   const settings = NAV.find((n) => n.id === "settings")!;
-  const activeGroup = page === "gaming" ? "games" : NAV.find((n) => n.id === page)?.tab ?? page;
+  const activeGroup = NAV.find((n) => n.id === page)?.tab ?? (page === "more" ? "tools" : page);
 
   return (
     <aside className="side" aria-label="Navigazione">
@@ -64,24 +65,24 @@ export function Sidebar({ page, busy, isLocal, status, onSearch }: { page: strin
       </button>
 
       <nav className="side-nav" aria-label="Sezioni">
-        <Item n={home} active={page === "dashboard"} />
-        {visible(diag) && <Item n={diag} active={page === "diagnosis"} />}
+        <Item n={home} active={page === "dashboard" || page === "diagnosis"} />
 
         {GROUPS.map((g) => {
-          const items = NAV.filter((n) => (n.tab === g.tab || (g.tab === "games" && n.id === "gaming")) && n.id !== g.overview && n.id !== "settings" && visible(n));
-          const open = !closed.includes(g.tab) || activeGroup === g.tab;
+          const items = NAV.filter((n) => n.tab === g.tab && n.id !== g.overview && visible(n));
+          const open = opened.includes(g.tab) || activeGroup === g.tab;
           const blurb = TABS.find((t) => t.id === g.tab)?.blurb;
           return (
             <div key={g.tab} className={`side-group ${open ? "open" : ""}`}>
               <div className="side-head">
-                <a className={`side-head-link ${page === g.overview ? "on" : ""}`} href={`#/${g.overview}`} aria-current={page === g.overview ? "page" : undefined} title={blurb}>
-                  {g.label}
+                <a className={`side-item side-head-link ${page === g.overview ? "on" : ""} ${activeGroup === g.tab && page !== g.overview ? "within" : ""}`} href={`#/${g.overview}`} aria-current={page === g.overview ? "page" : undefined} title={blurb}>
+                  <span className={`tone-ic xs t-${g.tone}`}>{NAV.find((n) => n.id === g.icon)?.icon}</span>
+                  <span className="side-label">{g.label}</span>
                 </a>
                 <button
                   className="side-toggle"
                   aria-expanded={open}
                   aria-label={open ? `Chiudi il gruppo ${g.label}` : `Apri il gruppo ${g.label}`}
-                  onClick={() => setClosed((c) => (c.includes(g.tab) ? c.filter((x) => x !== g.tab) : [...c, g.tab]))}
+                  onClick={() => setOpened((o) => (o.includes(g.tab) ? o.filter((x) => x !== g.tab) : [...o, g.tab]))}
                 >
                   {CHEV}
                 </button>
@@ -98,7 +99,7 @@ export function Sidebar({ page, busy, isLocal, status, onSearch }: { page: strin
 
       <div className="side-foot">
         {status && <p className="side-status side-label">{status}</p>}
-        <Item n={settings} active={page === "settings"} />
+        <Item n={settings} active={page === "settings" || page === "learn"} />
       </div>
     </aside>
   );

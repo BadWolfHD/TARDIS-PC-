@@ -30,11 +30,11 @@ const pages: Record<string, LazyExoticComponent<ComponentType<{ param: string }>
   learn: lazy(() => import("./pages/Learn")),
   settings: lazy(() => import("./pages/Settings")),
   pc: lazy(() => import("./pages/Hub").then((m) => ({ default: m.PcHub }))),
-  more: lazy(() => import("./pages/Hub").then((m) => ({ default: m.MoreHub }))),
+  tools: lazy(() => import("./pages/Hub").then((m) => ({ default: m.ToolsHub }))),
 };
 
 // Dove torna la freccia «‹» in alto nelle sezioni che stanno dentro una pagina a riquadri.
-const PARENT: Partial<Record<TabId, string>> = { dashboard: "Home", diagnosis: "Diagnosi", games: "Giochi", pc: "Il mio PC", more: "Altro" };
+const PARENT: Record<TabId, string> = { dashboard: "Home", games: "Giochi", pc: "Il mio PC", tools: "Strumenti", settings: "Impostazioni" };
 
 export function App() {
   const { info, infoError, devices, deviceId, setDeviceId, device, isLocal, refreshInfo, tutorialOpen } = useApp();
@@ -60,12 +60,12 @@ export function App() {
   }, []);
   // Cambiando pagina il pannello di aiuto si chiude: il testo è quello della pagina in cui è stato aperto.
   useEffect(() => setHelpOpen(false), [page, param]);
-  const hub = page === "pc" || page === "more" ? page : null;
+  // «Altro» non esiste più: i vecchi collegamenti #/more aprono Strumenti.
+  const hub = page === "pc" || page === "tools" ? page : page === "more" ? "tools" : null;
   const nav = hub ? null : NAV.find((n) => n.id === page) ?? NAV[0];
   const pageId = hub ?? nav!.id;
   const Page = pages[pageId];
-  // «Prestazioni di gioco» appartiene alla Diagnosi, ma la barra laterale la mostra fra i Giochi: il ritorno segue la barra.
-  const backTab: TabId | undefined = nav && nav.id !== nav.tab ? (nav.id === "gaming" ? "games" : nav.tab) : undefined;
+  const backTab: TabId | undefined = nav && nav.id !== nav.tab ? nav.tab : undefined;
   const parent = backTab ? PARENT[backTab] : undefined;
 
   if (!info) {

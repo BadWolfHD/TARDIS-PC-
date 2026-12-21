@@ -18,7 +18,8 @@ describe("aiuto «?»", () => {
   });
   it("le pagine a riquadri e il dettaglio gioco hanno la loro spiegazione", () => {
     expect(helpFor("pc", "").items.length).toBeGreaterThan(0);
-    expect(helpFor("more", "").items.length).toBeGreaterThan(0);
+    expect(helpFor("tools", "").items.length).toBeGreaterThan(0);
+    expect(helpFor("more", "")).toBe(helpFor("tools", ""));
     expect(helpFor("games", "abc")).toBe(HELP.game);
     expect(helpFor("games", "")).toBe(HELP.games);
     expect(helpFor("gaming", "")).toBe(HELP.diagnosisGaming);
@@ -40,7 +41,7 @@ describe("Esc = un passo indietro", () => {
   it("dal dettaglio di un gioco torna ai giochi", () => expect(backTarget("games", "x")).toBe("#/games"));
   it("da una sotto-pagina torna alla sua pagina a riquadri", () => {
     expect(backTarget("storage", "")).toBe("#/pc");
-    expect(backTarget("report", "")).toBe("#/more");
+    expect(backTarget("report", "")).toBe("#/tools");
     expect(backTarget("gaming", "")).toBe("#/games"); // nella barra laterale sta fra i Giochi
   });
   it("dalle pagine principali torna alla Home", () => {

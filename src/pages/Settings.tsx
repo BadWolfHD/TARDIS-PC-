@@ -35,7 +35,10 @@ function General() {
       </Card>
       <Card title="Tutorial e aiuto">
         <p className="dim" style={{ margin: "0 0 12px" }}>Il pulsante «?» in alto (o il tasto <kbd>?</kbd>) spiega la pagina in cui sei e cosa fa ogni pulsante. Con <kbd>Ctrl</kbd> <kbd>K</kbd> (o <kbd>/</kbd>) cerchi qualsiasi sezione o spiegazione. Si naviga anche con le frecce, Invio per aprire ed Esc per tornare indietro.</p>
-        <Btn onClick={openTutorial}>Rivedi il tutorial</Btn>
+        <div className="row">
+          <Btn onClick={openTutorial}>Rivedi il tutorial</Btn>
+          <a className="btn ghost" href="#/learn">Spiegazioni</a>
+        </div>
       </Card>
       <Card title="Informazioni">
         <Kv k="Versione">{info?.version}</Kv>

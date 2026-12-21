@@ -41,7 +41,7 @@ export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () =
     }));
     const hubs: Entry[] = [
       { id: "h:pc", label: "Il mio PC", sub: TABS.find((t) => t.id === "pc")!.blurb, group: "Sezione", keys: "tutto elenco", icon: navIcon("hardware"), tone: "teal", run: () => go("#/pc") },
-      { id: "h:more", label: "Altro", sub: TABS.find((t) => t.id === "more")!.blurb, group: "Sezione", icon: navIcon("report"), tone: "gray", run: () => go("#/more") },
+      { id: "h:tools", label: "Strumenti", sub: TABS.find((t) => t.id === "tools")!.blurb, group: "Sezione", keys: "altro attrezzi sistema pulisci", icon: navIcon("optimizer"), tone: "cyan", run: () => go("#/tools") },
     ];
     const cmds: Entry[] = [
       { id: "c:theme", label: theme === "dark" ? "Passa al tema chiaro" : "Passa al tema scuro", sub: "Cambia l'aspetto dell'app", group: "Comando", keys: "tema aspetto colori scuro chiaro dark light", icon: ICON_THEME, tone: "gray", run: () => setTheme(theme === "dark" ? "light" : "dark") },

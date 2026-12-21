@@ -284,3 +284,10 @@ Solo interfaccia: nessuna modifica al nucleo Rust, ai comandi, ai dati o alle fu
 - Dopo il primo controllo la scelta resta salvata (`cobalto.home.checked` nella memoria dell'interfaccia, come il tema): alle aperture successive la Home mostra subito il voto come prima. Vale come già fatto anche un'analisi salvata in passato, così chi aggiorna l'app non rivede la schermata iniziale.
 - Solo interfaccia: il nucleo non cambia (la chiave non passa da `settings_set`, che accetta solo un elenco fisso di impostazioni). Diagnosi e Report, se aperti a mano, calcolano come prima.
 - Verifica: typecheck, 63 test, build; percorso in Chromium con il nucleo reale via devbridge: primo avvio senza voto → «Controlla il PC» → voto → riapertura con il voto, nessun errore in console.
+
+### Menu a 5 voci (21-12-2026, fase 1 del progetto «Cobalto ti parla»)
+
+- Menu laterale: Home, Giochi, Il mio PC, Strumenti e, in fondo, Impostazioni. I gruppi partono chiusi (si ricordano quelli aperti, chiave `cobalto.side.open`); quello della pagina aperta è sempre aperto. Nella colonna a icone (sotto 1100 px) solo le 5 icone.
+- Nuova pagina a riquadri «Strumenti» (`#/tools`): Ottimizzazione, Controlli di Windows, Fai spazio, Manutenzione, Report. «Il mio PC» tiene Hardware, Monitoraggio, Archiviazione, Aggiornamenti, Nel tempo. «Altro» non c'è più: `#/more` apre Strumenti.
+- Diagnosi fuori dal menu (Home, Ctrl+K, link indietro); Spiegazioni dentro Impostazioni (pulsante) e Ctrl+K; «Prestazioni di gioco» sta nei Giochi anche per Esc e la freccia indietro.
+- Progetto e piano: `docs/superpowers/specs/2026-12-21-cobalto-assistente-design.md`, `docs/superpowers/plans/2026-12-21-cobalto-assistente.md`.
