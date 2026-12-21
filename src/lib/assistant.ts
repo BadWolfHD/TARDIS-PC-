@@ -53,3 +53,11 @@ export function nextThing(i: { maint: MaintItem[]; report: HealthReport | null; 
   if (has("sw_reboot", "info", "warning")) return { icon: "reboot", title: "Riavvia per finire gli aggiornamenti", href: "#/updates" };
   return null;
 }
+
+/** La frase del voto nel tutorial: il numero vero, o detto chiaro perché non c'è. */
+export function tutorialSay(loaded: boolean, report: HealthReport | null): string {
+  if (!loaded) return "Un attimo…";
+  if (!report) return "Il voto non è arrivato: riprova dalla Home.";
+  if (report.total == null) return "Mi servono più misure per darti un voto.";
+  return `Voto ${report.total} su 100.`;
+}

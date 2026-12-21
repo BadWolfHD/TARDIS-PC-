@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { TOUR, helpFor } from "../lib/help";
 import { call } from "../lib/api";
-import { assistantState, ringsFrom } from "../lib/assistant";
+import { ringsFrom, tutorialSay } from "../lib/assistant";
 import { motionOn } from "../lib/motion";
 import { FIRST_CHECK_KEY, runPlan, SCANNED_EVENT, scanPlanSteps, tutorialScenes, type Scene, type ScanStep, type StepId } from "../lib/scanPlan";
 import type { HealthReport, HealthResponse } from "../lib/types";
@@ -234,8 +234,7 @@ export function Tutorial() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene]);
 
-  const st = assistantState({ local: true, checked: true, scanning: false, report, todoTitles: [], bulkCount: 0 });
-  const say = !loaded ? "Un attimo…" : !report || report.total == null ? st.say : `Voto ${report.total} su 100.`;
+  const say = tutorialSay(loaded, report);
   const cur = stops[Math.min(stop, stops.length - 1)];
 
   return createPortal(

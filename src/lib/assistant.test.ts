@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assistantState, nextThing, ringsFrom } from "./assistant";
+import { assistantState, nextThing, ringsFrom, tutorialSay } from "./assistant";
 import type { Check, HealthReport, MaintItem } from "./types";
 
 const chk = (id: string, status: Check["status"]): Check => ({ id, category: "x", title: id, status, class: "real", summary: "", evidence: [], penalty: 0, learn_id: null, fix_hint: null });
@@ -67,5 +67,16 @@ describe("prossima cosa", () => {
     expect(nextThing({ maint: [], report: report(60, {}, [chk("stor_system", "critical")]), now: NOW })).toMatchObject({ title: "Disco quasi pieno", href: "#/tidy" });
     expect(nextThing({ maint: [], report: report(60, {}, [chk("sw_pending_updates", "warning")]), now: NOW })).toMatchObject({ title: "Aggiornamenti in attesa", href: "#/updates" });
     expect(nextThing({ maint: [], report: report(60, {}, [chk("sw_reboot", "info")]), now: NOW })).toMatchObject({ title: "Riavvia per finire gli aggiornamenti" });
+  });
+});
+
+describe("frase del voto nel tutorial", () => {
+  it("mentre aspetta il voto lo dice", () => expect(tutorialSay(false, null)).toBe("Un attimo…"));
+  it("col voto dice il numero vero", () => expect(tutorialSay(true, report(83))).toBe("Voto 83 su 100."));
+  it("senza voto calcolabile non inventa un numero", () => expect(tutorialSay(true, report(null))).toBe("Mi servono più misure per darti un voto."));
+  it("se il voto non è arrivato non dice di stare ancora guardando", () => {
+    const say = tutorialSay(true, null);
+    expect(say).not.toBe("Sto guardando…");
+    expect(say).toBe("Il voto non è arrivato: riprova dalla Home.");
   });
 });
