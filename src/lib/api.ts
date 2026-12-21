@@ -2,6 +2,8 @@
 // - Nell'app installata: comando Tauri `cobalto_call`.
 // - In sviluppo nel browser: ponte HTTP locale (examples/devbridge.rs), mai incluso nell'installer.
 
+import { FREED_CMDS, recordFreed } from "./savings";
+
 export class CoreError extends Error {}
 
 const BRIDGE = (import.meta.env.VITE_BRIDGE as string | undefined) ?? "http://127.0.0.1:1421";
@@ -9,6 +11,12 @@ const BRIDGE = (import.meta.env.VITE_BRIDGE as string | undefined) ?? "http://12
 export const inTauri = (): boolean => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 export async function call<T = unknown>(cmd: string, args: Record<string, unknown> = {}): Promise<T> {
+  const r = await rawCall<T>(cmd, args);
+  if (FREED_CMDS.includes(cmd)) recordFreed(cmd, r);
+  return r;
+}
+
+async function rawCall<T>(cmd: string, args: Record<string, unknown>): Promise<T> {
   if (inTauri()) {
     const { invoke } = await import("@tauri-apps/api/core");
     try {
