@@ -352,3 +352,11 @@ Solo interfaccia: nessuna modifica al nucleo Rust, ai comandi, ai dati o alle fu
 - Modalità gioco in «Prestazioni di gioco» (`src/components/GameMode.tsx`): anteprima con spuntate solo le voci suggerite e l'avvertenza accanto alle altre, piano energetico, avviso di chiusura forzata prima della conferma; mentre è attiva dice cosa ha chiuso e «Termina» mostra il messaggio del nucleo.
 - Navigazione dall'icona: evento `cobalto://navigate` ascoltato in App; `#/dashboard?scan=1` avvia il controllo una volta sola e poi l'indirizzo torna `#/dashboard`; `#/storage/clean` apre la pulizia anche a pagina già aperta.
 - Testi in funzioni pure con test: `overlay.ts`, `gamemode.ts`, `background.ts`. Verifica: typecheck, lint, 151 test; Chromium col nucleo reale e risposte di Windows simulate (il ponte di sviluppo non ha icona, avvisi né indicatore). Niente è ancora provato su Windows.
+
+### Home: riquadri con dati veri (22-12-2026)
+
+- Richiesta dell'utente: sotto il riquadro principale la Home sembrava vuota. Scelta la strada A (nota in `docs/superpowers/specs/2026-12-22-home-riquadri-design.md`).
+- `src/components/HomeTiles.tsx`: quattro riquadri cliccabili sotto il riquadro principale, visibili anche prima del primo controllo. **Il tuo PC** (scheda video, processore, RAM, sistema e da quanto è acceso → Hardware), **Dischi** (fino a 3 volumi fissi con barra, spazio libero totale → Archiviazione; segue «Personalizza»), **Giochi** (FPS medi dell'ultima partita registrata, oppure giochi trovati e negozi, oppure l'invito a registrare → Prestazioni di gioco), **Controllo settimanale** (giorno e ora e riepilogo dell'ultimo, oppure «Spento» con «Attivalo» → Icona e avvisi). Un PC importato mostra solo i primi due.
+- Logica e testi in `src/lib/homeTiles.ts` con test: nomi accorciati, scelta della scheda dedicata con più memoria, adattatore di base ignorato, soglie dei dischi uguali alla scheda esistente, nessun FPS inventato.
+- Griglia di tanti riquadri quanti sono (2 colonne sotto 1100 px, 1 sotto 640). Sopra 1600 px di finestra pagina, barra in alto e piè di pagina passano da 1180 a 1360 px.
+- Nessun comando nuovo: `inventory_get`, `games_list`, `session_list`, `auto_check_get`. Verifica: typecheck, lint, test; Chromium con risposte simulate, tema scuro e chiaro, 1920/1280/1000 px. Non provato su Windows.

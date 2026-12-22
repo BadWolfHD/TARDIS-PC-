@@ -7,6 +7,7 @@ import { greeting } from "../lib/greeting";
 import { assistantState, nextThing, ringsFrom, type NextIcon } from "../lib/assistant";
 import { doneTimeline, monthStats } from "../lib/savings";
 import { DoneTimeline } from "../components/DoneTimeline";
+import { HomeTiles } from "../components/HomeTiles";
 import { FixAllModal } from "../components/FixAll";
 import { bulkEligible } from "../lib/bulk";
 import { ApplyButton } from "../components/ActionCard";
@@ -299,6 +300,8 @@ export default function Dashboard() {
           )}
         </div>
       )}
+
+      <HomeTiles inventory={inventory} isLocal={isLocal} showDisks={show("disks")} />
 
       {nowStrip}
 

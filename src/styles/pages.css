@@ -542,3 +542,28 @@ html.overlay-mode, html.overlay-mode body, html.overlay-mode #root { background:
 .ovl-rows dd span { margin-left: 7px; font-weight: 600; color: #c9d3e8; }
 .ovl-rows .hot dd, .ovl-rows .hot dd span { color: #ffb86b; }
 .ovl-wait { margin: 6px 0 0; font-size: 12px; color: #a7b0c4; }
+
+/* ───────── Home: riquadri con dati veri ───────── */
+.tiles { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: var(--s-4); }
+@media (max-width: 1100px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .tiles { grid-template-columns: 1fr; } }
+.tile { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; padding: var(--s-5); border-radius: var(--r-card); background: var(--glass); border: 1px solid var(--glass-line); color: var(--text); text-decoration: none; transition: transform var(--t-panel) var(--ease), background var(--t-fast); }
+.tile:hover { transform: translateY(-2px); background: var(--glass-hover); }
+.tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tile-k { display: flex; align-items: center; gap: var(--s-3); font-size: 13.5px; font-weight: 600; color: var(--text-dim); }
+.tile-ic { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 11px; color: #fff; }
+.tile-ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.t-pc .tile-ic { background: linear-gradient(150deg, #5eead4, #0d9488); box-shadow: 0 10px 22px -10px #0d9488; }
+.t-disk .tile-ic { background: linear-gradient(150deg, #fdba74, #ea580c); box-shadow: 0 10px 22px -10px #ea580c; }
+.t-game .tile-ic { background: linear-gradient(150deg, #c4b5fd, #7c3aed); box-shadow: 0 10px 22px -10px #7c3aed; }
+.t-week .tile-ic { background: linear-gradient(150deg, #93c5fd, #2563eb); box-shadow: 0 10px 22px -10px #2563eb; }
+.tile-body { display: grid; gap: 3px; min-width: 0; width: 100%; }
+.tile-big { font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.tile-big small { font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--text-dim); }
+.tile-big.wait { color: var(--text-faint); }
+.tile-line { font-size: 14px; color: var(--text-dim); overflow-wrap: anywhere; }
+.tile-foot { margin-top: auto; padding-top: var(--s-2); font-size: 12.5px; color: var(--text-faint); }
+.tile-disks { display: grid; gap: var(--s-3); width: 100%; }
+.tile-disk { display: grid; gap: 6px; }
+.tile-disk .row { gap: var(--s-2); }
+.tile-cta { font-size: 13px; font-weight: 600; color: var(--accent); }

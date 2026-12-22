@@ -122,3 +122,6 @@
   .main { padding: 0 var(--s-3) 40px var(--s-3); }
   .page { gap: var(--s-8); }
 }
+
+/* Schermi grandi: un po' più di respiro alla pagina, alla barra in alto e al piè di pagina. */
+@media (min-width: 1600px) { .page, .toolbar, .app-foot { max-width: 1360px; } }
