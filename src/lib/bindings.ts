@@ -17,6 +17,25 @@ estimated_bytes: number | null, };
 export type AnalysisRow = { ts: number, health_total: number | null, report: unknown, };
 export type AppEntry = { name: string, version: string, publisher: string, install_date: string, size_kb: number | null, location: string, };
 export type ApplyOutcome = { ok: boolean, action_id: string, title: string, message: string, backup_id: string | null, freed_bytes: number | null, requires_restart: boolean, details: Array<string>, };
+export type AutoCheckConfig = { enabled: boolean, 
+/**
+ * Come `Date.getDay()`: 0 = domenica … 6 = sabato.
+ */
+weekday: number, 
+/**
+ * Ora locale, 0–23.
+ */
+hour: number, };
+export type AutoCheckInfo = { config: AutoCheckConfig, last: AutoCheckLast | null, };
+export type AutoCheckLast = { ts: number, total: number | null, 
+/**
+ * Controlli da guardare, promemoria scaduti e pulizia utile (da mezzo GB in su).
+ */
+todo: number, 
+/**
+ * `null` = non misurabile qui.
+ */
+freeable_bytes: number | null, };
 export type AvProduct = { name: string, state: number | null, };
 export type BackupRecord = { id: string, device_id: string, ts: number, action_id: string, title: string, payload: unknown, restored_ms: number | null, };
 export type Bands = { 
@@ -183,6 +202,32 @@ launcher: string, install_dir: string,
  * Eseguibili candidati (nome file) da usare per riconoscere il processo del gioco.
  */
 process_names: Array<string>, size_bytes: number | null, app_id: string | null, };
+export type GameModePlan = { current: string, target: string, };
+export type GameModePreview = { close: Array<GameModeProc>, power_plan: GameModePlan | null, 
+/**
+ * Perché il piano non si può cambiare, quando `power_plan` è `null`.
+ */
+power_plan_note: string | null, };
+export type GameModeProc = { name: string, class: string, count: number, cpu_pct: number, mem_mb: number, 
+/**
+ * Già spuntato nella proposta.
+ */
+suggested: boolean, 
+/**
+ * Cosa si perde chiudendolo: va mostrato accanto alla voce.
+ */
+warning: string | null, };
+export type GameModeStart = { 
+/**
+ * Quanti programmi sono stati chiusi (non quanti processi).
+ */
+closed: number, failed: Array<string>, power_plan_changed: boolean, 
+/**
+ * Se il cambio di piano era richiesto e non è riuscito.
+ */
+power_plan_error: string | null, started_ms: number, };
+export type GameModeStatus = { active: boolean, started_ms: number | null, closed: Array<string>, power_plan_changed: boolean, };
+export type GameModeStop = { restored_power_plan: boolean, message: string, };
 export type GameSession = { id: string, game: string, process: string, label: string, started_ms: number, ended_ms: number, summary: SessionSummary, series: Array<SeriesPoint>, };
 export type GamingSettings = { game_mode_auto: number | null, game_mode_allow: number | null, dvr_enabled: number | null, app_capture: number | null, hags: number | null, };
 export type GpuInfo = { name: string, vendor: string, driver_version: string, driver_date_ms: number | null, 

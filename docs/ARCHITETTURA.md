@@ -39,6 +39,12 @@
 - **Registro operazioni** (`oplog.rs`): oltre 5 MB `operazioni.log` diventa `operazioni.vecchio.log` (se ne tiene uno).
 - **Tipi dell'interfaccia generati dal nucleo** (`bindings.rs` → `src/lib/bindings.ts`): un test fallisce se il file non è
   aggiornato. In `src/lib/types.ts` restano a mano solo le risposte composte con `json!`.
+- **Fuori dalla finestra** (`src-tauri/src/desktop.rs`): icona vicino all'orologio, avvisi di Windows, indicatore in gioco. Cosa
+  dire e quando lo decide il nucleo (`notices.rs`, `Core::background_tick`, chiamato ogni minuto). `overlay_set`,
+  `overlay_status` e `notify_test` rispondono dal guscio; l'evento `cobalto://navigate` { hash } apre una pagina.
+- **Modalità gioco** (`gamemode.rs`): lo stato è salvato a ogni passo; se Cobalto si chiude a metà, all'avvio rimette il piano
+  di alimentazione, ma solo se è ancora quello impostato da lui.
+- **Controllo settimanale** (`autocheck.rs`): sola lettura, un tentativo per orario, mai durante una partita o un lavoro lungo.
 - **Errori dell'interfaccia** (`ErrorBoundary.tsx`): una pagina che si rompe mostra «Riprova» e lascia usabile il resto.
 - **Accesso a Windows tramite script PowerShell di sola lettura**, incorporati nel binario, eseguiti nascosti, con
   parametri passati da variabile d'ambiente (mai concatenati nel comando) e **ogni comando registrato** nel

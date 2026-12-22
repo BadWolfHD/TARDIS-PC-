@@ -4,25 +4,30 @@
 //!   privilegi (`HKCU\Environment`), e un Cobalto avviato come amministratore le erediterebbe;
 //! * creazione di una cartella che solo gli amministratori possono modificare (vedi `secure`);
 //! * chiusura di un programma insieme a tutti quelli che ha avviato (vedi `ps::exec`);
+//! * ora locale, istanza unica e nome dell'app nelle notifiche;
 //! * un messaggio a schermo quando l'app non riesce nemmeno ad aprirsi.
 
 #[cfg(windows)]
 mod imp {
+    use super::Signal;
     use std::ffi::OsString;
     use std::io;
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
     use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
     use std::path::{Path, PathBuf};
     use windows_sys::core::GUID;
-    use windows_sys::Win32::Foundation::{LocalFree, S_OK};
+    use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, LocalFree, ERROR_ALREADY_EXISTS, S_OK, WAIT_OBJECT_0};
     use windows_sys::Win32::Security::Authorization::{ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1};
     use windows_sys::Win32::Security::{PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES};
     use windows_sys::Win32::Storage::FileSystem::CreateDirectoryW;
     use windows_sys::Win32::System::Com::CoTaskMemFree;
     use windows_sys::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW, TerminateJobObject};
+    use windows_sys::Win32::System::Registry::{RegDeleteTreeW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ};
     use windows_sys::Win32::System::SystemInformation::{GetSystemDirectoryW, GetSystemWindowsDirectoryW};
+    use windows_sys::Win32::System::Threading::{CreateEventW, OpenEventW, SetEvent, WaitForMultipleObjects, EVENT_MODIFY_STATE, INFINITE};
+    use windows_sys::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_ID_INVALID, TIME_ZONE_INFORMATION};
     use windows_sys::Win32::UI::Shell::{FOLDERID_ProgramData, FOLDERID_ProgramFiles, SHGetKnownFolderPath};
-    use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW, MB_ICONERROR, MB_OK};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, MessageBoxW, ASFW_ANY, MB_ICONERROR, MB_OK};
 
     fn wide(s: &std::ffi::OsStr) -> Vec<u16> {
         s.encode_wide().chain(std::iter::once(0)).collect()
@@ -115,6 +120,95 @@ mod imp {
         }
     }
 
+    /// Minuti da aggiungere all'ora UTC per avere quella locale, adesso.
+    pub fn local_offset_min() -> i64 {
+        // SAFETY: struttura di soli numeri, riempita dalla chiamata.
+        let mut tz: TIME_ZONE_INFORMATION = unsafe { std::mem::zeroed() };
+        // SAFETY: `tz` è valida e scrivibile.
+        let extra = match unsafe { GetTimeZoneInformation(&mut tz) } {
+            TIME_ZONE_ID_INVALID => return 0,
+            2 => tz.DaylightBias, // TIME_ZONE_ID_DAYLIGHT
+            1 => tz.StandardBias, // TIME_ZONE_ID_STANDARD
+            _ => 0,
+        };
+        -i64::from(tz.Bias + extra)
+    }
+
+    /// Una sola copia per volta dello stesso eseguibile. `false` = ce n'è già una con gli stessi diritti: le è stato chiesto
+    /// di mostrarsi e questa deve uscire. La copia da amministratore invece prende il posto di quella normale.
+    pub fn single_instance(elevated: bool, on: impl Fn(Signal) + Send + 'static) -> bool {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        std::env::current_exe().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default().hash(&mut h);
+        let id = h.finish();
+        let name = |what: &str, el: bool| wide(format!("Local\\Cobalto-{id:016x}-{}-{what}", if el { "admin" } else { "utente" }).as_ref());
+        let mut events = vec![];
+        for what in ["mostra", "chiudi"] {
+            // SAFETY: nome terminato da zero, vivo per la chiamata; l'handle valido passa a `OwnedHandle`.
+            let (h, exists) = unsafe {
+                let h = CreateEventW(std::ptr::null(), 0, 0, name(what, elevated).as_ptr());
+                (h, GetLastError() == ERROR_ALREADY_EXISTS)
+            };
+            if h.is_null() {
+                return true; // senza evento si rinuncia al controllo, non all'app
+            }
+            // SAFETY: `h` è valido e di nostra proprietà.
+            let h = unsafe { OwnedHandle::from_raw_handle(h) };
+            if exists {
+                // SAFETY: handle valido. La copia già aperta può venire in primo piano perché questa, appena avviata, glielo cede.
+                unsafe {
+                    AllowSetForegroundWindow(ASFW_ANY);
+                    SetEvent(h.as_raw_handle());
+                }
+                return false;
+            }
+            events.push(h);
+        }
+        if elevated {
+            // SAFETY: nome valido; l'handle, se c'è, si chiude subito dopo l'uso.
+            unsafe {
+                let h = OpenEventW(EVENT_MODIFY_STATE, 0, name("chiudi", false).as_ptr());
+                if !h.is_null() {
+                    SetEvent(h);
+                    CloseHandle(h);
+                }
+            }
+        }
+        std::thread::spawn(move || {
+            let raw = [events[0].as_raw_handle(), events[1].as_raw_handle()];
+            loop {
+                // SAFETY: due handle validi, tenuti vivi da `events`.
+                match unsafe { WaitForMultipleObjects(2, raw.as_ptr(), 0, INFINITE) } {
+                    WAIT_OBJECT_0 => on(Signal::Show),
+                    n if n == WAIT_OBJECT_0 + 1 => on(Signal::Quit),
+                    _ => return,
+                }
+            }
+        });
+        true
+    }
+
+    fn app_id_key(id: &str) -> Vec<u16> {
+        wide(format!("Software\\Classes\\AppUserModelId\\{id}").as_ref())
+    }
+
+    /// Il nome da mostrare nelle notifiche. Windows lo cerca nel registro dell'utente, anche per un programma non installato.
+    pub fn register_app_id(id: &str, name: &str) -> io::Result<()> {
+        let v = wide(name.as_ref());
+        // SAFETY: stringhe terminate da zero, vive per la chiamata; la lunghezza è in byte.
+        let r = unsafe { RegSetKeyValueW(HKEY_CURRENT_USER, app_id_key(id).as_ptr(), wide("DisplayName".as_ref()).as_ptr(), REG_SZ, v.as_ptr().cast(), (v.len() * 2) as u32) };
+        if r == 0 {
+            Ok(())
+        } else {
+            Err(io::Error::from_raw_os_error(r as i32))
+        }
+    }
+
+    pub fn unregister_app_id(id: &str) {
+        // SAFETY: stringa terminata da zero. Cancella solo la chiave creata qui sopra.
+        unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, app_id_key(id).as_ptr()) };
+    }
+
     pub fn fatal_message(title: &str, text: &str) {
         let (t, m) = (wide(std::ffi::OsStr::new(title)), wide(std::ffi::OsStr::new(text)));
         // SAFETY: stringhe terminate da zero e vive per tutta la chiamata.
@@ -124,6 +218,7 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
+    use super::Signal;
     use std::io;
     use std::path::{Path, PathBuf};
 
@@ -164,9 +259,39 @@ mod imp {
         }
     }
 
+    pub fn local_offset_min() -> i64 {
+        #[cfg(unix)]
+        // SAFETY: `t` e `tm` sono locali e validi per tutta la chiamata.
+        unsafe {
+            let t = libc::time(std::ptr::null_mut());
+            let mut tm: libc::tm = std::mem::zeroed();
+            if !libc::localtime_r(&t, &mut tm).is_null() {
+                return tm.tm_gmtoff as i64 / 60;
+            }
+        }
+        0
+    }
+
+    pub fn single_instance(_elevated: bool, _on: impl Fn(Signal) + Send + 'static) -> bool {
+        true
+    }
+    pub fn register_app_id(_id: &str, _name: &str) -> io::Result<()> {
+        Err(io::ErrorKind::Unsupported.into())
+    }
+    pub fn unregister_app_id(_id: &str) {}
+
     pub fn fatal_message(title: &str, text: &str) {
         eprintln!("{title}: {text}");
     }
+}
+
+/// Cosa un'altra copia di Cobalto chiede a questa.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Signal {
+    /// L'utente ha riaperto Cobalto: mostra la finestra che c'è già.
+    Show,
+    /// È partita la copia da amministratore: questa le lascia il posto.
+    Quit,
 }
 
 pub use imp::*;

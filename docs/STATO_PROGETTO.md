@@ -330,3 +330,9 @@ Solo interfaccia: nessuna modifica al nucleo Rust, ai comandi, ai dati o alle fu
 - **Verifiche fatte (Linux):** 297 test del nucleo, 60 dell'interfaccia, rustfmt, Clippy ed ESLint senza avvisi; 21 pagine aperte in un browser con il nucleo reale, senza errori; nucleo e guscio Tauri controllati dal compilatore per Windows (`x86_64-pc-windows-gnu`).
 - **NON eseguito su Windows reale:** Job Object, cartella protetta e suoi permessi, messaggio di avvio fallito, apertura del client Riot senza privilegi. I test dedicati a Windows girano solo nella CI.
 - **Unione con il ramo della grafica (22-12-2026):** 125 test dell'interfaccia, ESLint e build puliti; in Chromium col nucleo reale tutorial, primo controllo, «Fammi vedere», ricerca e 21 pagine senza errori in console.
+
+### Icona, avvisi, indicatore in gioco, modalità gioco, controllo settimanale: nucleo e guscio (22-12-2026)
+- Richiesta dell'utente dalla chat della grafica («Fai tutto»); le schermate le fa quella chat. Comandi: `gamemode_preview/start/stop/status`, `auto_check_get/set`, `overlay_set/status`, `notify_test`. Impostazioni: `tray_enabled`, `close_to_tray`, `notify_enabled`, `overlay_hotkey`, `overlay_corner`.
+- Una sola copia aperta per eseguibile: riaprire Cobalto mostra quella già attiva; la copia da amministratore prende il posto di quella normale.
+- **Verifiche fatte:** 307 test del nucleo, 2 del guscio; il guscio vero avviato su Linux con schermo virtuale: indicatore acceso e spento da comando e da scorciatoia, angolo giusto, comandi di modifica rifiutati alla sua finestra, chiusura che nasconde o esce secondo la scelta.
+- **NON verificato su Windows reale:** icona e menu, notifiche e clic, trasparenza e mouse sopra un gioco, cambio di piano, istanza unica. L'indicatore non si vede nei giochi a schermo intero **esclusivo**: serve «finestra senza bordi».

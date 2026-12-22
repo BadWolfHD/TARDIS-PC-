@@ -3,6 +3,7 @@
 #![cfg_attr(test, allow(clippy::field_reassign_with_default))]
 
 pub mod app;
+pub mod autocheck;
 pub mod backup;
 pub mod battery;
 #[cfg(test)]
@@ -19,6 +20,7 @@ pub mod diagnose;
 pub mod diagnostics;
 pub mod diskverdict;
 pub mod drivers;
+pub mod gamemode;
 pub mod games;
 pub mod gametune;
 pub mod health;
@@ -31,6 +33,7 @@ pub mod lol;
 pub mod maintenance;
 pub mod model;
 pub mod monitor;
+pub mod notices;
 pub mod nvidia;
 pub mod nvtech;
 pub mod oplog;

@@ -14,6 +14,15 @@ fn typescript_types_match_the_core() {
     let cfg = Config::new().with_large_int("number");
     let mut decls = declare!(
         &cfg,
+        crate::autocheck::Config,
+        crate::autocheck::Last,
+        crate::autocheck::Info,
+        crate::gamemode::Proc,
+        crate::gamemode::PlanChange,
+        crate::gamemode::Preview,
+        crate::gamemode::Started,
+        crate::gamemode::Stopped,
+        crate::gamemode::Status,
         crate::thermal::Bands,
         crate::drivers::DriverCategory,
         crate::crashes::DumpFile,
