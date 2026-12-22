@@ -272,7 +272,7 @@ table.t td .mono { word-break: break-all; }
 
 /* ── Scheda in evidenza: vetro colorato dalla luce che c'è dietro ── */
 .hero, .game-hero {
-  --hc: #2456e8;
+  --hc: var(--hero, #2456e8);
   position: relative; overflow: hidden; overflow: clip;
   border-radius: var(--r-window); color: #fff;
   background:
@@ -424,3 +424,13 @@ table.t td .mono { word-break: break-all; }
 [data-anim="vivid"] .db-text { animation: rise .5s var(--ease) .3s both; }
 @keyframes db-pop { 0% { transform: scale(.7); } 55% { transform: scale(1.12); } 100% { transform: scale(1); } }
 @keyframes db-spark { 0% { opacity: 0; transform: rotate(calc(var(--k) * 45deg)) translateY(-26px) scale(.4); } 30% { opacity: 1; } 100% { opacity: 0; transform: rotate(calc(var(--k) * 45deg)) translateY(-54px) scale(1); } }
+
+/* Scelta del colore */
+.swatches { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: 6px; }
+.swatch { display: grid; justify-items: center; gap: 6px; padding: 8px 10px; border: 0; border-radius: 14px; background: none; color: var(--text-dim); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.swatch i { width: 34px; height: 34px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 6px 14px -6px var(--sw); transition: transform var(--t-fast) var(--ease); }
+.swatch:hover i { transform: scale(1.08); }
+.swatch[aria-checked="true"] { color: var(--text); }
+.swatch[aria-checked="true"] i { box-shadow: 0 0 0 3px var(--bg-1), 0 0 0 5px var(--sw); }
+.swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sw-cobalto { --sw: #2f6bff; } .sw-viola { --sw: #8b5cf6; } .sw-acqua { --sw: #0ea5c4; } .sw-rosa { --sw: #ec4899; }

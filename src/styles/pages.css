@@ -495,3 +495,22 @@ iframe.report { width: 100%; height: 70vh; border: 1px solid var(--glass-line); 
 [data-anim="vivid"] .tut.closing { animation: tut-close .42s var(--ease) both; }
 @keyframes tut-close { to { opacity: 0; transform: scale(1.06); } }
 @media (max-width: 900px) { .tut-orbit, .tut-comet { display: none; } .tut-sparks i { display: none; } .tut.s-scan .tut-crystal { opacity: .08; } }
+
+/* ───────── Cosa ho fatto per te ───────── */
+.home-cards button.card { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.home-cards button.card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.done-tl { display: grid; gap: var(--s-6); }
+.done-day h3 { margin: 0 0 var(--s-3); font-size: 15px; font-weight: 650; color: var(--text-dim); }
+.done-day h3::first-letter { text-transform: uppercase; }
+.done-day ol { position: relative; display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.done-day ol::before { content: ""; position: absolute; left: 19px; top: 20px; bottom: 20px; width: 2px; border-radius: 2px; background: var(--glass-line); }
+.done-it { position: relative; display: flex; align-items: center; gap: var(--s-4); padding: var(--s-2) var(--s-3) var(--s-2) 0; }
+.done-ic { position: relative; display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 50%; color: #fff; background: linear-gradient(150deg, #6ee7b7, #059669); box-shadow: 0 8px 18px -10px #059669; }
+.k-clean .done-ic { background: linear-gradient(150deg, #93c5fd, #2563eb); box-shadow: 0 8px 18px -10px #2563eb; }
+.k-restored .done-ic { background: linear-gradient(150deg, #c4b5fd, #7c3aed); box-shadow: 0 8px 18px -10px #7c3aed; }
+.k-failed .done-ic { background: linear-gradient(150deg, #fdba74, #ea580c); box-shadow: 0 8px 18px -10px #ea580c; }
+.done-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.done-txt { display: grid; flex: 1; min-width: 0; }
+.done-txt strong { font-size: 16px; }
+.done-bytes { flex: none; padding: 4px 12px; border-radius: var(--r-pill); font-size: 14px; color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); font-variant-numeric: tabular-nums; }
+[data-anim="vivid"] .done-it { animation: rise .45s var(--ease) calc(.12s + var(--i) * 60ms) both; }

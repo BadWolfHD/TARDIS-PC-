@@ -4,7 +4,9 @@ import { PawnIoHelp, PawnIoRow } from "../components/PawnIoHint";
 import { Badge, Btn, Card, Empty, ErrorBox, Kv, Loading, Na, Notice, PageHeader, Tabs } from "../components/ui";
 import { call } from "../lib/api";
 import { ago, bytes, dateTime } from "../lib/format";
-import { useAction, useApp, useCall } from "../lib/store";
+import { ACCENTS, useAction, useApp, useCall, type Accent, type ThemeMode } from "../lib/store";
+
+const ACCENT_LABEL: Record<Accent, string> = { cobalto: "Cobalto", viola: "Viola", acqua: "Acqua", rosa: "Rosa" };
 import type { HealthConfig, LogEntry, ScriptInfo, SensorsStatusResp, Thresholds, Weights } from "../lib/types";
 
 type Tab = "general" | "score" | "devices" | "sensors" | "privacy";
@@ -25,11 +27,22 @@ export default function Settings() {
 }
 
 function General() {
-  const { theme, setTheme, anim, setAnim, hints, setHints, info, openTutorial } = useApp();
+  const { themeMode, setTheme, accent, setAccent, anim, setAnim, hints, setHints, info, openTutorial } = useApp();
   return (
     <div className="grid g2">
       <Card title="Aspetto">
-        <label className="field">Tema<select value={theme} onChange={(e) => setTheme(e.target.value as "dark" | "light")}><option value="dark">Scuro (predefinito)</option><option value="light">Chiaro</option></select></label>
+        <label className="field">Tema<select value={themeMode} onChange={(e) => setTheme(e.target.value as ThemeMode)}><option value="dark">Scuro (predefinito)</option><option value="light">Chiaro</option><option value="system">Segui Windows</option></select></label>
+        <div className="field" style={{ marginTop: 14 }}>
+          <span id="accent-lbl">Colore</span>
+          <div className="swatches" role="radiogroup" aria-labelledby="accent-lbl">
+            {ACCENTS.map((a) => (
+              <button key={a} role="radio" aria-checked={accent === a} className={`swatch sw-${a}`} onClick={() => setAccent(a)} title={ACCENT_LABEL[a]}>
+                <i aria-hidden />
+                <span>{ACCENT_LABEL[a]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="field" style={{ marginTop: 14 }}>Animazioni<select value={anim} onChange={(e) => setAnim(e.target.value as "vivid" | "calm")}><option value="vivid">Vivaci (predefinite)</option><option value="calm">Sobrie</option></select><span className="dim sm">Se in Windows hai attivato «Riduci animazioni», qui restano comunque quasi ferme.</span></label>
         <label className="switch" style={{ marginTop: 14 }}><input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /><span>Mostra i suggerimenti «?» accanto ai valori<br /><span className="dim sm">Spiegano in italiano cosa significa ogni misura («Spiegazioni»).</span></span></label>
       </Card>

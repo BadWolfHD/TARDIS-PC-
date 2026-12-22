@@ -5,7 +5,8 @@ import { FIRST_CHECK_KEY, runPlan, SCANNED_EVENT, scanPlanSteps, type ScanStep, 
 import { Assistant } from "../components/Assistant";
 import { greeting } from "../lib/greeting";
 import { assistantState, nextThing, ringsFrom, type NextIcon } from "../lib/assistant";
-import { monthStats } from "../lib/savings";
+import { doneTimeline, monthStats } from "../lib/savings";
+import { DoneTimeline } from "../components/DoneTimeline";
 import { FixAllModal } from "../components/FixAll";
 import { bulkEligible } from "../lib/bulk";
 import { ApplyButton } from "../components/ActionCard";
@@ -65,6 +66,7 @@ export default function Dashboard() {
   const [tuneOpen, setTune] = useState<TuneItem | null>(null);
   const [fixAll, setFixAll] = useState(false);
   const [details, setDetails] = useState(false);
+  const [doneOpen, setDoneOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanDone, setScanDone] = useState(false);
   const [steps, setSteps] = useState<ScanStep[]>([]);
@@ -236,6 +238,8 @@ export default function Dashboard() {
   const rings = ringsFrom(report);
   const next = isLocal && checked ? nextThing({ maint: maintQ.data ?? [], report, now: Date.now() }) : null;
   const month = monthStats(histQ.data ?? []);
+  const done = histQ.data ? doneTimeline(histQ.data) : [];
+  const lastDone = done[0]?.items[0];
   const note = scanning || !report || report.total == null
     ? undefined
     : [`Voto complessivo ${report.total} su 100${delta ? ` (+${delta})` : ""}`, scanDone && stepsFailed > 0 ? `${stepsFailed} ${stepsFailed === 1 ? "passo non è riuscito" : "passi non sono riusciti"}: qualche dato può mancare` : ""].filter(Boolean).join(" · ");
@@ -259,7 +263,7 @@ export default function Dashboard() {
         onDetails={report ? () => setDetails(true) : undefined}
       />
 
-      {(next || month.applied > 0 || month.freed > 0) && (
+      {(next || month.applied > 0 || month.freed > 0 || lastDone) && (
         <div className="home-cards">
           {next && (
             <a className="card ahead" href={next.href}>
@@ -267,14 +271,16 @@ export default function Dashboard() {
               <span><span className="faint sm">Prossima cosa</span><strong>{next.title}</strong></span>
             </a>
           )}
-          {(month.applied > 0 || month.freed > 0) && (
-            <a className="card month" href="#/optimizer">
-              <span className="faint sm">{month.since ? `Da ${new Date(month.since).toLocaleDateString("it-IT", { day: "numeric", month: "long" })}` : "Questo mese"}</span>
-              <span className="month-row">
-                {month.freed > 0 && <span><b>{bytes(month.freed)}</b> liberati</span>}
-                {month.applied > 0 && <span><b>{month.applied}</b> {month.applied === 1 ? "intervento" : "interventi"}</span>}
-              </span>
-            </a>
+          {(month.applied > 0 || month.freed > 0 || lastDone) && (
+            <button className="card month" onClick={() => setDoneOpen(true)} aria-haspopup="dialog">
+              <span className="faint sm">Cosa ho fatto per te{month.applied > 0 || month.freed > 0 ? ` · ${month.since ? `da ${new Date(month.since).toLocaleDateString("it-IT", { day: "numeric", month: "long" })}` : "questo mese"}` : ""}</span>
+              {month.applied > 0 || month.freed > 0 ? (
+                <span className="month-row">
+                  {month.freed > 0 && <span><b>{bytes(month.freed)}</b> liberati</span>}
+                  {month.applied > 0 && <span><b>{month.applied}</b> {month.applied === 1 ? "intervento" : "interventi"}</span>}
+                </span>
+              ) : lastDone && <strong>Ultima volta: {lastDone.title}</strong>}
+            </button>
           )}
         </div>
       )}
@@ -288,6 +294,12 @@ export default function Dashboard() {
           {isLocal && <button className="chip" onClick={saveAnalysis} disabled={report.total == null || busy === "save"} title={report.total == null ? "Servono più dati per salvare un'analisi" : "Salva questa analisi nello storico del PC"}>Salva analisi</button>}
           <button className="chip" onClick={() => setShowCustom(true)} title="Scegli cosa mostrare">Personalizza</button>
         </div>
+      )}
+
+      {doneOpen && (
+        <Modal sheet title="Cosa ho fatto per te" onClose={() => setDoneOpen(false)}>
+          <DoneTimeline days={done} />
+        </Modal>
       )}
 
       {details && report && (

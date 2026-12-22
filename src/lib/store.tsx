@@ -18,8 +18,13 @@ interface AppCtx {
   setDeviceId: (id: string) => void;
   refreshDevices: () => Promise<void>;
   refreshInfo: () => Promise<void>;
+  /** Il tema in uso adesso (con «Segui Windows» è quello di Windows). */
   theme: "dark" | "light";
-  setTheme: (t: "dark" | "light") => void;
+  /** La scelta dell'utente. */
+  themeMode: ThemeMode;
+  setTheme: (t: ThemeMode) => void;
+  accent: Accent;
+  setAccent: (a: Accent) => void;
   /** Intensità delle animazioni: «vivid» (predefinita) o «calm» (più sobrie). Con «riduci animazioni» di Windows restano comunque quasi ferme. */
   anim: "vivid" | "calm";
   setAnim: (a: "vivid" | "calm") => void;
@@ -68,12 +73,28 @@ export function lsSet(k: string, v: string) {
 }
 export const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
+export type ThemeMode = "dark" | "light" | "system";
+export const ACCENTS = ["cobalto", "viola", "acqua", "rosa"] as const;
+export type Accent = (typeof ACCENTS)[number];
+const systemTheme = (): "dark" | "light" => (typeof window !== "undefined" && window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark");
+const readMode = (): ThemeMode => {
+  const m = lsGet("cobalto.theme.mode") ?? lsGet("cobalto.theme");
+  return m === "light" || m === "system" ? m : "dark";
+};
+
 export function AppProvider({ children }: { children: ReactNode }) {
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [infoError, setInfoError] = useState<string | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
   const [deviceId, setDeviceIdState] = useState<string>("");
-  const [theme, setThemeState] = useState<"dark" | "light">((lsGet("cobalto.theme") as "dark" | "light") || "dark");
+  // «Segui Windows» e il colore d'accento restano in questo PC: il nucleo accetta per il tema solo scuro o chiaro.
+  const [themeMode, setThemeState] = useState<ThemeMode>(readMode);
+  const [sysTheme, setSysTheme] = useState<"dark" | "light">(systemTheme);
+  const theme = themeMode === "system" ? sysTheme : themeMode;
+  const [accent, setAccentState] = useState<Accent>(() => {
+    const a = lsGet("cobalto.accent");
+    return (ACCENTS as readonly string[]).includes(a ?? "") ? (a as Accent) : "cobalto";
+  });
   const [anim, setAnimState] = useState<"vivid" | "calm">(lsGet("cobalto.anim") === "calm" ? "calm" : "vivid");
   const [hints, setHintsState] = useState(true);
   const [dashSections, setDashState] = useState<string[]>(DEFAULT_DASH);
@@ -90,6 +111,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
+  useEffect(() => {
+    if (themeMode !== "system" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const on = () => setSysTheme(mq.matches ? "light" : "dark");
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, [themeMode]);
+  useEffect(() => {
+    document.documentElement.dataset.accent = accent;
+  }, [accent]);
   useEffect(() => {
     document.documentElement.dataset.anim = anim;
   }, [anim]);
@@ -119,7 +151,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     void refreshDevices();
     call<Record<string, string>>("settings_get")
       .then((s) => {
-        if (s.theme === "light" || s.theme === "dark") setThemeState(s.theme);
+        if ((s.theme === "light" || s.theme === "dark") && lsGet("cobalto.theme.mode") !== "system") setThemeState(s.theme);
         if (s.anim === "calm" || s.anim === "vivid") setAnimState(s.anim);
         setHintsState(s.learn_hints !== "0");
         if (s.dashboard_sections) setDashState(s.dashboard_sections === "none" ? [] : s.dashboard_sections.split(","));
@@ -165,13 +197,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
     call("settings_set", { key, value }).catch((e) => toast(`Impostazione non salvata: ${errText(e)}`, "err"));
   }, [toast]);
   const setTheme = useCallback(
-    (t: "dark" | "light") => {
+    (t: ThemeMode) => {
       setThemeState(t);
+      lsSet("cobalto.theme.mode", t);
+      if (t === "system") return;
       lsSet("cobalto.theme", t);
       persist("theme", t);
     },
     [persist],
   );
+  const setAccent = useCallback((a: Accent) => {
+    setAccentState(a);
+    lsSet("cobalto.accent", a);
+  }, []);
   const setAnim = useCallback(
     (a: "vivid" | "calm") => {
       setAnimState(a);
@@ -213,8 +251,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const device = devices.find((d) => d.id === deviceId);
   const isLocal = !!info && deviceId === info.local_device_id;
   const value = useMemo<AppCtx>(
-    () => ({ info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, setTheme, anim, setAnim, hints, setHints, dashSections, setDashSections, steamOptIn, setSteamOptIn, tutorialOpen, openTutorial, closeTutorial, toast, toasts, dismissToast, tzOffsetMin: -new Date().getTimezoneOffset() }),
-    [info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, setTheme, anim, setAnim, hints, setHints, dashSections, setDashSections, steamOptIn, setSteamOptIn, tutorialOpen, openTutorial, closeTutorial, toast, toasts, dismissToast],
+    () => ({ info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, themeMode, setTheme, accent, setAccent, anim, setAnim, hints, setHints, dashSections, setDashSections, steamOptIn, setSteamOptIn, tutorialOpen, openTutorial, closeTutorial, toast, toasts, dismissToast, tzOffsetMin: -new Date().getTimezoneOffset() }),
+    [info, infoError, devices, deviceId, device, isLocal, setDeviceId, refreshDevices, refreshInfo, theme, themeMode, setTheme, accent, setAccent, anim, setAnim, hints, setHints, dashSections, setDashSections, steamOptIn, setSteamOptIn, tutorialOpen, openTutorial, closeTutorial, toast, toasts, dismissToast],
   );
   const liveValue = useMemo(() => ({ live, buf }), [live, buf]);
   return (
