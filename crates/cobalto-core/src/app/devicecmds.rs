@@ -194,9 +194,13 @@ impl Core {
         Ok(serde_json::to_value(updates_overview::build(&inv, drv.as_ref(), upd.as_ref(), &health, now_ms()))?)
     }
 
+    pub(super) fn maintenance_items(&self, now: i64) -> Vec<maintenance::Item> {
+        maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now, self.has_battery())
+    }
+
     pub(super) fn cmd_maintenance_get(&self, a: &Value) -> Result<Value> {
         self.require_local(a)?;
-        Ok(serde_json::to_value(maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now_ms(), self.has_battery()))?)
+        Ok(serde_json::to_value(self.maintenance_items(now_ms()))?)
     }
 
     pub(super) fn cmd_maintenance_mark(&self, a: &Value) -> Result<Value> {
@@ -212,7 +216,7 @@ impl Core {
             None => now,
         };
         self.db.setting_set(&maintenance::key(id), &when.to_string())?;
-        Ok(serde_json::to_value(maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now, self.has_battery()))?)
+        Ok(serde_json::to_value(self.maintenance_items(now))?)
     }
 
     pub(super) fn cmd_maintenance_clear(&self, a: &Value) -> Result<Value> {
@@ -223,7 +227,7 @@ impl Core {
             bail!("Voce di manutenzione sconosciuta.");
         }
         self.db.setting_set(&maintenance::key(id), "")?;
-        Ok(serde_json::to_value(maintenance::build(|k| self.db.setting_get(k).ok().flatten(), now_ms(), self.has_battery()))?)
+        Ok(serde_json::to_value(self.maintenance_items(now_ms()))?)
     }
 
     pub(super) fn cmd_health_history(&self, a: &Value) -> Result<Value> {

@@ -4,9 +4,11 @@
 use crate::backup::BackupStore;
 use crate::crashes::CrashReport;
 mod args;
+mod autocmds;
 mod cleancmds;
 mod devicecmds;
 mod gamecmds;
+mod gamemodecmds;
 mod healthcmds;
 mod jobs;
 mod livecmds;
@@ -87,6 +89,8 @@ pub struct Core {
     sidecar: Mutex<Option<std::process::Child>>,
     state: Mutex<State>,
     jobs: Jobs,
+    /// Avvio e fine della modalità gioco: uno alla volta.
+    gamemode_gate: Mutex<()>,
     /// Da amministratore: script e componenti da eseguire stanno qui (vedi `secure`). Ultimo campo: si cancella per ultimo.
     _secure: Option<SecureDir>,
 }
@@ -265,6 +269,7 @@ impl Core {
             sidecar: Mutex::new(sidecar),
             state: Mutex::new(State { inv: snap, ..Default::default() }),
             jobs: Jobs::default(),
+            gamemode_gate: Mutex::new(()),
             _secure: secure,
         });
         Ok(core)
@@ -287,6 +292,7 @@ impl Core {
     pub fn spawn_initial_scan(self: &Arc<Self>) {
         let c = self.clone();
         std::thread::spawn(move || {
+            c.gamemode_recover();
             c.log.warn_if_err("Raccolta iniziale: inventario", c.refresh_inventory());
             if c.ps.available() {
                 c.log.warn_if_err("Raccolta iniziale: stabilità", c.scan_stability(30));
@@ -555,6 +561,14 @@ impl Core {
             "sensors_status" => self.cmd_sensors_status(),
             "settings_get" => self.cmd_settings_get(),
             "settings_set" => self.cmd_settings_set(a),
+            "gamemode_preview" => self.cmd_gamemode_preview(a),
+            "gamemode_start" => self.cmd_gamemode_start(a),
+            "gamemode_stop" => self.cmd_gamemode_stop(a),
+            "gamemode_status" => self.cmd_gamemode_status(a),
+            "auto_check_get" => self.cmd_auto_check_get(),
+            "auto_check_set" => self.cmd_auto_check_set(a),
+            // Finestre e notifiche appartengono al guscio Tauri, che risponde prima di arrivare qui.
+            "overlay_set" | "overlay_status" | "notify_test" => bail!("Disponibile solo nell'app Cobalto, non nel browser di sviluppo."),
             "optimizer_scan" => self.cmd_optimizer_scan(a),
             "optimizer_apply" => self.cmd_optimizer_apply(a),
             "optimizer_restore" => self.cmd_optimizer_restore(a),

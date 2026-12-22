@@ -505,6 +505,12 @@ impl Monitor {
     }
 }
 
+/// (totale, liberi) in byte del disco di sistema, letti adesso. `None` se non si riesce a leggerlo.
+pub fn system_disk() -> Option<(u64, u64)> {
+    let root = crate::winsys::windir().and_then(|w| w.ancestors().last().map(|r| r.to_path_buf())).unwrap_or_else(|| "/".into());
+    sysinfo::Disks::new_with_refreshed_list().iter().find(|d| d.mount_point() == root).map(|d| (d.total_space(), d.available_space()))
+}
+
 /// Minimo, massimo e media di una misura su una finestra, con l'ora in cui sono capitati.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[cfg_attr(test, derive(ts_rs::TS))]

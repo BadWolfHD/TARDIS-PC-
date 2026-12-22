@@ -90,6 +90,12 @@ Secure Boot e Windows Update e lo spiega; se non riesce a leggerlo dice «non di
 - **Rischio che resta**: `Cobalto.exe` e la sua cartella sono modificabili dall'utente. Un programma malevolo già attivo nel suo
   account può sostituire l'exe prima che venga avviato come amministratore. Lo riduce solo un'installazione in Program Files o
   la firma del codice.
+- **Indicatore in gioco**: è una normale finestra trasparente sempre in primo piano, che il mouse attraversa. Non entra nel gioco e
+  non ne legge la memoria. Può usare solo i comandi di lettura elencati in `desktop.rs`. La scorciatoia globale è spenta di base.
+- **Modalità gioco**: chiude solo programmi di classi note scelti dall'utente (mai Windows, sicurezza, driver, browser, giochi o
+  programmi sconosciuti), con conferma. La chiusura è forzata: ciò che non è salvato si perde, e l'interfaccia deve dirlo.
+- **Avvisi**: locali, senza rete. Per mostrarne il nome Cobalto scrive `HKCU\Software\Classes\AppUserModelId\app.cobalto.desktop`
+  al primo avviso e lo cancella all'uscita normale.
 
 ## Aree ancora da verificare
 Vedi `STATO_PROGETTO.md` §2: gli script PowerShell, il sidecar e l'installer non sono stati eseguiti su Windows.

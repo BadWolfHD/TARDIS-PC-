@@ -19,6 +19,12 @@ jobs:
       - run: cargo clippy -p cobalto-core --all-targets -- -D warnings
       # Comprende il controllo che src/lib/bindings.ts corrisponda alle strutture del nucleo.
       - run: cargo test -p cobalto-core --lib
+      - name: Guscio (compilazione, Clippy e test)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+          mkdir -p dist
+          cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path src-tauri/Cargo.toml --lib
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci

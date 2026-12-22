@@ -178,11 +178,16 @@ impl Optimizer {
 
     // ───────────────────────────── Analisi ─────────────────────────────
 
-    pub fn scan(&self, inv: &Inventory) -> ScanOutput {
-        let mut out = ScanOutput { is_admin: self.is_admin, ..Default::default() };
+    /// I piani presenti su questo PC: `apply` accetta solo questi.
+    pub fn allow_plans(&self, inv: &Inventory) {
         if let Ok(mut k) = self.known_plans.lock() {
             *k = inv.power.plans.iter().map(|p| p.guid.to_lowercase()).collect();
         }
+    }
+
+    pub fn scan(&self, inv: &Inventory) -> ScanOutput {
+        let mut out = ScanOutput { is_admin: self.is_admin, ..Default::default() };
+        self.allow_plans(inv);
         self.scan_gaming(inv, &mut out);
         self.scan_power(inv, &mut out);
         self.scan_startup(&mut out);
@@ -738,6 +743,21 @@ impl Optimizer {
         Ok(ApplyOutcome { ok: true, action_id: b.action_id, title: b.title, message: "Stato precedente ripristinato.".into(), backup_id: Some(backup_id.into()), ..Default::default() })
     }
 
+    /// Ripristina il piano di alimentazione solo se è ancora quello impostato da Cobalto (`ours`). `false` = nel frattempo
+    /// l'ha cambiato l'utente, o è già stato ripristinato: si lascia com'è.
+    pub fn restore_power_if_still(&self, backup_id: &str, ours: &str) -> Result<bool> {
+        let b = self.backups.get(backup_id)?.ok_or_else(|| anyhow!("Backup non trovato."))?;
+        if b.restored_ms.is_some() {
+            return Ok(false);
+        }
+        let now = self.runner.run_json(&scripts::ACT_POWER, Some(&json!({ "mode": "read", "guid": ours })), T)?;
+        if !now["previous_guid"].as_str().unwrap_or("").eq_ignore_ascii_case(ours) {
+            return Ok(false);
+        }
+        self.restore(backup_id)?;
+        Ok(true)
+    }
+
     // ───────────────────────────── Processi ─────────────────────────────
 
     /// Chiude tutte le istanze di un programma. Rifiuta i processi protetti (Windows, sicurezza,
@@ -1020,6 +1040,20 @@ mod tests {
         assert_eq!(f.0.lock().unwrap().power, BALANCED);
         o.restore(&ok.backup_id.unwrap()).unwrap();
         assert_eq!(f.0.lock().unwrap().power, POWER_SAVER);
+    }
+
+    #[test]
+    fn game_mode_puts_the_plan_back_only_if_nobody_changed_it() {
+        let (o, fake, _d) = setup(false);
+        o.allow_plans(&inv());
+        let id = o.apply("power_plan", Some(BALANCED), true).unwrap().backup_id.unwrap();
+        fake.0.lock().unwrap().power = HIGH_PERF.into();
+        assert!(!o.restore_power_if_still(&id, BALANCED).unwrap());
+        assert_eq!(fake.0.lock().unwrap().power, HIGH_PERF, "scelta dell'utente rispettata");
+        fake.0.lock().unwrap().power = BALANCED.into();
+        assert!(o.restore_power_if_still(&id, BALANCED).unwrap());
+        assert_eq!(fake.0.lock().unwrap().power, POWER_SAVER);
+        assert!(!o.restore_power_if_still(&id, BALANCED).unwrap(), "una volta sola");
     }
 
     #[test]
