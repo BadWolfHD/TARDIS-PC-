@@ -254,9 +254,79 @@ Scelti dall'utente tra quattro proposte (l'avvio rapido è stato lasciato fuori)
 - Il nome utente Windows dell'utente non compare più nei test (resta nella cronologia dei commit precedenti).
 - **Aperto**: il codice di Cobalto non ha un file `LICENSE` (nel manifest `Cargo.toml` c'è `license = "MIT"`, ma senza testo né nome del titolare): la scelta è dell'utente. Eseguibile non firmato.
 
+### Grafica e facilità d'uso: ricerca rapida, colori per sezione, Home più corta (21-12-2026)
+Richiesta dell'utente: «miglioriamo l'app a livello grafico e di uso». Aree scelte: navigazione, Home, pagine più pulite, identità visiva.
+- **Ricerca rapida** (`components/Palette.tsx`, logica in `lib/palette.ts` con 5 test): `Ctrl+K` (o `/`) da qualsiasi pagina, oppure il pulsante «Cerca» in alto. Trova tutte le sezioni (anche quelle che stanno solo dentro le pagine a riquadri), le voci di «Spiegazioni» e tre comandi (tema chiaro/scuro, aiuto della pagina, tutorial). Ignora maiuscole e accenti, riconosce sinonimi (`keys` in `nav.tsx`: «ssd» → Archiviazione, «lag» → Diagnosi…). Frecce, Invio, Esc.
+- **Colori per sezione**: ogni voce di `nav.tsx` ha un `tone`; le icone dei riquadri e della ricerca usano quel colore (token `--t-*` in `tokens.css`), uguali nei due temi.
+- **Stato sui riquadri** di «Il mio PC» («N da guardare» per Nel tempo, «N da rifare» per Manutenzione), solo da misure vere (`lib/navStatus.tsx`).
+- **Home**: «Il mio PC» e «Per far durare il PC» uniti in un'unica griglia di 8 riquadri compatti (la Diagnosi resta raggiungibile dalla striscia «Perché il PC laggia?» e dalla ricerca); il cubo decorativo non passa più dietro l'anello del punteggio; «Processi più attivi» spostato nella colonna dei dati dal vivo.
+- **Ottimizzazione**: ogni intervento mostra un solo livello («Sicuro», «Rischioso»…) al posto di lettera + etichetta, il pulsante «Applica…» o lo stato, e le note (annullabile, riavvio, amministratore) in una riga di testo invece di 4–5 etichette colorate; «Non si può annullare» resta in evidenza. Tolta la barra vuota del punto di ripristino fuori da Windows.
+- **Monitoraggio**: «Chiudi…» dei processi è neutro e diventa rosso solo sotto il puntatore; assi dei grafici con valori tondi (`niceTop` in `charts.tsx`, 3 test: 2 MB / 1,5 MB / 1 MB / 512 KB invece di 666 KB).
+- Stati vuoti con icona (Giochi senza giochi).
+- Verifica: `npm run typecheck`, **63 test dell'interfaccia superati**, `npm run build`; schermate in Chromium (tema scuro e chiaro) con il nucleo reale via devbridge su Linux, nessun errore in console. Non provato su Windows né in WebView2.
+
+### Nuova veste grafica «Cobalto in vetro» (21-12-2026)
+
+Solo interfaccia: nessuna modifica al nucleo Rust, ai comandi, ai dati o alle funzioni. Stesso framework (React + CSS scritto a mano), nessuna libreria nuova.
+
+- **Fogli di stile riorganizzati**: `app.css` (un unico file cresciuto a strati) sostituito da cinque file in ordine: `tokens.css` (colori, vetro, raggi, spaziature, caratteri, movimento, tema chiaro), `base.css` (testo, moduli, utilità, animazioni base), `shell.css` (barra laterale, barra in alto, pagina), `components.css` (schede, pulsanti, linguette, finestre, ricerca, aiuto…), `pages.css` (Home, Diagnosi e le altre pagine, tutorial).
+- **Navigazione laterale** (`components/Sidebar.tsx`) al posto della barra a pillole in alto: pannello di vetro fluttuante con Cerca (Ctrl K), Home, Diagnosi e i gruppi Giochi / Il mio PC / Altro richiudibili (la scelta resta salvata; il gruppo della pagina aperta resta sempre aperto), Impostazioni e stato dell'ultima analisi in fondo. Sotto i 1100 px diventa una colonna di sole icone.
+- **Barra in alto** ridotta a «‹ sezione superiore», nome o scelta del dispositivo (la tendina compare solo se i dispositivi sono più di uno) e aiuto «?».
+- **Materiale**: sfocatura vera (`backdrop-filter`) solo sui livelli fluttuanti (barra laterale, barra in alto, finestre, ricerca, aiuto, avvisi); le schede usano un vetro simulato (sfumatura, bordo luminoso sottile, riflesso interno) senza sfocatura, per non pesare su WebView2. Quattro raggi (28/20/12/pillola), scala tipografica unica, niente etichette in maiuscolo, una sola curva di movimento.
+- Linguette e scelte a segmenti hanno lo stesso aspetto; su finestre strette scorrono in orizzontale invece di andare a capo.
+- Verifica: typecheck, **63 test superati**, build; schermate di tutte le pagine in tema scuro e chiaro a 1440, 1000 e 600 px; prova automatica di barra laterale (link e gruppi), ricerca, aiuto con Esc, linguette, dettagli degli interventi, frecce, tutorial: nessun errore in console. Non provato su Windows né in WebView2.
+- Rifiniture: avvisi del tema chiaro in ambra/rosso/verde/blu chiari (prima risultavano grigio-marrone); pulsante principale disattivato in grigio leggibile; stati vuoti dentro le schede più bassi; «Ctrl K» nella ricerca laterale non si allarga più; «Non disponibile» nei valori grandi senza il «·» iniziale sulla riga sotto.
+- «Prestazioni di gioco»: link in alto ed Esc tornano a «Giochi», come nella barra laterale (prima a «Diagnosi»; test aggiornato).
+
+### Primo controllo solo su richiesta (21-12-2026)
+
+- Alla prima apertura la Home non calcola né mostra voto, «Perché il PC laggia?», problemi e consigli: dice «Pronto per il primo controllo», l'anello resta vuoto («Non ancora controllato») e aspetta che la persona prema «Controlla il PC». I dati dal vivo (CPU, RAM, dischi, processi) restano visibili perché sono misure, non giudizi.
+- Dopo il primo controllo la scelta resta salvata (`cobalto.home.checked` nella memoria dell'interfaccia, come il tema): alle aperture successive la Home mostra subito il voto come prima. Vale come già fatto anche un'analisi salvata in passato, così chi aggiorna l'app non rivede la schermata iniziale.
+- Solo interfaccia: il nucleo non cambia (la chiave non passa da `settings_set`, che accetta solo un elenco fisso di impostazioni). Diagnosi e Report, se aperti a mano, calcolano come prima.
+- Verifica: typecheck, 63 test, build; percorso in Chromium con il nucleo reale via devbridge: primo avvio senza voto → «Controlla il PC» → voto → riapertura con il voto, nessun errore in console.
+
+### Menu a 5 voci (21-12-2026, fase 1 del progetto «Cobalto ti parla»)
+
+- Menu laterale: Home, Giochi, Il mio PC, Strumenti e, in fondo, Impostazioni. I gruppi partono chiusi (si ricordano quelli aperti, chiave `cobalto.side.open`); quello della pagina aperta è sempre aperto. Nella colonna a icone (sotto 1100 px) solo le 5 icone.
+- Nuova pagina a riquadri «Strumenti» (`#/tools`): Ottimizzazione, Controlli di Windows, Fai spazio, Manutenzione, Report. «Il mio PC» tiene Hardware, Monitoraggio, Archiviazione, Aggiornamenti, Nel tempo. «Altro» non c'è più: `#/more` apre Strumenti.
+- Diagnosi fuori dal menu (Home, Ctrl+K, link indietro); Spiegazioni dentro Impostazioni (pulsante) e Ctrl+K; «Prestazioni di gioco» sta nei Giochi anche per Esc e la freccia indietro.
+- Progetto e piano: `docs/superpowers/specs/2026-12-21-cobalto-assistente-design.md`, `docs/superpowers/plans/2026-12-21-cobalto-assistente.md`.
+
+### Home «Cobalto ti parla» (21-12-2026, fase 2)
+
+- La Home è una scheda sola: Cobalto dice una frase (scritta una parola alla volta; subito intera con le animazioni calme), mostra al massimo tre punti da sistemare e propone un solo pulsante: «Controlla il PC», «Sistema tutto», «Mostrami il primo» o «Controlla di nuovo». Accanto, 4 anelli dai voti reali per categoria: Velocità (→ Diagnosi), Spazio (→ Archiviazione), Protezione (→ Controlli di Windows), Componenti (→ Hardware); «—» se la misura manca.
+- Sotto: «Prossima cosa» (manutenzione in scadenza, disco quasi pieno, aggiornamenti o riavvio in attesa) e «Questo mese» (spazio liberato e interventi applicati), mostrate solo se c'è qualcosa da dire; poi la striscia «Adesso» con CPU, RAM, scheda video e temperatura (→ Monitoraggio).
+- «Fammi vedere» apre un pannello dal basso con tutto quello che prima stava in Home: «Perché il PC laggia?», cosa non va e soluzioni, cosa va bene, voto per categoria, dischi e processi. Esc chiude solo il pannello più in alto.
+- Lo spazio liberato è contato dall'interfaccia sui risultati di pulizia, pulizia giochi, ottimizzazione e log di LoL (chiave `cobalto.freed`, massimo 500 voci); gli interventi del mese vengono dallo storico già esistente (`optimizer_history`), esclusa la chiusura dei processi. Nessuna modifica al nucleo.
+- Verifica: typecheck, 85 test, build; in Chromium con il nucleo reale via devbridge: primo avvio → «Controlla il PC» → frase e anelli → «Fammi vedere» → Esc → riapertura; tema scuro e chiaro, 1440 e 900 px; nessun errore in console.
+
+### Tutorial dal vivo (21-12-2026, fase 3)
+
+- Il tutorial è il primo controllo fatto davvero: «Ciao, sono Cobalto» (passa da solo dopo ~3 s) → «Do un'occhiata al tuo PC?» con «Controlla» o «Più tardi» → gli stessi passi di «Controlla il PC», spuntati quando la chiamata finisce → voto e 4 anelli veri → giro del menu con una luce sulle 4 voci reali della barra laterale → «Andiamo» porta alla Home.
+- «Più tardi» chiude senza controllare: la Home resta su «Ciao! Controllo il tuo PC?». Rivisto da Impostazioni dopo un controllo salta domanda e controllo e mostra il voto di adesso. Esc chiude sempre.
+- I passi del controllo stanno in un solo posto (`src/lib/scanPlan.ts`, con test) usato da Home e tutorial; a controllo finito il tutorial avvisa la Home, che rilegge i dati da sola.
+- Verifica: typecheck, 91 test, build; percorso intero in Chromium col nucleo reale (animazioni vivaci e calme; 1440, 900 e 600 px), anche col tutorial aperto sopra la Home; nessun errore in console.
+
+### Testi più corti (21-12-2026, fase 4)
+
+- Sottotitoli di pagina in 8 parole al massimo, raccolti in `src/lib/copy.ts`; un test ne controlla la lunghezza, insieme alle descrizioni del menu e dei riquadri.
+- Sottotitoli delle schede e avvisi lunghi accorciati; le frasi tolte non spariscono: stanno nel pannello «?» della pagina (`help.ts`, sezione note). Le avvertenze di sicurezza (Cestino, file non toccati, chiudere il gioco, salvare prima di chiudere un programma) restano dove servono.
+- Il «?» della Home descrive la Home nuova (frase, «Sistema tutto», anelli, «Fammi vedere», «Prossima cosa», «Questo mese», «Adesso»).
+- Verifica: typecheck, 96 test, build; giro di tutte le pagine in Chromium senza errori in console.
+
+### Le pagine parlano, il tutorial si anima (22-12-2026)
+
+- Gaming, Ottimizzazione e Monitoraggio aprono con la voce di Cobalto (`PageVoice`): nome della pagina in piccolo, una frase dai dati veri, al più un pulsante che fa una cosa vera («Termina e analizza», «Apri l'ultima», «Misura una partita», «Mostrami il primo», «Chi la usa?»). Le frasi stanno in `src/lib/pageVoice.ts`, con test; il Monitoraggio non rimbalza attorno alle soglie (resta in avviso finché il valore non scende di 5 punti).
+- Pulizia profonda e pulizia del singolo gioco: in testa «Posso liberare circa X» con «Pulisci…», che apre la stessa conferma di sempre.
+- Monitoraggio: rete, dischi, minimi/massimi e sensori restano tutti, piegati sotto «Altri grafici e sensori».
+- Dopo una pulizia o un intervento riuscito: spunta che si disegna, scintille e numero che sale («Ho liberato 2,1 GB»).
+- Tutorial: luci di sfondo in movimento, scintille attorno al cristallo, anello che si riempie durante il controllo con una cometa, anelli del voto in sequenza coi numeri che salgono e un'onda, impulso sulla voce del giro, uscite delle scene e chiusura con zoom. Tutto spento con «Sobrie» e con «riduci movimento».
+- Verifica: typecheck, 120 test, build; Chromium col nucleo reale e con dati Windows simulati solo nel browser di prova (pulizia fino all'esito, «Mostrami il primo» fino all'intervento applicato); tutorial a 1440, 900 e 600 px, vivaci e sobrie; nessun errore in console. Non provato su Windows.
+
 ### Revisione del codice (22-12-2026)
 - **Corretto:** processi rimasti attivi dopo il tempo scaduto; scansione «in corso» per sempre se il salvataggio falliva; due lavori lunghi avviabili insieme; script sostituibili quando Cobalto è amministratore; errori nascosti (impostazioni non salvate, registro, avvio fallito senza messaggio); finestra vuota se una pagina si rompeva. Dettagli in `ARCHITETTURA.md` e `SICUREZZA.md`.
 - **Difetto trovato generando i tipi:** il nucleo inviava il tipo dell'aggiornamento come `type`, l'interfaccia leggeva `kind`. Quindi **i driver risultavano preselezionati** nella guida agli arresti e in Driver la colonna «Tipo» era vuota. Le prove precedenti usavano risposte simulate con il nome giusto e non lo vedevano. Ora c'è un test da entrambe le parti.
 - **Dipendenze:** Vite 8, Vitest 5, ESLint 10; `npm audit` senza segnalazioni. Serve Node 22.22.2 o successivo.
 - **Verifiche fatte (Linux):** 297 test del nucleo, 60 dell'interfaccia, rustfmt, Clippy ed ESLint senza avvisi; 21 pagine aperte in un browser con il nucleo reale, senza errori; nucleo e guscio Tauri controllati dal compilatore per Windows (`x86_64-pc-windows-gnu`).
 - **NON eseguito su Windows reale:** Job Object, cartella protetta e suoi permessi, messaggio di avvio fallito, apertura del client Riot senza privilegi. I test dedicati a Windows girano solo nella CI.
+- **Unione con il ramo della grafica (22-12-2026):** 125 test dell'interfaccia, ESLint e build puliti; in Chromium col nucleo reale tutorial, primo controllo, «Fammi vedere», ricerca e 21 pagine senza errori in console.

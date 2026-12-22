@@ -37,7 +37,7 @@ export function DiagnosticReportCard() {
       if (!save && (await copyText(r.text))) toast("Rapporto copiato negli appunti.", "ok");
     });
   return (
-    <Card title="Rapporto di diagnostica" subtitle="Se qualcosa non funziona, incolla questo testo a chi ti aiuta. Contiene versione, sistema, stato delle scansioni ed errori recenti; nome utente e nome del PC vengono oscurati. Non viene inviato da nessuna parte.">
+    <Card title="Rapporto di diagnostica" subtitle="Da incollare a chi ti aiuta. Nomi oscurati.">
       <div className="row">
         <Btn variant="primary" onClick={() => make(false)} busy={busy === "rep-make"}>Crea e copia</Btn>
         <Btn onClick={() => make(true)} busy={busy === "rep-save"}>Salva come file</Btn>

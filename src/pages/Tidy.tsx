@@ -5,6 +5,7 @@ import { bytes, date } from "../lib/format";
 import { motionOn, sleep } from "../lib/motion";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { TidyExtras, TidyFile, TidyGroup, TidyScan, TidyTrashResult } from "../lib/types";
+import { PAGE_SUB } from "../lib/copy";
 
 /** «3 mesi fa», «2 anni fa»: l'età di una modifica, senza dire se il file serve ancora. */
 export function age(days: number): string {
@@ -81,7 +82,7 @@ export default function Tidy() {
     <div className="page">
       <PageHeader
         title="Fai spazio"
-        subtitle="File grandi dimenticati, file identici e programmi pesanti. Cobalto cerca solo nelle tue cartelle personali e non cancella nulla da solo."
+        subtitle={PAGE_SUB.tidy}
         actions={<Btn variant="primary" busy={busy === "scan"} onClick={() => void doScan()}>{scan ? "Cerca di nuovo" : "Cerca file grandi e doppioni"}</Btn>}
       />
       {busy === "scan" && <Notice kind="info" title="Sto cercando…">Cobalto legge Download, Scrivania, Documenti, Immagini, Video e Musica. Può durare fino a un minuto; si ferma da solo e dice se non è riuscito a guardare tutto.</Notice>}

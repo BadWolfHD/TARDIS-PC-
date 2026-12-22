@@ -4,6 +4,7 @@ import { call } from "../lib/api";
 import { ago, date, dateTime } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { DriverScan, StabilityReport, UpdateScan } from "../lib/types";
+import { PAGE_SUB } from "../lib/copy";
 
 export default function Drivers() {
   const { info, toast } = useApp();
@@ -17,7 +18,7 @@ export default function Drivers() {
 
   return (
     <div className="page">
-      <PageHeader title="Driver & Windows" subtitle="Elenco dei driver installati e di Windows Update. Solo lettura." actions={<Btn onClick={() => run("drv", async () => { await call("drivers_scan", {}); await drv.reload(); }, "Scansione driver completata.")} busy={busy === "drv"} disabled={!info?.is_windows}>Riesegui la scansione</Btn>} />
+      <PageHeader title="Driver & Windows" subtitle={PAGE_SUB.drivers} actions={<Btn onClick={() => run("drv", async () => { await call("drivers_scan", {}); await drv.reload(); }, "Scansione driver completata.")} busy={busy === "drv"} disabled={!info?.is_windows}>Riesegui la scansione</Btn>} />
       {info && !info.is_windows && <Notice kind="warn" title="Solo su Windows">Driver e Windows Update si leggono soltanto su Windows.</Notice>}
 
       <div className="grid g2">
@@ -28,7 +29,7 @@ export default function Drivers() {
             ))}</div>
           )}
         </Card>
-        <Card title="Windows Update" hint="windows_update" subtitle="La ricerca contatta Microsoft solo quando premi il pulsante e non scarica nulla.">
+        <Card title="Windows Update" hint="windows_update" subtitle="Contatta Microsoft solo se premi. Non scarica.">
           <Kv k="Ultimo aggiornamento riuscito"><LastUpdate /></Kv>
           {upd.data ? (
             <>
@@ -42,7 +43,7 @@ export default function Drivers() {
         </Card>
       </div>
 
-      <Card title="Fonti ufficiali per i driver" subtitle="Scarica i driver solo da qui o dal sito del produttore del tuo PC. Cobalto apre solo domini ufficiali.">
+      <Card title="Fonti ufficiali per i driver" subtitle="Solo siti ufficiali dei produttori.">
         {!d ? <Na why="esegui la scansione" /> : d.sources.length === 0 ? <p className="dim">Nessuna fonte ufficiale individuata per questo hardware.</p> : (
           <div style={{ display: "grid", gap: 8 }}>{d.sources.map((s) => (
             <div key={s.url} className="row"><div style={{ flex: 1, minWidth: 220 }}><strong>{s.label}</strong><div className="dim sm">{s.note}</div></div><Btn small onClick={() => openUrl(s.url)}>Apri sito ufficiale</Btn></div>
@@ -50,7 +51,7 @@ export default function Drivers() {
         )}
       </Card>
 
-      <Card title={`Driver installati${d ? ` (${d.total_drivers})` : ""}`} subtitle="Per categoria, con versione, data ed editore. Un driver non firmato è evidenziato." flush>
+      <Card title={`Driver installati${d ? ` (${d.total_drivers})` : ""}`} subtitle="Per categoria; i non firmati sono evidenziati." flush>
         {!d ? <div className="card-body"><Na /></div> : d.categories.map((c) => (
           <div key={c.id}>
             <button className="check" style={{ borderRadius: 0, border: 0, borderBottom: "1px solid var(--border)" }} onClick={() => setOpenCat(openCat === c.id ? null : c.id)}><div className="top"><strong>{c.label}</strong><span className="faint">{c.entries.length} {openCat === c.id ? "▲" : "▼"}</span></div></button>

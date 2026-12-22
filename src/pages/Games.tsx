@@ -10,6 +10,7 @@ import { dateTime } from "../lib/format";
 import { useAction, useCall } from "../lib/store";
 import type { CleanGame, TunePlan } from "../lib/types";
 import { GameCleanFor } from "./Cleaner";
+import { PAGE_SUB } from "../lib/copy";
 
 const goGame = (id: string) => { window.location.hash = `#/games/${encodeURIComponent(id)}`; };
 
@@ -37,9 +38,9 @@ function GameList() {
     }, "Gioco aggiunto.");
   return (
     <div className="page">
-      <PageHeader title="Giochi" subtitle="Ottimizza un gioco per questo PC e, se non ti piace, torna com'era prima." />
+      <PageHeader title="Giochi" subtitle={PAGE_SUB.games} />
       {!games.data ? (games.error ? <ErrorBox error={games.error} onRetry={games.reload} /> : <Loading label="Cerco i tuoi giochi…" />) : list.length === 0 ? (
-        <Empty title="Nessun gioco trovato" action={<Btn variant="primary" onClick={() => setAdding(true)}>Aggiungi un gioco</Btn>}>Cobalto cerca in Steam, Epic Games e Riot. GOG, EA e Ubisoft non sono ancora supportati: se il tuo gioco non c'è, aggiungi la sua cartella.</Empty>
+        <Empty icon={NAV.find((n) => n.id === "games")!.icon} title="Nessun gioco trovato" action={<Btn variant="primary" onClick={() => setAdding(true)}>Aggiungi un gioco</Btn>}>Cobalto cerca in Steam, Epic Games e Riot. GOG, EA e Ubisoft non sono ancora supportati: se il tuo gioco non c'è, aggiungi la sua cartella.</Empty>
       ) : (
         <div className="posters">
           {list.map((g) => <Poster key={g.id} g={g} />)}
@@ -50,7 +51,7 @@ function GameList() {
         <ShelfHead title="Per giocare meglio" />
         <div className="tile-grid">
           {NAV.filter((n) => ["nvidia", "gaming", "lol"].includes(n.id)).map((n) => (
-            <Tile key={n.id} href={`#/${n.id}`} icon={n.icon} title={n.label} text={n.blurb} />
+            <Tile key={n.id} href={`#/${n.id}`} icon={n.icon} tone={n.tone} title={n.label} text={n.blurb} />
           ))}
         </div>
       </section>

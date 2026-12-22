@@ -5,6 +5,7 @@ import { call } from "../lib/api";
 import { date } from "../lib/format";
 import { useAction, useCall } from "../lib/store";
 import type { NvGames, NvOverview } from "../lib/types";
+import { PAGE_SUB } from "../lib/copy";
 
 const TECH: Record<string, string> = { dlss_sr: "DLSS", ray_reconstruction: "Ray Reconstruction", frame_generation: "Frame Generation", reflex: "Reflex" };
 
@@ -17,7 +18,7 @@ export default function Nvidia() {
 
   return (
     <div className="page">
-      <PageHeader title="NVIDIA" subtitle="Cosa può fare la tua scheda e quali giochi la sfruttano." />
+      <PageHeader title="NVIDIA" subtitle={PAGE_SUB.nvidia} />
       {!o ? (ov.error ? <ErrorBox error={ov.error} onRetry={ov.reload} /> : <Loading />) : !o.caps.is_nvidia ? (
         <Empty title="Nessuna scheda NVIDIA rilevata">Questa sezione serve per le schede GeForce. Scheda trovata: {o.gpu.name || "non rilevata"}.</Empty>
       ) : (
@@ -42,7 +43,7 @@ export default function Nvidia() {
           <NvTechList cards={o.cards} />
 
           <h2 className="sec-title">I tuoi giochi</h2>
-          <Card title="Cerca nei tuoi giochi" subtitle="Cobalto legge le cartelle dei giochi alla ricerca delle librerie DLSS e Reflex. Non modifica nulla." actions={<Btn variant="primary" busy={busy === "ngames"} onClick={scan}>{games ? "Cerca di nuovo" : "Cerca"}</Btn>}>
+          <Card title="Cerca nei tuoi giochi" subtitle="Librerie DLSS e Reflex nei giochi. Sola lettura." actions={<Btn variant="primary" busy={busy === "ngames"} onClick={scan}>{games ? "Cerca di nuovo" : "Cerca"}</Btn>}>
             {!games ? <p className="dim" style={{ margin: 0 }}>Può richiedere qualche secondo, a seconda di quanti giochi hai.</p> : games.games.length === 0 ? <p className="dim" style={{ margin: 0 }}>Nessun gioco trovato.</p> : (
               <div className="rows">
                 {games.games.map((g) => (

@@ -10,7 +10,7 @@ export function TuningCard() {
   const { isLocal } = useApp();
   const t = useCall<TuneItem[]>(isLocal ? "tuning_scan" : null, {});
   return (
-    <Card title="Controlli che non costano nulla" subtitle="Due impostazioni che spesso non sfruttano l'hardware che hai già pagato. Cobalto non le cambia: ti dice cosa risulta e come farlo." actions={<Btn onClick={t.reload} busy={t.loading}>Ricontrolla</Btn>}>
+    <Card title="Controlli che non costano nulla" subtitle="Non le cambio io: ti dico come fare." actions={<Btn onClick={t.reload} busy={t.loading}>Ricontrolla</Btn>}>
       {t.error && !t.data ? <ErrorBox error={t.error} onRetry={t.reload} /> : !t.data ? <Loading label="Leggo RAM e schermi…" /> : (
         <div style={{ display: "grid", gap: 14 }}>
           {t.data.map((it) => <TuneBody key={it.id} it={it} />)}

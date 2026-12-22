@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
+import { CountUp, DoneBurst } from "../components/DoneBurst";
+import { VoiceLine } from "../components/PageVoice";
 import { RestoreOption } from "../components/RestorePoint";
 import { Badge, Btn, Card, Empty, ErrorBox, Loading, Modal, Notice } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes } from "../lib/format";
+import { cleanVoice } from "../lib/pageVoice";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { CleanEntry, CleanGame, CleanGameScan, CleanRun, CleanScan } from "../lib/types";
 
@@ -27,6 +30,7 @@ function Checklist({ entries, isAdmin, canRestore, run, onDone, blocked }: { ent
   const cautions = chosen.filter((e) => e.caution);
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const groups = GROUP_ORDER.filter((g) => entries.some((e) => e.group === g));
+  const voice = cleanVoice({ usable: entries.filter(usable).length, count: chosen.length, total, size: bytes(total), unknown, blocked: !!blocked });
 
   const go = () =>
     act("clean", async () => {
@@ -38,6 +42,7 @@ function Checklist({ entries, isAdmin, canRestore, run, onDone, blocked }: { ent
 
   return (
     <>
+      <VoiceLine voice={voice} action={voice.primary === "clean" ? { label: "Pulisci…", onClick: () => setConfirm(true) } : undefined} />
       {groups.map((g) => (
         <div key={g} style={{ marginBottom: 14 }}>
           <strong>{GROUPS[g] ?? g}</strong>
@@ -83,7 +88,9 @@ function Checklist({ entries, isAdmin, canRestore, run, onDone, blocked }: { ent
       )}
       {done && (
         <Modal title={done.failed === 0 ? "Pulizia completata" : "Pulizia terminata con problemi"} wide onClose={() => setDone(null)} footer={<Btn variant="primary" onClick={() => setDone(null)}>Chiudi</Btn>}>
-          <Notice kind={done.failed === 0 ? "ok" : "warn"} title={`Spazio liberato: ${bytes(done.freed_bytes)}`}>{done.failed > 0 ? `${done.failed} ${done.failed === 1 ? "voce non è riuscita" : "voci non sono riuscite"}: dettagli sotto.` : "Tutte le voci sono state completate."}</Notice>
+          {done.failed === 0
+            ? <DoneBurst title={<>Ho liberato <CountUp value={done.freed_bytes} fmt={(n) => bytes(n)} /></>}>Tutte le voci sono state completate.</DoneBurst>
+            : <Notice kind="warn" title={`Spazio liberato: ${bytes(done.freed_bytes)}`}>{`${done.failed} ${done.failed === 1 ? "voce non è riuscita" : "voci non sono riuscite"}: dettagli sotto.`}</Notice>}
           {done.restore && <p className="dim sm">Punto di ripristino: {done.restore.message}</p>}
           <table className="t"><thead><tr><th>Voce</th><th>Esito</th><th className="num">Liberato</th></tr></thead>
             <tbody>{done.results.map((r) => (
@@ -102,7 +109,7 @@ export function DeepClean() {
   return (
     <>
       <Notice kind="info" fold title="Come funziona">Cobalto elenca solo cartelle che conosce e misura lo spazio reale. Sono preselezionate soltanto le voci sicure; le altre le scegli tu, leggendo l'avvertenza. Non elimina documenti, immagini, download, password, cookie né salvataggi dei giochi.</Notice>
-      <Card title="Pulizia profonda di Windows" subtitle="File temporanei, rapporti di errore, cache di Windows Update e dei browser, cache delle schede video e dei launcher." actions={<Btn onClick={scan.reload} busy={scan.loading}>Ricalcola</Btn>}>
+      <Card title="Pulizia profonda di Windows" subtitle="Temporanei, rapporti di errore e cache." actions={<Btn onClick={scan.reload} busy={scan.loading}>Ricalcola</Btn>}>
         {scan.error && !scan.data ? <ErrorBox error={scan.error} onRetry={scan.reload} /> : !scan.data ? <Loading label="Misuro lo spazio recuperabile (può richiedere qualche secondo)…" /> : entries.length === 0 ? <Empty title="Nulla da pulire">{info?.is_windows ? "Non ho trovato cartelle da pulire." : "La pulizia di Windows è disponibile solo su Windows."}</Empty> : (
           <Checklist entries={entries} isAdmin={scan.data.is_admin} canRestore run={(ids, restore) => call<CleanRun>("clean_run", { ids, confirmed: true, restore_point: restore })} onDone={scan.reload} />
         )}
@@ -128,7 +135,7 @@ export function GameCleanFor({ game }: { game: CleanGame }) {
     void analyze();
   }, [game.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Card title={`Pulizia di ${game.name}`} subtitle="Solo log, rapporti di crash e cache. Il gioco deve essere chiuso.">
+    <Card title={`Pulizia di ${game.name}`} subtitle="Log, crash e cache. Chiudi prima il gioco.">
       <Notice kind="info" fold title="Cosa non viene mai toccato">Salvataggi, configurazioni, mod, profili, screenshot e file del gioco. Cobalto cerca nella cartella del gioco solo log, rapporti di crash e cache e, per Steam, gli shader di quel gioco.</Notice>
       {err ? <ErrorBox error={err} onRetry={analyze} /> : !res ? <Loading label="Analizzo la cartella del gioco…" /> : (
         <Checklist entries={res.entries} isAdmin={false} canRestore={false} blocked={res.running ? `${game.name} risulta aperto (${res.running}). Chiudilo e ricalcola.` : null}

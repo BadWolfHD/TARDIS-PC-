@@ -6,6 +6,7 @@ import { call } from "../lib/api";
 import { bytes as fmtBytes, date, num } from "../lib/format";
 import { useAction, useCall } from "../lib/store";
 import type { TrendMetric, Trends as TrendsData } from "../lib/types";
+import { PAGE_SUB } from "../lib/copy";
 
 const STATE: Record<TrendMetric["state"], { label: string; kind: "ok" | "warn" | "na" | "info" }> = {
   ok: { label: "A posto", kind: "ok" },
@@ -80,12 +81,12 @@ export default function Trends() {
     <div className="page">
       <PageHeader
         title="Nel tempo"
-        subtitle="Come cambiano temperature, dischi e batteria. Cobalto registra solo mentre è aperto, e le misure restano su questo PC."
+        subtitle={PAGE_SUB.trends}
         actions={!empty && <Btn small onClick={() => setAsk(true)}>Cancella lo storico</Btn>}
       />
       {empty && (
         <Notice kind="info" title="Sto cominciando a raccogliere le misure">
-          La prima temperatura a riposo arriva dopo dieci minuti con il PC fermo e Cobalto aperto; usura dei dischi e spazio libero dopo il primo controllo. Per un confronto vero servono un paio di settimane di uso: fino ad allora Cobalto non dà giudizi.
+          Per un confronto vero servono un paio di settimane: fino ad allora non do giudizi.
         </Notice>
       )}
       {GROUPS.map((g) => {

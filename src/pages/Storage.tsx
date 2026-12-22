@@ -8,6 +8,7 @@ import { useAction, useApp, useCall } from "../lib/store";
 import { diskHealth } from "../lib/disks";
 import type { InventoryResponse, StorageScan } from "../lib/types";
 import { DeepClean } from "./Cleaner";
+import { PAGE_SUB } from "../lib/copy";
 
 type Tab = "overview" | "clean";
 
@@ -24,7 +25,7 @@ export default function Storage({ param }: { param?: string }) {
 
   return (
     <div className="page">
-      <PageHeader title="Archiviazione" subtitle="Dischi, spazio occupato e pulizia profonda di Windows." />
+      <PageHeader title="Archiviazione" subtitle={PAGE_SUB.storage} />
       {isLocal && <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "overview", label: "Panoramica" }, { id: "clean", label: "Pulizia profonda" }]} />}
       {isLocal && tab !== "overview" && <Card><RestorePointBar /></Card>}
       {isLocal && tab === "clean" && <DeepClean />}
@@ -59,7 +60,7 @@ export default function Storage({ param }: { param?: string }) {
 
       {isLocal && (
         <>
-          <Card title="Cosa occupa spazio" subtitle="Analisi di una cartella (massimo 25 secondi). Sola lettura: nulla viene modificato." actions={<><input type="text" value={path} onChange={(e) => setPath(e.target.value)} placeholder="Cartella (vuoto = la tua cartella utente)" style={{ width: 300 }} className="mono" /><Btn variant="primary" onClick={() => analyze(path)} busy={busy === "scan"}>Analizza</Btn></>}>
+          <Card title="Cosa occupa spazio" subtitle="Sola lettura, al massimo 25 secondi." actions={<><input type="text" value={path} onChange={(e) => setPath(e.target.value)} placeholder="Cartella (vuoto = la tua cartella utente)" style={{ width: 300 }} className="mono" /><Btn variant="primary" onClick={() => analyze(path)} busy={busy === "scan"}>Analizza</Btn></>}>
             {!res ? <p className="dim">Scegli una cartella e premi «Analizza». Puoi entrare in una sottocartella cliccandola.</p> : (
               <div style={{ display: "grid", gap: 14 }}>
                 <p className="dim sm"><span className="mono">{res.path}</span> · {bytes(res.total_bytes)} in {res.scanned_files.toLocaleString("it-IT")} file · {duration(res.elapsed_ms / 1000)}{res.partial && <Badge kind="warn" title="L'analisi si è fermata al limite di tempo">risultato parziale</Badge>}</p>
