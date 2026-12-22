@@ -12,6 +12,7 @@ use crate::model::Confidence;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ThermalProfile {
     /// Temperatura massima di riferimento (°C).
     pub tmax: f64,
@@ -24,6 +25,7 @@ pub struct ThermalProfile {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Bands {
     /// Da qui in su: "caldo ma normale sotto carico".
     pub warm: f64,

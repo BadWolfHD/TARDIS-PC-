@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use std::time::Duration;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct RestoreStatus {
     pub readable: bool,
     pub last_ms: Option<i64>,
@@ -19,6 +20,7 @@ pub struct RestoreStatus {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct RestoreOutcome {
     /// `true` se è stato creato un punto nuovo.
     pub created: bool,

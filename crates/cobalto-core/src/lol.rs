@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SettingRow {
     pub source: String,
     pub section: String,
@@ -26,6 +27,7 @@ pub struct SettingRow {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LolSettings {
     pub rows: Vec<SettingRow>,
     pub width: Option<u32>,
@@ -41,6 +43,7 @@ pub struct LolSettings {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LogFinding {
     pub id: String,
     pub meaning: String,
@@ -50,6 +53,7 @@ pub struct LogFinding {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LolIntegrity"))]
 pub struct Integrity {
     pub checked: u32,
     pub problems: Vec<String>,
@@ -59,6 +63,7 @@ pub struct Integrity {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LolReport {
     pub found: bool,
     pub install_dir: String,
@@ -74,6 +79,7 @@ pub struct LolReport {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct RepairStep {
     pub id: String,
     pub title: String,

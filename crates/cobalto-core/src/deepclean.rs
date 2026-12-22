@@ -160,6 +160,7 @@ impl Item {
 
 /// Voce mostrata dall'interfaccia (con le dimensioni reali).
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CleanEntry"))]
 pub struct Entry {
     pub id: String,
     pub group: String,
@@ -180,6 +181,7 @@ pub struct Entry {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CleanItemResult"))]
 pub struct ItemResult {
     pub id: String,
     pub label: String,

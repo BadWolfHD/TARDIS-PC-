@@ -8,10 +8,12 @@ use crate::thermal::{self, TempState};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct DiskVerdict {
     pub number: String,
     pub name: String,
     /// "ok" | "warn" | "crit" | "unknown"
+    #[cfg_attr(test, ts(type = "\"ok\" | \"warn\" | \"crit\" | \"unknown\""))]
     pub level: String,
     /// Una frase, in italiano semplice.
     pub sentence: String,

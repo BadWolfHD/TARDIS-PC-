@@ -72,9 +72,11 @@ pub fn check_for_repair(repair_id: &str) -> Option<&'static [&'static str]> {
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "IntegrityOutcome"))]
 pub struct Outcome {
     pub op: String,
     /// "ok" | "problem" | "unknown" (da leggere) | "need_admin" | "error"
+    #[cfg_attr(test, ts(type = "\"ok\" | \"problem\" | \"unknown\" | \"need_admin\" | \"error\""))]
     pub state: String,
     pub headline: String,
     /// Cosa fare adesso, in italiano semplice.

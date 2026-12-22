@@ -39,6 +39,7 @@ pub struct Monitor {
 
 /// Punto leggero per i grafici.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct HistPoint {
     pub ts_ms: i64,
     pub cpu_pct: f64,
@@ -61,6 +62,7 @@ pub struct HistPoint {
 
 /// Statistiche aggregate su una finestra di tempo.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LiveStats {
     pub samples: usize,
     pub window_secs: u64,
@@ -505,6 +507,7 @@ impl Monitor {
 
 /// Minimo, massimo e media di una misura su una finestra, con l'ora in cui sono capitati.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Extreme {
     pub id: String,
     pub label: String,
@@ -519,6 +522,7 @@ pub struct Extreme {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Extremes {
     pub samples: usize,
     pub first_ms: Option<i64>,

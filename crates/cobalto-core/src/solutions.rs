@@ -17,9 +17,11 @@ use serde::{Deserialize, Serialize};
 const GIB: f64 = 1_073_741_824.0;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Solution {
     pub id: String,
     /// "subito" | "manutenzione" | "hardware"
+    #[cfg_attr(test, ts(type = "\"subito\" | \"manutenzione\" | \"hardware\""))]
     pub kind: String,
     pub title: String,
     /// Una sola frase: perché si propone.
@@ -30,6 +32,7 @@ pub struct Solution {
     pub route: Option<String>,
     pub route_label: Option<String>,
     /// "critical" | "warning" | "info"
+    #[cfg_attr(test, ts(type = "\"critical\" | \"warning\" | \"info\""))]
     pub severity: String,
     /// `true`: prova misurata o dichiarata da Windows. `false`: indizio da verificare.
     pub real: bool,

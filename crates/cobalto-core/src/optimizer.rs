@@ -29,11 +29,13 @@ pub const HIGH_PERF: &str = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
 const POWER_SAVER: &str = "a1841308-3541-4fab-bc81-f71556f20b4a";
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ActionInfo {
     pub id: String,
     pub target: Option<String>,
     pub title: String,
     /// "A" sicura · "B" consigliata · "C" avanzata · "D" rischiosa
+    #[cfg_attr(test, ts(type = "\"A\" | \"B\" | \"C\" | \"D\""))]
     pub tier: String,
     pub category: String,
     pub problem: String,
@@ -46,6 +48,7 @@ pub struct ActionInfo {
     pub requires_admin: bool,
     pub requires_restart: bool,
     /// "applicable" | "already_applied" | "info" | "unavailable"
+    #[cfg_attr(test, ts(type = "\"applicable\" | \"already_applied\" | \"info\" | \"unavailable\""))]
     pub state: String,
     pub state_reason: String,
     pub evidence: Vec<String>,
@@ -54,6 +57,7 @@ pub struct ActionInfo {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ScanOutput {
     pub actions: Vec<ActionInfo>,
     pub notes: Vec<String>,
@@ -61,6 +65,7 @@ pub struct ScanOutput {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ApplyOutcome {
     pub ok: bool,
     pub action_id: String,

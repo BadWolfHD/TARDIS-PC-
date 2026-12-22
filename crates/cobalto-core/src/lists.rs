@@ -8,31 +8,32 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct StartupEntry {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub id: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub command: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub exe: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub scope: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub location: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub approved_path: String,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub enabled: Option<bool>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub publisher: String,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub exists: Option<bool>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub size: Option<u64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub kind: String,
     // arricchimento
     pub class: String,
@@ -46,7 +47,7 @@ pub struct StartupEntry {
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct RawStartup {
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     items: Vec<StartupEntry>,
 }
 
@@ -107,23 +108,24 @@ pub fn list_startup(r: &dyn Runner) -> anyhow::Result<Vec<StartupEntry>> {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct ServiceInfo {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub display: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub state: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub start_mode: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub path: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub account: String,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub pid: Option<u64>,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub delayed: Option<bool>,
     // arricchimento
     pub vendor_class: String,
@@ -135,7 +137,7 @@ pub struct ServiceInfo {
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct RawServices {
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     services: Vec<ServiceInfo>,
 }
 
@@ -165,26 +167,27 @@ pub fn list_services(r: &dyn Runner) -> anyhow::Result<Vec<ServiceInfo>> {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AppEntry"))]
 #[serde(default)]
 pub struct AppInfo {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub version: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub publisher: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub install_date: String,
-    #[serde(with = "lf")]
+    #[serde(deserialize_with = "lf::deserialize")]
     pub size_kb: Option<f64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub location: String,
 }
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct RawApps {
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     apps: Vec<AppInfo>,
 }
 

@@ -16,8 +16,10 @@ const YEAR_MS: f64 = 365.25 * 86_400_000.0;
 const GENERIC: [&str; 6] = ["system product name", "to be filled by o.e.m.", "default string", "system version", "not applicable", "o.e.m."];
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct OverviewItem {
     /// "bios" | "cpu" | "gpu" | "chipset" | "audio" | "network" | "windows"
+    #[cfg_attr(test, ts(type = "\"bios\" | \"cpu\" | \"gpu\" | \"chipset\" | \"audio\" | \"network\" | \"windows\""))]
     pub id: String,
     pub label: String,
     /// Valore principale (versione o nome).
@@ -25,6 +27,7 @@ pub struct OverviewItem {
     pub date_ms: Option<i64>,
     pub age_years: Option<f64>,
     /// "ok" | "check" | "info" | "unknown"
+    #[cfg_attr(test, ts(type = "\"ok\" | \"check\" | \"info\" | \"unknown\""))]
     pub status: String,
     /// Una sola frase.
     pub note: String,
@@ -33,6 +36,7 @@ pub struct OverviewItem {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct UpdatesOverview {
     pub items: Vec<OverviewItem>,
     /// Modello da cercare sul sito del produttore.

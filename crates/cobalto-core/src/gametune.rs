@@ -46,6 +46,7 @@ impl Goal {
 /// Caratteristiche del PC che servono alle regole. Tutto ciò che non è stato letto resta `None`/0 e le regole
 /// scelgono il lato prudente dichiarandolo.
 #[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TunePc"))]
 pub struct Pc {
     pub gpu_name: String,
     pub gpu_vendor: String,
@@ -206,6 +207,7 @@ pub fn recommend(pc: &Pc, goal: Goal) -> Targets {
 // ───────────────────────────── Modello del piano ─────────────────────────────
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TuneChange"))]
 pub struct Change {
     pub id: String,
     pub key: String,
@@ -217,6 +219,7 @@ pub struct Change {
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TuneFile"))]
 pub struct FilePlan {
     pub id: String,
     /// "unreal" | "lol" | "cs2"
@@ -232,6 +235,7 @@ pub struct FilePlan {
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TuneManual"))]
 pub struct ManualItem {
     pub label: String,
     pub value: String,

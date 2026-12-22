@@ -23,27 +23,33 @@ pub const MIN_SESSION_S: u32 = 120;
 const OLD_YEARS: u32 = 8;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "VerdictFinding"))]
 pub struct Finding {
     pub id: String,
     pub title: String,
     pub summary: String,
     /// "critical" | "warning" | "info"
+    #[cfg_attr(test, ts(type = "\"critical\" | \"warning\" | \"info\""))]
     pub severity: String,
     /// `true`: misura diretta o stato dichiarato da Windows; `false`: indizio o inferenza.
     pub real: bool,
     pub evidence: Vec<String>,
     pub todo: Vec<String>,
     /// "salute" | "partita" | "hardware"
+    #[cfg_attr(test, ts(type = "\"salute\" | \"partita\" | \"hardware\""))]
     pub source: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "VerdictCause"))]
 pub struct Cause {
     /// "wear" | "limit" | "fixable"
+    #[cfg_attr(test, ts(type = "\"wear\" | \"limit\" | \"fixable\""))]
     pub id: String,
     pub label: String,
     pub question: String,
     /// "supported" | "possible" | "not_supported" | "unknown"
+    #[cfg_attr(test, ts(type = "\"supported\" | \"possible\" | \"not_supported\" | \"unknown\""))]
     pub status: String,
     pub summary: String,
     pub findings: Vec<Finding>,
@@ -54,8 +60,10 @@ pub struct Cause {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "VerdictComponent"))]
 pub struct Component {
     /// "cpu" | "gpu" | "ram" | "disk" | "board"
+    #[cfg_attr(test, ts(type = "\"cpu\" | \"gpu\" | \"ram\" | \"disk\" | \"board\""))]
     pub kind: String,
     pub name: String,
     pub details: Vec<String>,
@@ -65,6 +73,7 @@ pub struct Component {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "VerdictSession"))]
 pub struct SessionRef {
     pub id: String,
     pub game: String,
@@ -77,8 +86,10 @@ pub struct SessionRef {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Verdict {
     /// "fault" | "mixed" | "limit" | "fixable" | "check" | "fine" | "unknown"
+    #[cfg_attr(test, ts(type = "\"fault\" | \"mixed\" | \"limit\" | \"fixable\" | \"check\" | \"fine\" | \"unknown\""))]
     pub kind: String,
     pub headline: String,
     pub detail: String,
@@ -88,6 +99,7 @@ pub struct Verdict {
     pub notes: Vec<String>,
     /// Passi che l'utente può fare subito per avere un verdetto più completo:
     /// "stability_scan" (leggere il registro eventi di Windows) e "record_session" (registrare una partita).
+    #[cfg_attr(test, ts(type = "(\"stability_scan\" | \"record_session\")[]"))]
     pub actions: Vec<String>,
     /// «Cosa fare»: soluzioni concrete (subito, manutenzione, hardware) legate alle prove.
     pub solutions: Vec<Solution>,

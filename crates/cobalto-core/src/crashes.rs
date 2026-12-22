@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Bugcheck {
     pub ms: Option<i64>,
     /// Es. «0x00000133».
@@ -20,6 +21,7 @@ pub struct Bugcheck {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct DumpFile {
     pub name: String,
     pub size: u64,
@@ -27,6 +29,7 @@ pub struct DumpFile {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct CrashReport {
     pub scanned_ms: i64,
     pub days: u64,
@@ -45,18 +48,22 @@ pub struct CrashReport {
 
 /// Cosa il pulsante di un passo fa davvero: apre una pagina di Cobalto, una finestra di Windows o riavvia Cobalto da amministratore.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct FixAction {
     /// "route" (pagina di Cobalto, `#/…`) | "setting" (strumento di Windows, id di `open_windows_setting`) | "elevate" (riavvio come amministratore)
     /// | "winupdate" · "sfc" · "power_plan" (interventi che Cobalto esegue da sé dalla guida, ognuno con conferma)
+    #[cfg_attr(test, ts(type = "\"route\" | \"setting\" | \"elevate\" | \"winupdate\" | \"sfc\" | \"power_plan\""))]
     pub kind: String,
     pub target: String,
     pub label: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct FixStep {
     pub id: String,
     /// "subito" | "manutenzione" | "hardware"
+    #[cfg_attr(test, ts(type = "\"subito\" | \"manutenzione\" | \"hardware\""))]
     pub kind: String,
     pub title: String,
     /// Perché è nell'elenco, con i numeri dei tuoi dati.
@@ -68,12 +75,14 @@ pub struct FixStep {
 
 /// Quante segnalazioni puntano a un'area. Un codice può indicare più aree: sono indizi, non una diagnosi.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Suspect {
     pub area: String,
     pub count: usize,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct FixPlan {
     pub steps: Vec<FixStep>,
     pub suspects: Vec<Suspect>,

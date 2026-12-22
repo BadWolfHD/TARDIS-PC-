@@ -12,16 +12,19 @@ use crate::thermal::{self, TempState};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Hypothesis {
     pub id: String,
     pub label: String,
     /// "supported" | "not_supported" | "unknown"
+    #[cfg_attr(test, ts(type = "\"supported\" | \"not_supported\" | \"unknown\""))]
     pub status: String,
     pub evidence: Vec<String>,
     pub what_to_do: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Diagnosis {
     pub hypotheses: Vec<Hypothesis>,
     pub verdict: String,

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "StorageEntry"))]
 pub struct Entry {
     pub name: String,
     pub path: String,
@@ -17,12 +18,14 @@ pub struct Entry {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BigFile"))]
 pub struct FileEntry {
     pub path: String,
     pub bytes: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct StorageScan {
     pub path: String,
     pub entries: Vec<Entry>,

@@ -8,11 +8,13 @@ use serde_json::Value;
 use std::collections::HashMap;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BootCulprit"))]
 pub struct Culprit {
     /// Nome del file (es. `mssmbios` o `Programma.exe`).
     pub file: String,
     pub friendly: String,
     /// "app" | "driver" | "service"
+    #[cfg_attr(test, ts(type = "\"app\" | \"driver\" | \"service\""))]
     pub kind: String,
     pub kind_label: String,
     pub times: u32,
@@ -23,6 +25,7 @@ pub struct Culprit {
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "BootSlowReport"))]
 pub struct BootSlow {
     pub available: bool,
     pub reason: Option<String>,

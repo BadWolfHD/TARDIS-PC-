@@ -25,7 +25,9 @@ pub const ITEMS: [(&str, &str, &str, u32); 5] = [
 pub const LAPTOP_ONLY: [&str; 1] = ["battery"];
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MaintItem"))]
 pub struct Item {
+    #[cfg_attr(test, ts(type = "\"dust\" | \"paste\" | \"backup\" | \"updates\" | \"battery\""))]
     pub id: String,
     pub title: String,
     pub hint: String,
@@ -37,6 +39,7 @@ pub struct Item {
     /// Mesi passati dall'ultima volta.
     pub months_ago: Option<f64>,
     /// "never" (mai segnata: nessun promemoria) | "ok" | "due"
+    #[cfg_attr(test, ts(type = "\"never\" | \"ok\" | \"due\""))]
     pub state: String,
 }
 

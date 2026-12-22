@@ -6,10 +6,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct TuneItem {
     pub id: String,
     pub title: String,
     /// "ok" | "suggest" | "info" | "unavailable"
+    #[cfg_attr(test, ts(type = "\"ok\" | \"suggest\" | \"info\" | \"unavailable\""))]
     pub state: String,
     pub summary: String,
     pub evidence: Vec<String>,

@@ -236,12 +236,14 @@ pub fn parse_boots(v: &serde_json::Value) -> Vec<(i64, f64)> {
 // ───────────────────────────── lettura e giudizio ─────────────────────────────
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrendPoint"))]
 pub struct Point {
     pub ts: i64,
     pub v: f64,
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrendMetric"))]
 pub struct Metric {
     pub id: String,
     pub title: String,
@@ -249,12 +251,14 @@ pub struct Metric {
     pub points: Vec<Point>,
     pub latest: Option<f64>,
     /// "ok" | "watch" | "waiting" (pochi dati: nessun giudizio) | "info"
+    #[cfg_attr(test, ts(type = "\"ok\" | \"watch\" | \"waiting\" | \"info\""))]
     pub state: String,
     pub summary: String,
     pub caveat: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrendsData"))]
 pub struct Trends {
     pub metrics: Vec<Metric>,
     /// Cosa non si sta registrando e perché (sensore assente, solo portatili…).

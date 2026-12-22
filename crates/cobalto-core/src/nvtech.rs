@@ -181,6 +181,7 @@ const REFLEX_GAMES: &[&str] = &[
 // ───────────────────────────── scheda video ─────────────────────────────
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Tri {
     Yes,
@@ -189,6 +190,7 @@ pub enum Tri {
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NvCaps"))]
 pub struct GpuCaps {
     pub is_nvidia: bool,
     pub generation: Option<&'static str>,
@@ -451,6 +453,7 @@ pub fn listed_techs(game_name: &str) -> Vec<Listed> {
 // ───────────────────────────── valori consigliati ─────────────────────────────
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NvAdvice"))]
 pub struct Rec {
     pub value: String,
     pub why: String,
@@ -503,6 +506,7 @@ pub fn dlss_recommendation(goal: crate::gametune::Goal, w: u32, h: u32) -> Rec {
 // ───────────────────────────── schede per tecnologia ─────────────────────────────
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NvCard"))]
 pub struct TechCard {
     pub id: &'static str,
     pub name: &'static str,
@@ -510,8 +514,10 @@ pub struct TechCard {
     pub requirement: &'static str,
     pub gpu: Tri,
     /// `gpu_no` | `present` | `listed` | `maybe` | `not_found` | `info` (nessun gioco scelto)
+    #[cfg_attr(test, ts(type = "\"gpu_no\" | \"present\" | \"listed\" | \"maybe\" | \"not_found\" | \"info\""))]
     pub status: &'static str,
     pub evidence: Vec<String>,
+    #[cfg_attr(test, ts(type = "\"transformer\" | \"cnn\" | null"))]
     pub model: Option<&'static str>,
     pub advice: Option<Rec>,
     pub where_to_set: &'static str,

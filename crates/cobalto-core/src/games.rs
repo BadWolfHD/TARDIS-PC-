@@ -11,6 +11,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Game {
     pub id: String,
     pub name: String,
@@ -246,6 +247,7 @@ pub fn detect(roots: &Roots) -> Vec<Game> {
 // ───────────────────────────── Requisiti (opt-in) ─────────────────────────────
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Requirements {
     pub minimum: String,
     pub recommended: String,

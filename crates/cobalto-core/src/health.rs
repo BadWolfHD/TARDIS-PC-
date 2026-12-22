@@ -21,6 +21,7 @@ use crate::thermal::{self, TempState};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct Weights {
     pub hardware: f64,
@@ -38,6 +39,7 @@ impl Default for Weights {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct Thresholds {
     pub disk_free_warn_pct: f64,
@@ -78,6 +80,7 @@ impl Default for Thresholds {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct HealthConfig {
     pub weights: Weights,
@@ -94,6 +97,7 @@ impl Default for HealthConfig {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum CheckStatus {
     Ok,
@@ -107,6 +111,7 @@ pub enum CheckStatus {
 /// `Possible`: inferenza o lettura a bassa affidabilità: può essere un falso allarme.
 /// `Unavailable`: il dato non c'è (non è un problema).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum CheckClass {
     Real,
@@ -115,6 +120,7 @@ pub enum CheckClass {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Check {
     pub id: String,
     pub category: String,
@@ -130,6 +136,7 @@ pub struct Check {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct CategoryScore {
     pub id: String,
     pub name: String,
@@ -142,6 +149,7 @@ pub struct CategoryScore {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Factor {
     pub check_id: String,
     pub title: String,
@@ -154,6 +162,7 @@ pub struct Factor {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct HealthReport {
     pub generated_ms: i64,
     pub total: Option<u32>,

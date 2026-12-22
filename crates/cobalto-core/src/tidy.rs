@@ -84,6 +84,7 @@ pub struct Registry {
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TidyFile"))]
 pub struct FileItem {
     pub id: String,
     pub name: String,
@@ -95,6 +96,7 @@ pub struct FileItem {
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TidyGroup"))]
 pub struct DupGroup {
     pub id: String,
     pub size: u64,
@@ -104,6 +106,7 @@ pub struct DupGroup {
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TidyScan"))]
 pub struct FileScan {
     pub big: Vec<FileItem>,
     pub groups: Vec<DupGroup>,

@@ -6,16 +6,18 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct EventCount {
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub count: Option<u64>,
-    #[serde(with = "li")]
+    #[serde(deserialize_with = "li::deserialize")]
     pub last_ms: Option<i64>,
     pub sample: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct StabilityReport {
     pub scanned_ms: i64,
     pub days: u64,

@@ -27,9 +27,11 @@ struct Payload {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct AnalysisRow {
     pub ts: i64,
     pub health_total: Option<u32>,
+    #[cfg_attr(test, ts(type = "unknown"))]
     pub report: Value,
 }
 

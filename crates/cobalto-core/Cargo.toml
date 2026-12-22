@@ -33,6 +33,7 @@ libc = "0.2"
 [dev-dependencies]
 tiny_http = "0.12"
 tempfile = "3"
+ts-rs = { version = "12", default-features = false, features = ["serde-compat", "no-serde-warnings"] }
 
 [[example]]
 name = "devbridge"

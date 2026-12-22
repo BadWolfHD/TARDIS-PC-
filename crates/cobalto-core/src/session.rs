@@ -56,6 +56,7 @@ impl FrameParser {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SeriesPoint {
     pub t: u32,
     pub fps: Option<f64>,
@@ -71,6 +72,7 @@ pub struct SeriesPoint {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "FpsDrop"))]
 pub struct Drop {
     pub start_s: u32,
     pub duration_s: u32,
@@ -84,6 +86,7 @@ pub struct Drop {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SessionSummary {
     pub duration_s: u32,
     pub fps_available: bool,
@@ -363,6 +366,7 @@ fn spawn_source(exe: &Path, process: &str, shared: Arc<Mutex<Shared>>) -> Result
 // ───────────────────────────── Registratore ─────────────────────────────
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct RecorderStatus {
     pub active: bool,
     pub id: String,
@@ -620,6 +624,7 @@ impl Recorder {
 
 /// Sessione completa (riepilogo + serie al secondo).
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "GameSession"))]
 pub struct Value2 {
     pub id: String,
     pub game: String,
@@ -695,8 +700,8 @@ mod tests {
     #[test]
     fn drops_need_three_consecutive_seconds_and_report_metrics_at_that_time() {
         let mut s: Vec<SeriesPoint> = (0..30).map(|t| pt(t, Some(144.0), Some(60.0), Some(65.0))).collect();
-        for t in 10..14 {
-            s[t] = pt(t as u32, Some(40.0), Some(99.0), Some(88.0));
+        for p in &mut s[10..14] {
+            *p = pt(p.t, Some(40.0), Some(99.0), Some(88.0));
         }
         s[20] = pt(20, Some(30.0), None, None); // un solo secondo: non è un calo
         let d = find_drops(&s);

@@ -9,9 +9,11 @@ use serde::Serialize;
 use serde_json::Value;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "SigItemInfo"))]
 pub struct SigItem {
     pub path: String,
     /// "valid" | "unsigned" | "invalid" | "unknown" | "missing"
+    #[cfg_attr(test, ts(type = "\"valid\" | \"unsigned\" | \"invalid\" | \"unknown\" | \"missing\""))]
     pub status: String,
     pub signer: String,
     pub detail: String,

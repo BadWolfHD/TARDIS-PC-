@@ -11,12 +11,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct BackupRecord {
     pub id: String,
     pub device_id: String,
     pub ts: i64,
     pub action_id: String,
     pub title: String,
+    #[cfg_attr(test, ts(type = "unknown"))]
     pub payload: Value,
     pub restored_ms: Option<i64>,
 }

@@ -29,16 +29,20 @@ pub fn valid_id(id: &str) -> bool {
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "InstallItem"))]
 pub struct Item {
     pub id: String,
     pub title: String,
     /// "ok" | "partial" | "failed" | "aborted" | "unknown"
+    #[cfg_attr(test, ts(type = "\"ok\" | \"partial\" | \"failed\" | \"aborted\" | \"unknown\""))]
     pub state: String,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "InstallResult"))]
 pub struct Outcome {
     /// "ok" | "problem" | "need_admin" | "error"
+    #[cfg_attr(test, ts(type = "\"ok\" | \"problem\" | \"need_admin\" | \"error\""))]
     pub state: String,
     pub headline: String,
     pub advice: Option<String>,

@@ -5,6 +5,8 @@
 pub mod app;
 pub mod backup;
 pub mod battery;
+#[cfg(test)]
+mod bindings;
 pub mod bootslow;
 pub mod care;
 pub mod cleaner;

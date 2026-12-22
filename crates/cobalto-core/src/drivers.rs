@@ -11,40 +11,42 @@ use crate::lenient::{lb, li, ls, lu, lv};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct DriverEntry {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub class: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub version: String,
-    #[serde(with = "li")]
+    #[serde(deserialize_with = "li::deserialize")]
     pub date_ms: Option<i64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub manufacturer: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub provider: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub inf: String,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub signed: Option<bool>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub device_id: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct ProblemDevice {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub class: String,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub code: Option<u64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub status: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub device_id: String,
     /// Compilato dal core.
     pub explanation: String,
@@ -52,6 +54,7 @@ pub struct ProblemDevice {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct DriverCategory {
     pub id: String,
     pub label: String,
@@ -59,6 +62,7 @@ pub struct DriverCategory {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct OfficialSource {
     pub label: String,
     pub vendor: String,
@@ -67,6 +71,7 @@ pub struct OfficialSource {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct DriverScan {
     pub scanned_ms: i64,
     pub categories: Vec<DriverCategory>,
@@ -77,30 +82,33 @@ pub struct DriverScan {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct UpdateItem {
     /// Identificatore dell'aggiornamento in Windows Update (GUID): serve a installare solo ciò che l'utente ha scelto.
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub id: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub title: String,
-    #[serde(rename = "type", with = "ls")]
+    /// "driver" o "software". Lo script lo chiama `type`; l'interfaccia riceve `kind` e su questo decide cosa preselezionare.
+    #[serde(alias = "type", deserialize_with = "ls::deserialize")]
     pub kind: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub categories: String,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub reboot: Option<bool>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub kb: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub driver_manufacturer: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub driver_model: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub severity: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct UpdateScan {
     pub scanned_ms: i64,
     pub items: Vec<UpdateItem>,
@@ -112,9 +120,9 @@ pub struct UpdateScan {
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct RawDrivers {
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     drivers: Vec<DriverEntry>,
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     problems: Vec<ProblemDevice>,
     errors: serde_json::Value,
 }
@@ -122,9 +130,9 @@ struct RawDrivers {
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct RawUpdates {
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     updates: Vec<UpdateItem>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     error: String,
 }
 
@@ -275,6 +283,12 @@ pub fn official_sources(board_vendor: &str, gpu_vendors: &[String]) -> Vec<Offic
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_interface_can_tell_drivers_from_other_updates() {
+        let scan = parse_update_scan(&serde_json::json!({ "updates": [{ "id": "x", "title": "Scheda audio", "type": "driver" }] }), 1);
+        assert_eq!(serde_json::to_value(&scan).unwrap()["items"][0]["kind"], "driver");
+    }
 
     #[test]
     fn categorizes_and_flags_problems() {

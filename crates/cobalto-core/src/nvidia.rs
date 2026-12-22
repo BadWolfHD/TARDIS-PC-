@@ -14,6 +14,7 @@ use std::time::Duration;
 
 /// Impostazione del driver che l'utente può cambiare a mano nell'app NVIDIA (Cobalto non la scrive).
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NvManualSetting"))]
 pub struct ManualSetting {
     pub key: &'static str,
     /// Nome della voce come compare nell'app NVIDIA (Grafica → Impostazioni programma → Impostazioni driver).
