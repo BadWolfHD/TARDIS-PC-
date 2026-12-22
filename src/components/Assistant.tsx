@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import type { AssistantState, Ring } from "../lib/assistant";
 import { motionOn } from "../lib/motion";
 import { typeSteps } from "../lib/typewriter";
+import { CountUp } from "./DoneBurst";
 import { CobaltoMark } from "./Logo";
 import { ringColor, ScanChecklist, type ScanStep } from "./StatusHero";
 
@@ -28,12 +29,12 @@ export function Say({ text, className = "as-say", tag: Tag = "h1" }: { text: str
 }
 
 /** Un anello piccolo: voto vero della categoria o «—». Fuori dalla Home (tutorial) non è un collegamento. */
-export function RingMini({ r, busy, link = true }: { r: Ring; busy: boolean; link?: boolean }) {
+export function RingMini({ r, busy, link = true, count = false, i = 0 }: { r: Ring; busy: boolean; link?: boolean; /** Il numero sale da zero (tutorial). */ count?: boolean; /** Posizione, per far partire gli anelli uno dopo l'altro. */ i?: number }) {
   const R = 40;
   const C = 2 * Math.PI * R;
   const pct = r.score == null ? 0 : Math.max(0, Math.min(100, r.score)) / 100;
   const cls = `as-ring ${r.score == null ? "empty" : ""} ${busy ? "busy" : ""}`;
-  const style = { "--rc": ringColor(r.score) } as CSSProperties;
+  const style = { "--rc": ringColor(r.score), "--i": i } as CSSProperties;
   const label = `${r.label}: ${r.score == null ? "non misurato" : `${r.score} su 100`}`;
   const inner = (
     <>
@@ -41,7 +42,7 @@ export function RingMini({ r, busy, link = true }: { r: Ring; busy: boolean; lin
         <circle className="track" cx="48" cy="48" r={R} />
         <circle className="arc" cx="48" cy="48" r={R} strokeDasharray={`${C}`} strokeDashoffset={C * (1 - pct)} transform="rotate(-90 48 48)" />
       </svg>
-      <b>{r.score ?? "—"}</b>
+      <b>{r.score == null ? "—" : count ? <CountUp value={r.score} fmt={String} ms={1300} /> : r.score}</b>
       <span>{r.label}</span>
     </>
   );

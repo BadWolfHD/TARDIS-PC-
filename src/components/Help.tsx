@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { TOUR, helpFor } from "../lib/help";
 import { call } from "../lib/api";
 import { ringsFrom, tutorialSay } from "../lib/assistant";
 import { motionOn } from "../lib/motion";
-import { FIRST_CHECK_KEY, runPlan, SCANNED_EVENT, scanPlanSteps, tutorialScenes, type Scene, type ScanStep, type StepId } from "../lib/scanPlan";
+import { FIRST_CHECK_KEY, runPlan, SCANNED_EVENT, scanPlanSteps, scanProgress, tutorialScenes, type Scene, type ScanStep, type StepId } from "../lib/scanPlan";
 import type { HealthReport, HealthResponse } from "../lib/types";
 import { RingMini } from "./Assistant";
 import { ScanChecklist } from "./StatusHero";
@@ -160,10 +160,30 @@ export function Tutorial() {
   const ecg = useMemo(() => ecgGeometry(scenes.length), [scenes.length]);
   const rects = useTourRects(scene === "tour");
   const stops = TOUR.map((t, k) => ({ ...t, rect: rects[k] ?? null })).filter((t) => t.rect);
-  const next = () => setI((n) => Math.min(scenes.length - 1, n + 1));
+  // Con le animazioni vivaci la scena esce scivolando prima che entri la successiva; il tutorial si chiude con uno zoom.
+  const [leaving, setLeaving] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const moving = useRef(false);
+  const next = () => {
+    const step = () => setI((n) => Math.min(scenes.length - 1, n + 1));
+    if (!motionOn()) return step();
+    if (moving.current) return; // un doppio clic non salta una scena
+    moving.current = true;
+    setLeaving(true);
+    window.setTimeout(() => {
+      moving.current = false;
+      setLeaving(false);
+      step();
+    }, 280);
+  };
+  const close = () => {
+    if (!motionOn()) return closeTutorial();
+    setClosing(true);
+    window.setTimeout(closeTutorial, 420);
+  };
   const finish = () => {
-    closeTutorial();
     if (scene === "tour") window.location.hash = "#/dashboard";
+    close();
   };
 
   // Il controllo vero: gli stessi passi di «Controlla il PC». Il voto arriva dalla salute calcolata adesso.
@@ -235,10 +255,11 @@ export function Tutorial() {
   }, [scene]);
 
   const say = tutorialSay(loaded, report);
+  const progress = scanProgress(steps);
   const cur = stops[Math.min(stop, stops.length - 1)];
 
   return createPortal(
-    <div className={`tut s-${scene}`} data-step={i} role="dialog" aria-modal="true" aria-label="Tutorial di Cobalto" style={{ ["--tc" as string]: SCENE_COLOR[scene], ["--ti" as string]: i }}>
+    <div className={`tut s-${scene} ${closing ? "closing" : ""}`} data-step={i} role="dialog" aria-modal="true" aria-label="Tutorial di Cobalto" style={{ ["--tc" as string]: SCENE_COLOR[scene], ["--ti" as string]: i }}>
       {scene === "tour" && cur?.rect && (
         <>
           <div className="tut-spot" aria-hidden style={{ width: cur.rect.width + 12, height: cur.rect.height + 12, transform: `translate(${cur.rect.left - 6}px, ${cur.rect.top - 6}px)` }} />
@@ -247,14 +268,32 @@ export function Tutorial() {
           </div>
         </>
       )}
+      <div className="tut-aurora" aria-hidden>
+        <i />
+        <i />
+        <i />
+      </div>
+      {scene === "tour" && cur?.rect && (
+        <div className="tut-ping" key={`ping-${cur.id}`} aria-hidden style={{ width: cur.rect.width + 12, height: cur.rect.height + 12, transform: `translate(${cur.rect.left - 6}px, ${cur.rect.top - 6}px)` }} />
+      )}
       <div className="tut-stage" aria-hidden>
-        <CobaltoMark className="tut-crystal" mode={scene === "hello" ? "assemble" : scene === "scan" && !loaded ? "beat" : "static"} />
+        <div className="tut-core">
+          <span className="tut-sparks">
+            {Array.from({ length: 12 }, (_, k) => <i key={k} style={{ "--k": k } as CSSProperties} />)}
+          </span>
+          <svg className="tut-orbit" viewBox="0 0 100 100">
+            <circle className="track" cx="50" cy="50" r="47" pathLength={1} />
+            <circle className="arc" cx="50" cy="50" r="47" pathLength={1} style={{ strokeDashoffset: 1 - progress }} transform="rotate(-90 50 50)" />
+          </svg>
+          <span className="tut-comet" />
+          <CobaltoMark className="tut-crystal" mode={scene === "hello" ? "assemble" : scene === "scan" && !loaded ? "beat" : "static"} />
+        </div>
       </div>
       <div className="tut-brand" aria-hidden>
         <CobaltoMark mode="static" />
         <b>Cobalto</b>
       </div>
-      <div className={`tut-card ${scene === "hello" ? "welcome" : ""}`} key={scene}>
+      <div className={`tut-card ${scene === "hello" ? "welcome" : ""} ${leaving ? "out" : ""}`} key={scene}>
         {scene === "hello" && (
           <h2 className="tut-hello">
             <span className="hello">Ciao, sono</span>
@@ -276,9 +315,10 @@ export function Tutorial() {
         {scene === "result" && (
           <>
             <Words text={say} />
-            <div className="tut-rings">
-              {ringsFrom(report).map((r) => (
-                <RingMini key={r.id} r={r} busy={!loaded} link={false} />
+            <div className={`tut-rings ${loaded && report ? "done" : ""}`}>
+              {loaded && report && <span className="tut-wave" aria-hidden />}
+              {ringsFrom(report).map((r, k) => (
+                <RingMini key={r.id} r={r} busy={!loaded} link={false} count i={k} />
               ))}
             </div>
             <p>In Home ti dico cosa fare, un passo alla volta.</p>
@@ -292,7 +332,7 @@ export function Tutorial() {
         )}
       </div>
       <div className="tut-foot">
-        <button className="tut-skip" onClick={closeTutorial} hidden={last}>
+        <button className="tut-skip" onClick={close} hidden={last}>
           {scene === "ask" ? "Più tardi" : "Salta"}
         </button>
         <div className="tut-ecg" aria-hidden>

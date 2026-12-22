@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runPlan, scanPlanSteps, tutorialScenes } from "./scanPlan";
+import { runPlan, scanPlanSteps, scanProgress, tutorialScenes, type ScanStep } from "./scanPlan";
 import { TOUR } from "./help";
 
 describe("passi del controllo", () => {
@@ -45,5 +45,17 @@ describe("scene del tutorial", () => {
   it("il giro del menu passa dalle 4 voci, una parola ciascuna", () => {
     expect(TOUR.map((t) => t.id)).toEqual(["dashboard", "games", "pc", "tools"]);
     for (const t of TOUR) expect(t.word.split(" ").length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe("scanProgress", () => {
+  const st = (...s: ScanStep["state"][]): ScanStep[] => s.map((state, k) => ({ id: `s${k}`, label: "x", state }));
+  it("conta i passi finiti, riusciti o no, sul totale", () => {
+    expect(scanProgress(st("ok", "fail", "run", "wait"))).toBe(0.5);
+    expect(scanProgress(st("ok", "ok"))).toBe(1);
+  });
+  it("senza passi o all'inizio è zero", () => {
+    expect(scanProgress([])).toBe(0);
+    expect(scanProgress(st("run", "wait"))).toBe(0);
   });
 });

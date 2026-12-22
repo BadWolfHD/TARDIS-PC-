@@ -59,3 +59,9 @@ export type Scene = "hello" | "ask" | "scan" | "result" | "tour";
 export function tutorialScenes(checked: boolean): Scene[] {
   return checked ? ["hello", "result", "tour"] : ["hello", "ask", "scan", "result", "tour"];
 }
+
+/** Quanto del controllo è finito (0–1): i passi riusciti e quelli falliti contano allo stesso modo. */
+export function scanProgress(steps: ScanStep[]): number {
+  if (steps.length === 0) return 0;
+  return steps.filter((s) => s.state === "ok" || s.state === "fail").length / steps.length;
+}

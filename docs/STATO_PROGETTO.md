@@ -313,3 +313,12 @@ Solo interfaccia: nessuna modifica al nucleo Rust, ai comandi, ai dati o alle fu
 - Sottotitoli delle schede e avvisi lunghi accorciati; le frasi tolte non spariscono: stanno nel pannello «?» della pagina (`help.ts`, sezione note). Le avvertenze di sicurezza (Cestino, file non toccati, chiudere il gioco, salvare prima di chiudere un programma) restano dove servono.
 - Il «?» della Home descrive la Home nuova (frase, «Sistema tutto», anelli, «Fammi vedere», «Prossima cosa», «Questo mese», «Adesso»).
 - Verifica: typecheck, 96 test, build; giro di tutte le pagine in Chromium senza errori in console.
+
+### Le pagine parlano, il tutorial si anima (22-12-2026)
+
+- Gaming, Ottimizzazione e Monitoraggio aprono con la voce di Cobalto (`PageVoice`): nome della pagina in piccolo, una frase dai dati veri, al più un pulsante che fa una cosa vera («Termina e analizza», «Apri l'ultima», «Misura una partita», «Mostrami il primo», «Chi la usa?»). Le frasi stanno in `src/lib/pageVoice.ts`, con test; il Monitoraggio non rimbalza attorno alle soglie (resta in avviso finché il valore non scende di 5 punti).
+- Pulizia profonda e pulizia del singolo gioco: in testa «Posso liberare circa X» con «Pulisci…», che apre la stessa conferma di sempre.
+- Monitoraggio: rete, dischi, minimi/massimi e sensori restano tutti, piegati sotto «Altri grafici e sensori».
+- Dopo una pulizia o un intervento riuscito: spunta che si disegna, scintille e numero che sale («Ho liberato 2,1 GB»).
+- Tutorial: luci di sfondo in movimento, scintille attorno al cristallo, anello che si riempie durante il controllo con una cometa, anelli del voto in sequenza coi numeri che salgono e un'onda, impulso sulla voce del giro, uscite delle scene e chiusura con zoom. Tutto spento con «Sobrie» e con «riduci movimento».
+- Verifica: typecheck, 120 test, build; Chromium col nucleo reale e con dati Windows simulati solo nel browser di prova (pulizia fino all'esito, «Mostrami il primo» fino all'intervento applicato); tutorial a 1440, 900 e 600 px, vivaci e sobrie; nessun errore in console. Non provato su Windows.
