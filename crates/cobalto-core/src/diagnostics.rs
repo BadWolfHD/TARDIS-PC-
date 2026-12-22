@@ -60,7 +60,16 @@ pub fn build(i: &ReportInput) -> String {
     line(&mut s, "Non contiene nome utente, nome del PC né file personali (oscurati).".into());
     line(&mut s, String::new());
     line(&mut s, format!("Sistema: {}", if i.os.is_empty() { "n.d.".to_string() } else { i.os.clone() }));
-    line(&mut s, format!("Windows: {} · PowerShell: {} · amministratore: {} · modalità: {}", yn(i.is_windows), yn(i.powershell), yn(i.is_admin), if i.portable { "eseguibile unico (cartella dati accanto)" } else { "installata" }));
+    line(
+        &mut s,
+        format!(
+            "Windows: {} · PowerShell: {} · amministratore: {} · modalità: {}",
+            yn(i.is_windows),
+            yn(i.powershell),
+            yn(i.is_admin),
+            if i.portable { "eseguibile unico (cartella dati accanto)" } else { "installata" }
+        ),
+    );
     line(&mut s, format!("CPU: {}", if i.cpu.is_empty() { "n.d." } else { &i.cpu }));
     line(&mut s, format!("GPU: {}", if i.gpus.is_empty() { "n.d.".to_string() } else { i.gpus.join(" / ") }));
     line(&mut s, format!("RAM: {}", i.ram_gb.map(|g| format!("{g} GB")).unwrap_or_else(|| "n.d.".into())));
@@ -120,7 +129,23 @@ mod tests {
             LogEntry { id: 1, ts: 1_000_000, level: "warn".into(), kind: "comando".into(), message: "powershell:drivers".into(), details: r"uscita Some(1): C:\Users\mario\x non trovato".into() },
             LogEntry { id: 2, ts: 1_100_000, level: "info".into(), kind: "comando".into(), message: "powershell:inventory".into(), details: "ok".into() },
         ];
-        let r = build(&ReportInput { version: "0.1.0", is_windows: true, is_admin: false, powershell: true, portable: true, os: "Windows 11 Pro 26100".into(), cpu: "i5".into(), gpus: vec!["RTX".into()], ram_gb: Some(32), scan_state: &st, presentmon: "pronto".into(), sensors: "non disponibili".into(), log: &log, hide: vec!["mario".into()], now_ms: 1_600_000 });
+        let r = build(&ReportInput {
+            version: "0.1.0",
+            is_windows: true,
+            is_admin: false,
+            powershell: true,
+            portable: true,
+            os: "Windows 11 Pro 26100".into(),
+            cpu: "i5".into(),
+            gpus: vec!["RTX".into()],
+            ram_gb: Some(32),
+            scan_state: &st,
+            presentmon: "pronto".into(),
+            sensors: "non disponibili".into(),
+            log: &log,
+            hide: vec!["mario".into()],
+            now_ms: 1_600_000,
+        });
         assert!(r.contains("Cobalto 0.1.0") && r.contains("stability: errore: tempo scaduto") && r.contains("powershell:drivers"));
         assert!(!r.to_lowercase().contains("mario"));
         assert!(r.contains("Errori e avvisi recenti (1)") && r.contains("10 min fa"));

@@ -6,9 +6,9 @@
 
 use crate::deepclean::GameProfile;
 use crate::gametune::{Goal, Pc};
-use serde::Serialize;
 use crate::ps::{scripts, Runner};
 use anyhow::{bail, Result};
+use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -53,7 +53,8 @@ pub fn is_nvidia(pc: &Pc) -> bool {
 
 /// Eseguibili del gioco da associare al profilo: quelli noti al rilevamento, senza programmi di servizio.
 pub fn likely_game_exes(g: &GameProfile) -> Vec<String> {
-    const SKIP: &[&str] = &["crash", "unins", "setup", "redist", "vc_redist", "dxsetup", "dotnet", "install", "launcher", "eac", "easyanticheat", "battleye", "beservice", "helper", "updater", "report", "client.exe"];
+    const SKIP: &[&str] =
+        &["crash", "unins", "setup", "redist", "vc_redist", "dxsetup", "dotnet", "install", "launcher", "eac", "easyanticheat", "battleye", "beservice", "helper", "updater", "report", "client.exe"];
     let mut v: Vec<String> = g
         .process_names
         .iter()

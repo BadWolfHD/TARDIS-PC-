@@ -38,10 +38,7 @@ impl BackupStore {
         let ts = now_ms();
         let text = serde_json::to_string(payload)?;
         self.db.with(|c| {
-            c.execute(
-                "INSERT INTO backups(id,device_id,ts,action_id,title,payload) VALUES(?1,?2,?3,?4,?5,?6)",
-                params![id, device_id, ts, action_id, title, text],
-            )?;
+            c.execute("INSERT INTO backups(id,device_id,ts,action_id,title,payload) VALUES(?1,?2,?3,?4,?5,?6)", params![id, device_id, ts, action_id, title, text])?;
             Ok(())
         })?;
         // Copia leggibile: utile se il database venisse perso. Non è obbligatoria.

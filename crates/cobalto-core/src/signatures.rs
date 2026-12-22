@@ -63,7 +63,12 @@ pub fn parse(v: &Value, asked: &[String]) -> Vec<SigItem> {
         .into_iter()
         .filter_map(|it| {
             let path = it["path"].as_str()?.to_string();
-            asked.contains(&path.to_lowercase()).then(|| SigItem { status: norm_status(it["status"].as_str().unwrap_or("")).to_string(), signer: cut(it["signer"].as_str().unwrap_or(""), 80), detail: cut(it["detail"].as_str().unwrap_or(""), 120), path })
+            asked.contains(&path.to_lowercase()).then(|| SigItem {
+                status: norm_status(it["status"].as_str().unwrap_or("")).to_string(),
+                signer: cut(it["signer"].as_str().unwrap_or(""), 80),
+                detail: cut(it["detail"].as_str().unwrap_or(""), 120),
+                path,
+            })
         })
         .collect()
 }
@@ -79,7 +84,14 @@ mod tests {
 
     #[test]
     fn only_existing_executables_are_checked_once_each() {
-        let es = vec![entry(r"C:\A\a.exe", Some(true)), entry(r"c:\a\A.EXE", Some(true)), entry(r"C:\B\b.bat", Some(true)), entry(r"C:\C\c.exe", Some(false)), entry("", Some(true)), entry(r"C:\D\d.dll", Some(true))];
+        let es = vec![
+            entry(r"C:\A\a.exe", Some(true)),
+            entry(r"c:\a\A.EXE", Some(true)),
+            entry(r"C:\B\b.bat", Some(true)),
+            entry(r"C:\C\c.exe", Some(false)),
+            entry("", Some(true)),
+            entry(r"C:\D\d.dll", Some(true)),
+        ];
         assert_eq!(candidate_paths(&es), vec![r"C:\A\a.exe".to_string(), r"C:\D\d.dll".to_string()]);
     }
 

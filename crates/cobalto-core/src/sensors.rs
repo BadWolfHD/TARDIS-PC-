@@ -305,7 +305,15 @@ pub fn pick_gpu_from_raw(raw: &[RawSensor]) -> Vec<GpuLive> {
         let power = g.iter().find(|s| is_kind(s, "Power") && (s.name.to_lowercase().contains("package") || s.name.to_lowercase().contains("gpu")));
         out.push(GpuLive {
             name,
-            vendor: if k.contains("nvidia") { "NVIDIA".into() } else if k.contains("amd") || k.contains("ati") { "AMD".into() } else if k.contains("intel") { "Intel".into() } else { String::new() },
+            vendor: if k.contains("nvidia") {
+                "NVIDIA".into()
+            } else if k.contains("amd") || k.contains("ati") {
+                "AMD".into()
+            } else if k.contains("intel") {
+                "Intel".into()
+            } else {
+                String::new()
+            },
             util_pct: util.map(|s| s.value.clamp(0.0, 100.0)),
             temp_c: temp.map(|s| s.value),
             core_mhz: clock.map(|s| s.value),
@@ -773,11 +781,7 @@ mod tests {
 
     #[test]
     fn clock_is_average_of_core_clocks_only() {
-        let r = vec![
-            raw("cpu", "CPU Core #1", "Clock", 4000.0, ""),
-            raw("cpu", "CPU Core #2", "Clock", 4400.0, ""),
-            raw("cpu", "Bus Speed", "Clock", 100.0, ""),
-        ];
+        let r = vec![raw("cpu", "CPU Core #1", "Clock", 4000.0, ""), raw("cpu", "CPU Core #2", "Clock", 4400.0, ""), raw("cpu", "Bus Speed", "Clock", 100.0, "")];
         assert_eq!(pick_cpu_clock(&r), Some(4200.0));
     }
 

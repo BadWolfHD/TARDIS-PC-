@@ -80,10 +80,24 @@ pub fn guess_integrated(name: &str) -> Option<bool> {
     if n.contains("microsoft basic") || n.contains("remote display") || n.contains("virtual") {
         return None;
     }
-    if n.contains("geforce") || n.contains("nvidia") || n.contains("quadro") || n.contains("radeon rx") || n.contains("radeon pro") || n.contains(" arc ") || n.contains("arc(tm)") || n.contains("intel arc") {
+    if n.contains("geforce")
+        || n.contains("nvidia")
+        || n.contains("quadro")
+        || n.contains("radeon rx")
+        || n.contains("radeon pro")
+        || n.contains(" arc ")
+        || n.contains("arc(tm)")
+        || n.contains("intel arc")
+    {
         return Some(false);
     }
-    if n.contains("uhd graphics") || n.contains("hd graphics") || n.contains("iris") || n.ends_with("radeon(tm) graphics") || n.ends_with("radeon graphics") || n.contains("vega") && n.contains("graphics") {
+    if n.contains("uhd graphics")
+        || n.contains("hd graphics")
+        || n.contains("iris")
+        || n.ends_with("radeon(tm) graphics")
+        || n.ends_with("radeon graphics")
+        || n.contains("vega") && n.contains("graphics")
+    {
         return Some(true);
     }
     None

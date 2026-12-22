@@ -55,7 +55,13 @@ pub fn parse(v: &Value, now_ms: i64) -> BootSlow {
     let window = v["days"].as_u64().unwrap_or(60).clamp(7, 180) as u32;
     if v["ok"].as_bool() == Some(false) {
         let why = v["error"].as_str().unwrap_or("registro non leggibile");
-        return BootSlow { available: false, reason: Some(format!("Windows non ha dato il registro dei rallentamenti all'avvio ({why}). Può servire avviare Cobalto come amministratore.")), window_days: window, generated_ms: now_ms, ..Default::default() };
+        return BootSlow {
+            available: false,
+            reason: Some(format!("Windows non ha dato il registro dei rallentamenti all'avvio ({why}). Può servire avviare Cobalto come amministratore.")),
+            window_days: window,
+            generated_ms: now_ms,
+            ..Default::default()
+        };
     }
     let items: Vec<&Value> = match &v["items"] {
         Value::Array(a) => a.iter().collect(),
@@ -96,16 +102,30 @@ pub fn parse(v: &Value, now_ms: i64) -> BootSlow {
     }
     let mut culprits: Vec<Culprit> = by
         .into_values()
-        .map(|a| Culprit { file: a.file, friendly: a.friendly, kind: a.kind.into(), kind_label: a.label.into(), times: a.times, avg_lost_s: a.sum / a.times as f64 / 1000.0, max_lost_s: a.max / 1000.0, last_ms: a.last })
+        .map(|a| Culprit {
+            file: a.file,
+            friendly: a.friendly,
+            kind: a.kind.into(),
+            kind_label: a.label.into(),
+            times: a.times,
+            avg_lost_s: a.sum / a.times as f64 / 1000.0,
+            max_lost_s: a.max / 1000.0,
+            last_ms: a.last,
+        })
         .collect();
     // Prima chi fa perdere più tempo in totale (media × volte), poi per nome, così l'ordine è stabile.
-    culprits.sort_by(|a, b| (b.avg_lost_s * b.times as f64).partial_cmp(&(a.avg_lost_s * a.times as f64)).unwrap_or(std::cmp::Ordering::Equal).then_with(|| a.file.to_lowercase().cmp(&b.file.to_lowercase())));
+    culprits.sort_by(|a, b| {
+        (b.avg_lost_s * b.times as f64).partial_cmp(&(a.avg_lost_s * a.times as f64)).unwrap_or(std::cmp::Ordering::Equal).then_with(|| a.file.to_lowercase().cmp(&b.file.to_lowercase()))
+    });
     culprits.truncate(12);
     let summary = match culprits.first() {
         None => format!("Negli ultimi {window} giorni Windows non ha segnalato nessun programma, driver o servizio che abbia rallentato l'avvio."),
         Some(c) => {
             let name = if c.friendly.is_empty() { c.file.clone() } else { format!("{} ({})", c.friendly, c.file) };
-            format!("{} segnalazioni negli ultimi {window} giorni. Quello che ha fatto perdere più tempo in totale è {name}: {} volte, in media {:.1} s oltre il normale.", reports, c.times, c.avg_lost_s)
+            format!(
+                "{} segnalazioni negli ultimi {window} giorni. Quello che ha fatto perdere più tempo in totale è {name}: {} volte, in media {:.1} s oltre il normale.",
+                reports, c.times, c.avg_lost_s
+            )
         }
     };
     BootSlow { available: true, reason: None, window_days: window, reports, culprits, summary, generated_ms: now_ms }

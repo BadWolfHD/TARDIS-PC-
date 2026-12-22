@@ -22,13 +22,41 @@ pub struct Op {
 }
 
 pub const OPS: [Op; 5] = [
-    Op { id: "image_check", title: "Immagine di Windows: controllo rapido", blurb: "Chiede a Windows se i suoi componenti risultano già segnati come danneggiati.", how_long: "meno di un minuto", timeout_secs: 300, repair: false },
-    Op { id: "image_scan", title: "Immagine di Windows: controllo completo", blurb: "Windows rilegge i propri componenti e cerca danni veri.", how_long: "da 5 a 15 minuti", timeout_secs: 2400, repair: false },
+    Op {
+        id: "image_check",
+        title: "Immagine di Windows: controllo rapido",
+        blurb: "Chiede a Windows se i suoi componenti risultano già segnati come danneggiati.",
+        how_long: "meno di un minuto",
+        timeout_secs: 300,
+        repair: false,
+    },
+    Op {
+        id: "image_scan",
+        title: "Immagine di Windows: controllo completo",
+        blurb: "Windows rilegge i propri componenti e cerca danni veri.",
+        how_long: "da 5 a 15 minuti",
+        timeout_secs: 2400,
+        repair: false,
+    },
     Op { id: "sfc", title: "File di sistema (SFC)", blurb: "Windows confronta i suoi file con le copie originali. Non cambia nulla.", how_long: "da 5 a 20 minuti", timeout_secs: 3600, repair: false },
     Op { id: "disk", title: "Errori del disco di Windows", blurb: "Controllo del file system in sola lettura, senza correggere.", how_long: "da 1 a 10 minuti", timeout_secs: 3600, repair: false },
-    Op { id: "image_repair", title: "Ripara l'immagine di Windows", blurb: "Windows sostituisce i componenti danneggiati con copie buone, scaricate da Windows Update.", how_long: "da 10 a 30 minuti", timeout_secs: 3600, repair: true },
+    Op {
+        id: "image_repair",
+        title: "Ripara l'immagine di Windows",
+        blurb: "Windows sostituisce i componenti danneggiati con copie buone, scaricate da Windows Update.",
+        how_long: "da 10 a 30 minuti",
+        timeout_secs: 3600,
+        repair: true,
+    },
 ];
-pub const SFC_REPAIR: Op = Op { id: "sfc_repair", title: "Ripara i file di sistema", blurb: "Windows sostituisce i file di sistema danneggiati con le copie originali.", how_long: "da 10 a 30 minuti", timeout_secs: 3600, repair: true };
+pub const SFC_REPAIR: Op = Op {
+    id: "sfc_repair",
+    title: "Ripara i file di sistema",
+    blurb: "Windows sostituisce i file di sistema danneggiati con le copie originali.",
+    how_long: "da 10 a 30 minuti",
+    timeout_secs: 3600,
+    repair: true,
+};
 
 pub fn op(id: &str) -> Option<Op> {
     OPS.iter().copied().chain(std::iter::once(SFC_REPAIR)).find(|o| o.id == id)
@@ -94,28 +122,27 @@ pub fn interpret(op_id: &str, v: &Value) -> Outcome {
             "NonRepairable" => {
                 o.state = "problem".into();
                 o.headline = "Windows ha trovato danni che non riesce a riparare da solo.".into();
-                o.advice = Some("Una riparazione automatica non basta: serve una «reinstallazione che mantiene i file» di Windows o l'aiuto di un tecnico. Fai prima una copia dei dati importanti.".into());
+                o.advice =
+                    Some("Una riparazione automatica non basta: serve una «reinstallazione che mantiene i file» di Windows o l'aiuto di un tecnico. Fai prima una copia dei dati importanti.".into());
             }
             _ => {
                 o.headline = "Windows non ha dato un esito chiaro.".into();
             }
         },
-        "sfc" | "sfc_repair" => {
-            match code {
-                Some(0) => {
-                    o.state = "ok".into();
-                    o.headline = if op_id == "sfc" { "Windows ha finito il controllo e non ha segnalato problemi." } else { "Windows ha finito e non ha segnalato problemi." }.into();
-                }
-                Some(c) => {
-                    o.headline = format!("Windows ha risposto con il codice {c}: leggi il suo messaggio qui sotto.");
-                    o.advice = Some("Il codice da solo non dice se i file sono danneggiati (può anche voler dire che serve un riavvio). Il messaggio di Windows lo spiega.".into());
-                    if op_id == "sfc" {
-                        o.repair = Some("sfc_repair".into());
-                    }
-                }
-                None => o.headline = "Windows non ha dato un esito.".into(),
+        "sfc" | "sfc_repair" => match code {
+            Some(0) => {
+                o.state = "ok".into();
+                o.headline = if op_id == "sfc" { "Windows ha finito il controllo e non ha segnalato problemi." } else { "Windows ha finito e non ha segnalato problemi." }.into();
             }
-        }
+            Some(c) => {
+                o.headline = format!("Windows ha risposto con il codice {c}: leggi il suo messaggio qui sotto.");
+                o.advice = Some("Il codice da solo non dice se i file sono danneggiati (può anche voler dire che serve un riavvio). Il messaggio di Windows lo spiega.".into());
+                if op_id == "sfc" {
+                    o.repair = Some("sfc_repair".into());
+                }
+            }
+            None => o.headline = "Windows non ha dato un esito.".into(),
+        },
         "disk" => match code {
             Some(0) => {
                 o.state = "ok".into();

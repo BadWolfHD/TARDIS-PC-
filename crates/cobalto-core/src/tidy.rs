@@ -240,10 +240,13 @@ pub fn scan(roots: &Roots, limit: Duration) -> (FileScan, Registry) {
     big.sort_by(|a, b| b.size.cmp(&a.size));
     big.dedup_by(|a, b| a.path == b.path);
     big.truncate(40);
-    let big_items: Vec<FileItem> = big.iter().map(|f| {
-        let id = id_of(&mut reg, f);
-        item_of(&id, &reg.items[&id], now)
-    }).collect();
+    let big_items: Vec<FileItem> = big
+        .iter()
+        .map(|f| {
+            let id = id_of(&mut reg, f);
+            item_of(&id, &reg.items[&id], now)
+        })
+        .collect();
 
     // Doppioni nelle cartelle personali.
     let mut cands: Vec<Found> = Vec::new();
@@ -451,11 +454,13 @@ pub fn heavy_apps(apps: &[crate::lists::AppInfo], min_mb: f64, max: usize) -> Ve
     v.sort_by(|a, b| b.size_kb.unwrap_or(0.0).partial_cmp(&a.size_kb.unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
     v.truncate(max);
     v.into_iter()
-        .map(|a| serde_json::json!({
-            "name": a.name, "publisher": a.publisher, "version": a.version,
-            "bytes": (a.size_kb.unwrap_or(0.0) * 1024.0) as u64,
-            "installed": parse_install_date(&a.install_date),
-        }))
+        .map(|a| {
+            serde_json::json!({
+                "name": a.name, "publisher": a.publisher, "version": a.version,
+                "bytes": (a.size_kb.unwrap_or(0.0) * 1024.0) as u64,
+                "installed": parse_install_date(&a.install_date),
+            })
+        })
         .collect()
 }
 

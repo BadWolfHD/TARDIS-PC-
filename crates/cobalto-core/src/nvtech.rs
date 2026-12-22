@@ -225,7 +225,18 @@ pub fn gpu_caps(name: &str, vendor: &str) -> GpuCaps {
     let n = name.to_uppercase();
     let is_nv = n.contains("NVIDIA") || n.contains("GEFORCE") || n.contains("RTX") || n.contains("GTX") || vendor.to_uppercase().contains("NVIDIA");
     if !is_nv {
-        return GpuCaps { is_nvidia: false, generation: None, series: None, rtx: Tri::No, dlss_sr: Tri::No, dlaa: Tri::No, ray_reconstruction: Tri::No, frame_generation: Tri::No, multi_frame_generation: Tri::No, reflex: Tri::No };
+        return GpuCaps {
+            is_nvidia: false,
+            generation: None,
+            series: None,
+            rtx: Tri::No,
+            dlss_sr: Tri::No,
+            dlaa: Tri::No,
+            ray_reconstruction: Tri::No,
+            frame_generation: Tri::No,
+            multi_frame_generation: Tri::No,
+            reflex: Tri::No,
+        };
     }
     let pro = ["QUADRO", "TESLA", "RTX A", "RTX PRO", " ADA", "TITAN"].iter().any(|k| n.contains(k));
     let num = model_number(&n);
@@ -243,7 +254,18 @@ pub fn gpu_caps(name: &str, vendor: &str) -> GpuCaps {
             Some(_) => Tri::No,
             None => Tri::Unknown,
         };
-        return GpuCaps { is_nvidia: true, generation, series, rtx: Tri::Yes, dlss_sr: Tri::Yes, dlaa: Tri::Yes, ray_reconstruction: Tri::Yes, frame_generation: by(40), multi_frame_generation: by(50), reflex: Tri::Yes };
+        return GpuCaps {
+            is_nvidia: true,
+            generation,
+            series,
+            rtx: Tri::Yes,
+            dlss_sr: Tri::Yes,
+            dlaa: Tri::Yes,
+            ray_reconstruction: Tri::Yes,
+            frame_generation: by(40),
+            multi_frame_generation: by(50),
+            reflex: Tri::Yes,
+        };
     }
     // Senza «RTX» non c'è DLSS; Reflex vale per la serie GTX 900 e successive.
     let reflex = if n.contains("GTX") {
@@ -255,7 +277,18 @@ pub fn gpu_caps(name: &str, vendor: &str) -> GpuCaps {
     } else {
         Tri::Unknown
     };
-    GpuCaps { is_nvidia: true, generation: None, series: None, rtx: Tri::No, dlss_sr: Tri::No, dlaa: Tri::No, ray_reconstruction: Tri::No, frame_generation: Tri::No, multi_frame_generation: Tri::No, reflex }
+    GpuCaps {
+        is_nvidia: true,
+        generation: None,
+        series: None,
+        rtx: Tri::No,
+        dlss_sr: Tri::No,
+        dlaa: Tri::No,
+        ray_reconstruction: Tri::No,
+        frame_generation: Tri::No,
+        multi_frame_generation: Tri::No,
+        reflex,
+    }
 }
 
 /// Versione «pubblica» del driver NVIDIA (quella dell'app NVIDIA) dalla versione di Windows: «32.0.15.6094» → «560.94».
@@ -579,7 +612,8 @@ pub fn techs(i: &TechInput) -> Vec<TechCard> {
         status: st,
         evidence: ev,
         model: None,
-        advice: (usable(st) && i.goal == Goal::Quality).then(|| Rec { value: "Consigliata".into(), why: "Con l'obiettivo «qualità» è la scelta migliore se i frame restano alti; altrimenti usa DLSS Super Resolution.".into() }),
+        advice: (usable(st) && i.goal == Goal::Quality)
+            .then(|| Rec { value: "Consigliata".into(), why: "Con l'obiettivo «qualità» è la scelta migliore se i frame restano alti; altrimenti usa DLSS Super Resolution.".into() }),
         where_to_set: "Opzioni video del gioco → Anti-aliasing",
     });
 
@@ -631,7 +665,10 @@ pub fn techs(i: &TechInput) -> Vec<TechCard> {
         status: st,
         evidence: ev,
         model: None,
-        advice: usable(st).then(|| Rec { value: "Moltiplicatore che porta i frame vicino allo schermo".into(), why: format!("Scegli il moltiplicatore per cui FPS di base × moltiplicatore si avvicina ai {hz_txt} del tuo schermo: oltre non li vedresti.") }),
+        advice: usable(st).then(|| Rec {
+            value: "Moltiplicatore che porta i frame vicino allo schermo".into(),
+            why: format!("Scegli il moltiplicatore per cui FPS di base × moltiplicatore si avvicina ai {hz_txt} del tuo schermo: oltre non li vedresti."),
+        }),
         where_to_set: "Opzioni video del gioco → Frame Generation / Moltiplicatore",
     });
 
@@ -765,7 +802,9 @@ mod tests {
             fn run_json(&self, s: &Script, p: Option<&Value>, _t: Duration) -> anyhow::Result<Value> {
                 assert_eq!(s.name, "filever");
                 let paths = p.unwrap()["paths"].as_array().unwrap();
-                Ok(json!({ "files": paths.iter().map(|x| json!({ "path": x, "exists": true, "file_version": "310.2.1.0", "product_version": "310.2.1.0", "company": "NVIDIA Corporation" })).collect::<Vec<_>>() }))
+                Ok(
+                    json!({ "files": paths.iter().map(|x| json!({ "path": x, "exists": true, "file_version": "310.2.1.0", "product_version": "310.2.1.0", "company": "NVIDIA Corporation" })).collect::<Vec<_>>() }),
+                )
             }
         }
         let f = Found { tech: "dlss_sr", lib: "x", rel: "nvngx_dlss.dll".into(), path: PathBuf::from("/g/nvngx_dlss.dll") };
@@ -817,7 +856,11 @@ mod tests {
     #[test]
     fn cards_state_what_was_found_what_is_only_listed_and_what_the_gpu_cannot_do() {
         let c = caps("NVIDIA GeForce RTX 3060");
-        let scan = Scan { found: vec![Found { tech: "dlss_sr", lib: "DLSS Super Resolution", rel: "Engine/nvngx_dlss.dll".into(), path: PathBuf::from("/g/Engine/nvngx_dlss.dll") }], truncated: false, visited: 10 };
+        let scan = Scan {
+            found: vec![Found { tech: "dlss_sr", lib: "DLSS Super Resolution", rel: "Engine/nvngx_dlss.dll".into(), path: PathBuf::from("/g/Engine/nvngx_dlss.dll") }],
+            truncated: false,
+            visited: 10,
+        };
         let mut vers = HashMap::new();
         vers.insert(PathBuf::from("/g/Engine/nvngx_dlss.dll"), FileInfo { version: Some("310.2.1.0".into()), company: Some("NVIDIA Corporation".into()) });
         let listed = listed_techs("Valorant");

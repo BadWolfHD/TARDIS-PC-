@@ -119,7 +119,8 @@ fn is_guid(s: &str) -> bool {
 
 fn startup_approved_ok(p: &str) -> bool {
     let low = p.to_lowercase();
-    (low.starts_with(r"hkcu:\software\microsoft\windows\currentversion\explorer\startupapproved\") || low.starts_with(r"hklm:\software\microsoft\windows\currentversion\explorer\startupapproved\")) && !low.contains("..")
+    (low.starts_with(r"hkcu:\software\microsoft\windows\currentversion\explorer\startupapproved\") || low.starts_with(r"hklm:\software\microsoft\windows\currentversion\explorer\startupapproved\"))
+        && !low.contains("..")
 }
 
 fn mode_to_sc(previous_mode: &str, delayed: bool) -> &'static str {
@@ -312,12 +313,27 @@ impl Optimizer {
             ..Default::default()
         };
         if active == POWER_SAVER && !laptop && has(BALANCED) {
-            out.actions.push(mk(BALANCED, "Passa dal piano «Risparmio energia» a «Bilanciato»".into(), "Il piano «Risparmio energia» limita la CPU anche su un PC fisso.", "Consumi leggermente più alti; nessun rischio per l'hardware."));
+            out.actions.push(mk(
+                BALANCED,
+                "Passa dal piano «Risparmio energia» a «Bilanciato»".into(),
+                "Il piano «Risparmio energia» limita la CPU anche su un PC fisso.",
+                "Consumi leggermente più alti; nessun rischio per l'hardware.",
+            ));
         } else if active == POWER_SAVER && laptop && has(BALANCED) {
-            out.actions.push(mk(BALANCED, "Passa a «Bilanciato» (portatile)".into(), "Il Risparmio energia limita le prestazioni; su batteria è normale, collegato al caricatore no.", "Sul portatile la batteria dura meno e le ventole possono salire di più."));
+            out.actions.push(mk(
+                BALANCED,
+                "Passa a «Bilanciato» (portatile)".into(),
+                "Il Risparmio energia limita le prestazioni; su batteria è normale, collegato al caricatore no.",
+                "Sul portatile la batteria dura meno e le ventole possono salire di più.",
+            ));
         }
         if has(HIGH_PERF) && active != HIGH_PERF && !laptop {
-            let mut a = mk(HIGH_PERF, "Usa il piano «Prestazioni elevate»".into(), "Con «Bilanciato» la CPU scende di frequenza a riposo e risale con un piccolo ritardo.", "Più consumi e calore a riposo. Su un PC fisso ben raffreddato di solito va bene.");
+            let mut a = mk(
+                HIGH_PERF,
+                "Usa il piano «Prestazioni elevate»".into(),
+                "Con «Bilanciato» la CPU scende di frequenza a riposo e risale con un piccolo ritardo.",
+                "Più consumi e calore a riposo. Su un PC fisso ben raffreddato di solito va bene.",
+            );
             a.tier = "C".into();
             out.actions.push(a);
         }
@@ -468,7 +484,10 @@ impl Optimizer {
         }
         if let Err(e) = verify() {
             let undo_res = undo();
-            return Err(anyhow!("La modifica non risulta applicata correttamente ({e}); {}", if undo_res.is_ok() { "stato precedente ripristinato.".to_string() } else { format!("il ripristino automatico non è riuscito: usa il backup {id}.") }));
+            return Err(anyhow!(
+                "La modifica non risulta applicata correttamente ({e}); {}",
+                if undo_res.is_ok() { "stato precedente ripristinato.".to_string() } else { format!("il ripristino automatico non è riuscito: usa il backup {id}.") }
+            ));
         }
         Ok(id)
     }
@@ -541,7 +560,15 @@ impl Optimizer {
             },
             || self.runner.run_json(&scripts::ACT_POWER, Some(&json!({ "mode": "apply", "guid": prev })), T).map(|_| ()),
         )?;
-        Ok(ApplyOutcome { ok: true, action_id: "power_plan".into(), title: title.into(), message: "Piano cambiato. Puoi tornare al precedente dalla sezione Backup.".into(), backup_id: Some(id), details: vec![format!("{prev} → {guid}")], ..Default::default() })
+        Ok(ApplyOutcome {
+            ok: true,
+            action_id: "power_plan".into(),
+            title: title.into(),
+            message: "Piano cambiato. Puoi tornare al precedente dalla sezione Backup.".into(),
+            backup_id: Some(id),
+            details: vec![format!("{prev} → {guid}")],
+            ..Default::default()
+        })
     }
 
     fn apply_startup(&self, target: &str) -> Result<ApplyOutcome> {
@@ -577,7 +604,15 @@ impl Optimizer {
             },
             || self.runner.run_json(&scripts::ACT_STARTUP, Some(&json!({ "mode": "restore", "approved_path": ap, "name": nm, "previous": prev })), T).map(|_| ()),
         )?;
-        Ok(ApplyOutcome { ok: true, action_id: "startup_disable".into(), title, message: "La voce è stata disattivata (non eliminata). Vale dal prossimo avvio di Windows.".into(), backup_id: Some(id), details: vec![e.command.clone()], ..Default::default() })
+        Ok(ApplyOutcome {
+            ok: true,
+            action_id: "startup_disable".into(),
+            title,
+            message: "La voce è stata disattivata (non eliminata). Vale dal prossimo avvio di Windows.".into(),
+            backup_id: Some(id),
+            details: vec![e.command.clone()],
+            ..Default::default()
+        })
     }
 
     fn apply_service(&self, name: &str) -> Result<ApplyOutcome> {
@@ -609,7 +644,15 @@ impl Optimizer {
             },
             || self.runner.run_json(&scripts::ACT_SERVICE, Some(&json!({ "mode": "apply", "name": name, "start_mode": restore_mode })), T).map(|_| ()),
         )?;
-        Ok(ApplyOutcome { ok: true, action_id: "service_manual".into(), title, message: "Servizio impostato su manuale. Il servizio in esecuzione non è stato fermato.".into(), backup_id: Some(id), details: vec![format!("{pm} → Manual")], ..Default::default() })
+        Ok(ApplyOutcome {
+            ok: true,
+            action_id: "service_manual".into(),
+            title,
+            message: "Servizio impostato su manuale. Il servizio in esecuzione non è stato fermato.".into(),
+            backup_id: Some(id),
+            details: vec![format!("{pm} → Manual")],
+            ..Default::default()
+        })
     }
 
     fn apply_group(&self) -> Result<ApplyOutcome> {
@@ -631,7 +674,15 @@ impl Optimizer {
             },
             || if was { Ok(()) } else { self.runner.run_json(&scripts::ACT_GROUP, Some(&json!({ "mode": "remove" })), T).map(|_| ()) },
         )?;
-        Ok(ApplyOutcome { ok: true, action_id: "perf_group".into(), title: title.into(), message: "Fatto. Per rendere effettiva la modifica esci da Windows e rientra (o riavvia).".into(), backup_id: Some(id), requires_restart: true, ..Default::default() })
+        Ok(ApplyOutcome {
+            ok: true,
+            action_id: "perf_group".into(),
+            title: title.into(),
+            message: "Fatto. Per rendere effettiva la modifica esci da Windows e rientra (o riavvia).".into(),
+            backup_id: Some(id),
+            requires_restart: true,
+            ..Default::default()
+        })
     }
 
     // ───────────────────────────── Ripristino ─────────────────────────────
@@ -867,7 +918,12 @@ mod tests {
     fn inv() -> Inventory {
         let mut i = Inventory { is_windows: true, ..Default::default() };
         i.gaming = GamingSettings { dvr_enabled: Some(1), app_capture: Some(1), game_mode_auto: Some(0), ..Default::default() };
-        i.power = PowerInfo { active_guid: POWER_SAVER.into(), active_name: "Risparmio energia".into(), plans: vec![PowerPlan { guid: POWER_SAVER.into(), name: "Risparmio energia".into() }, PowerPlan { guid: BALANCED.into(), name: "Bilanciato".into() }], has_battery: Some(false) };
+        i.power = PowerInfo {
+            active_guid: POWER_SAVER.into(),
+            active_name: "Risparmio energia".into(),
+            plans: vec![PowerPlan { guid: POWER_SAVER.into(), name: "Risparmio energia".into() }, PowerPlan { guid: BALANCED.into(), name: "Bilanciato".into() }],
+            has_battery: Some(false),
+        };
         i
     }
 

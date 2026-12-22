@@ -90,7 +90,17 @@ mod tests {
     use super::*;
 
     fn disk() -> PhysicalDisk {
-        PhysicalDisk { number: "0".into(), name: "SSD".into(), media: "SSD".into(), health: "Healthy".into(), temp: Some(40.0), wear: Some(5.0), read_err: Some(0), write_err: Some(0), ..Default::default() }
+        PhysicalDisk {
+            number: "0".into(),
+            name: "SSD".into(),
+            media: "SSD".into(),
+            health: "Healthy".into(),
+            temp: Some(40.0),
+            wear: Some(5.0),
+            read_err: Some(0),
+            write_err: Some(0),
+            ..Default::default()
+        }
     }
 
     #[test]

@@ -198,8 +198,7 @@ pub fn parse_driver_scan(v: &serde_json::Value, now_ms: i64, board_vendor: &str,
     }
     let total = raw.drivers.len();
     let ids = ["gpu", "chipset", "audio", "network", "peripherals", "other"];
-    let mut categories: Vec<DriverCategory> =
-        ids.iter().map(|i| DriverCategory { id: (*i).into(), label: category_label(i).into(), entries: vec![] }).collect();
+    let mut categories: Vec<DriverCategory> = ids.iter().map(|i| DriverCategory { id: (*i).into(), label: category_label(i).into(), entries: vec![] }).collect();
     for d in raw.drivers {
         let id = categorize(&d.class, &d.manufacturer, &d.name);
         if let Some(c) = categories.iter_mut().find(|c| c.id == id) {
@@ -226,12 +225,7 @@ pub fn parse_driver_scan(v: &serde_json::Value, now_ms: i64, board_vendor: &str,
 
 pub fn parse_update_scan(v: &serde_json::Value, now_ms: i64) -> UpdateScan {
     let raw: RawUpdates = serde_json::from_value(v.clone()).unwrap_or_default();
-    UpdateScan {
-        scanned_ms: now_ms,
-        items: raw.updates,
-        error: if raw.error.is_empty() { None } else { Some(raw.error) },
-        verified_by: "Windows Update (Microsoft)".into(),
-    }
+    UpdateScan { scanned_ms: now_ms, items: raw.updates, error: if raw.error.is_empty() { None } else { Some(raw.error) }, verified_by: "Windows Update (Microsoft)".into() }
 }
 
 pub fn official_sources(board_vendor: &str, gpu_vendors: &[String]) -> Vec<OfficialSource> {
@@ -265,7 +259,12 @@ pub fn official_sources(board_vendor: &str, gpu_vendors: &[String]) -> Vec<Offic
         ("acer", "Acer", "https://www.acer.com/support"),
     ];
     if let Some((_, name, url)) = board.iter().find(|(k, _, _)| b.contains(k)) {
-        add(&format!("Supporto {name} (chipset, audio, rete, BIOS)"), name, url, "Pagina ufficiale del produttore della scheda madre/del PC: cerca il tuo modello esatto. Il BIOS non viene mai aggiornato da Cobalto.");
+        add(
+            &format!("Supporto {name} (chipset, audio, rete, BIOS)"),
+            name,
+            url,
+            "Pagina ufficiale del produttore della scheda madre/del PC: cerca il tuo modello esatto. Il BIOS non viene mai aggiornato da Cobalto.",
+        );
     } else if !board_vendor.is_empty() {
         add("Supporto del produttore della scheda madre", board_vendor, "https://www.microsoft.com/windows/drivers", "Cerca il modello esatto sul sito del produttore.");
     }

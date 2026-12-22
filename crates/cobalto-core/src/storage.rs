@@ -121,7 +121,15 @@ pub fn analyze(path: &Path, limit: Duration) -> anyhow::Result<StorageScan> {
     entries.sort_by(|a, b| b.bytes.unwrap_or(0).cmp(&a.bytes.unwrap_or(0)));
     w.big.sort_by(|a, b| b.bytes.cmp(&a.bytes));
     w.big.truncate(15);
-    Ok(StorageScan { path: path.to_string_lossy().to_string(), total_bytes: entries.iter().filter_map(|e| e.bytes).sum(), entries, big_files: w.big, partial: w.timed_out, scanned_files: w.files, elapsed_ms: w.started.elapsed().as_millis() as u64 })
+    Ok(StorageScan {
+        path: path.to_string_lossy().to_string(),
+        total_bytes: entries.iter().filter_map(|e| e.bytes).sum(),
+        entries,
+        big_files: w.big,
+        partial: w.timed_out,
+        scanned_files: w.files,
+        elapsed_ms: w.started.elapsed().as_millis() as u64,
+    })
 }
 
 #[cfg(test)]

@@ -62,10 +62,8 @@ mod tests {
 
     #[test]
     fn parses_counts_and_keeps_unreadable_as_none() {
-        let v: Value = serde_json::from_str(
-            r#"{"days":30,"whea":{"count":2,"last_ms":1700000000000,"sample":"Errore hardware corretto"},"disk":{"count":0},"errors":{"bugcheck":"Accesso negato"}}"#,
-        )
-        .unwrap();
+        let v: Value =
+            serde_json::from_str(r#"{"days":30,"whea":{"count":2,"last_ms":1700000000000,"sample":"Errore hardware corretto"},"disk":{"count":0},"errors":{"bugcheck":"Accesso negato"}}"#).unwrap();
         let r = StabilityReport::from_json(&v, 5);
         assert_eq!(count(&r.whea), Some(2));
         assert_eq!(count(&r.disk), Some(0));

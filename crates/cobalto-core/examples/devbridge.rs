@@ -4,9 +4,9 @@
 //!
 //! Uso: cargo run --example devbridge [cartella-dati] [porta]
 
+use cobalto_core::Core;
 use serde_json::{json, Value};
 use std::io::Read;
-use cobalto_core::Core;
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();

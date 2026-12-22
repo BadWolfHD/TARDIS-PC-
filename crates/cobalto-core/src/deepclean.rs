@@ -24,8 +24,27 @@ const RUN_LIMIT: Duration = Duration::from_secs(180);
 
 /// Nomi di cartelle in cui NON si entra mai (salvataggi, configurazioni, dati dell'utente).
 pub const DENY: &[&str] = &[
-    "saves", "savegames", "savegame", "save", "savedata", "saved games", "config", "configs", "configuration", "settings", "profile", "profiles", "screenshots", "mods", "userdata", "replays", "accounts",
-    "keys", "backup", "backups", "worlds",
+    "saves",
+    "savegames",
+    "savegame",
+    "save",
+    "savedata",
+    "saved games",
+    "config",
+    "configs",
+    "configuration",
+    "settings",
+    "profile",
+    "profiles",
+    "screenshots",
+    "mods",
+    "userdata",
+    "replays",
+    "accounts",
+    "keys",
+    "backup",
+    "backups",
+    "worlds",
 ];
 
 /// Cartelle dei log e dei rapporti di errore (minuscolo).
@@ -98,7 +117,21 @@ pub struct Item {
 
 impl Item {
     fn new(id: &str, group: &'static str, label: &str, note: &str, tier: &'static str) -> Item {
-        Item { id: id.into(), group, label: label.into(), note: note.into(), caution: None, needs_admin: false, tier, dirs: vec![], files: vec![], min_age_s: DAY, cmd: None, windows_only: false, long_running: false }
+        Item {
+            id: id.into(),
+            group,
+            label: label.into(),
+            note: note.into(),
+            caution: None,
+            needs_admin: false,
+            tier,
+            dirs: vec![],
+            files: vec![],
+            min_age_s: DAY,
+            cmd: None,
+            windows_only: false,
+            long_running: false,
+        }
     }
     fn dirs(mut self, d: Vec<PathBuf>) -> Item {
         self.dirs = d;
@@ -195,22 +228,56 @@ pub fn catalog(env: &Env) -> Vec<Item> {
     // ── Windows ──
     v.push(Item::new("win_user_temp", "windows", "File temporanei dell'utente", "Cartella %TEMP%: file di lavoro dei programmi, che li ricreano quando servono.", "A").dirs(vec![env.temp.clone()]));
     v.push(Item::new("win_temp", "windows", "File temporanei di Windows", "Cartella Windows\\Temp.", "A").dirs(vec![wd(&["Temp"])]).admin().win());
-    v.push(Item::new("win_wer_user", "windows", "Rapporti di errore (utente)", "Rapporti di arresto anomalo dei programmi, già inviati o in coda.", "A").dirs(join(l, &["Microsoft", "Windows", "WER"])).win());
-    v.push(Item::new("win_wer_system", "windows", "Rapporti di errore (sistema)", "Rapporti di errore raccolti da Windows per tutti gli utenti.", "A").dirs(join(&env.program_data, &["Microsoft", "Windows", "WER"])).admin().win());
+    v.push(
+        Item::new("win_wer_user", "windows", "Rapporti di errore (utente)", "Rapporti di arresto anomalo dei programmi, già inviati o in coda.", "A")
+            .dirs(join(l, &["Microsoft", "Windows", "WER"]))
+            .win(),
+    );
+    v.push(
+        Item::new("win_wer_system", "windows", "Rapporti di errore (sistema)", "Rapporti di errore raccolti da Windows per tutti gli utenti.", "A")
+            .dirs(join(&env.program_data, &["Microsoft", "Windows", "WER"]))
+            .admin()
+            .win(),
+    );
     v.push(Item::new("win_crash_apps", "windows", "Dump dei programmi andati in crash", "File .dmp lasciati dai programmi (non da Windows).", "A").dirs(join(l, &["CrashDumps"])).win());
-    let mut dumps = Item::new("win_blue_dumps", "windows", "Dump delle schermate blu", "File che Windows salva quando va in schermata blu: servono solo per indagare sulle cause.", "C").dirs(vec![wd(&["Minidump"]), wd(&["LiveKernelReports"])]).admin().age(30 * DAY).win().caution("Se stai cercando la causa di schermate blu, tienili: Cobalto e i tecnici li usano per capire cosa è successo.");
+    let mut dumps = Item::new("win_blue_dumps", "windows", "Dump delle schermate blu", "File che Windows salva quando va in schermata blu: servono solo per indagare sulle cause.", "C")
+        .dirs(vec![wd(&["Minidump"]), wd(&["LiveKernelReports"])])
+        .admin()
+        .age(30 * DAY)
+        .win()
+        .caution("Se stai cercando la causa di schermate blu, tienili: Cobalto e i tecnici li usano per capire cosa è successo.");
     dumps.files = vec![wd(&["MEMORY.DMP"])];
     v.push(dumps);
-    v.push(Item::new("win_update_cache", "windows", "Aggiornamenti di Windows già scaricati", "Cartella SoftwareDistribution\\Download: pacchetti che Windows ha già scaricato.", "B").dirs(vec![wd(&["SoftwareDistribution", "Download"])]).admin().win().caution("Gli aggiornamenti in attesa verranno riscaricati alla prossima ricerca."));
-    let mut dopt = Item::new("win_delivery_opt", "windows", "Cache di Ottimizzazione recapito", "File di aggiornamento che Windows tiene per condividerli con altri PC.", "B").admin().win().caution("Windows li riscaricherà se servono.");
+    v.push(
+        Item::new("win_update_cache", "windows", "Aggiornamenti di Windows già scaricati", "Cartella SoftwareDistribution\\Download: pacchetti che Windows ha già scaricato.", "B")
+            .dirs(vec![wd(&["SoftwareDistribution", "Download"])])
+            .admin()
+            .win()
+            .caution("Gli aggiornamenti in attesa verranno riscaricati alla prossima ricerca."),
+    );
+    let mut dopt = Item::new("win_delivery_opt", "windows", "Cache di Ottimizzazione recapito", "File di aggiornamento che Windows tiene per condividerli con altri PC.", "B")
+        .admin()
+        .win()
+        .caution("Windows li riscaricherà se servono.");
     dopt.dirs = vec![wd(&["ServiceProfiles", "NetworkService", "AppData", "Local", "Microsoft", "Windows", "DeliveryOptimization", "Cache"])];
     dopt.cmd = Some(Cmd::DeliveryOptimization);
     v.push(dopt);
-    let mut cs = Item::new("win_component_store", "windows", "Archivio componenti di Windows", "Pulizia ufficiale (DISM /StartComponentCleanup) delle versioni sostituite dei componenti: non rimuove aggiornamenti installati.", "B").admin().win().caution("Operazione lunga (anche diversi minuti): non chiudere Cobalto. Lo spazio recuperato non è stimabile in anticipo.");
+    let mut cs = Item::new(
+        "win_component_store",
+        "windows",
+        "Archivio componenti di Windows",
+        "Pulizia ufficiale (DISM /StartComponentCleanup) delle versioni sostituite dei componenti: non rimuove aggiornamenti installati.",
+        "B",
+    )
+    .admin()
+    .win()
+    .caution("Operazione lunga (anche diversi minuti): non chiudere Cobalto. Lo spazio recuperato non è stimabile in anticipo.");
     cs.cmd = Some(Cmd::ComponentStore);
     cs.long_running = true;
     v.push(cs);
-    let mut rb = Item::new("win_recycle_bin", "windows", "Cestino", "Svuota il Cestino di tutti i dischi, per il tuo utente.", "C").win().caution("Elimina DEFINITIVAMENTE ciò che hai buttato: controlla il Cestino prima di procedere.");
+    let mut rb = Item::new("win_recycle_bin", "windows", "Cestino", "Svuota il Cestino di tutti i dischi, per il tuo utente.", "C")
+        .win()
+        .caution("Elimina DEFINITIVAMENTE ciò che hai buttato: controlla il Cestino prima di procedere.");
     rb.cmd = Some(Cmd::RecycleBin);
     v.push(rb);
 
@@ -218,12 +285,20 @@ pub fn catalog(env: &Env) -> Vec<Item> {
     if let Some(local) = l {
         let ch = |id: &str, label: &str, rel: &[&str]| {
             let ud = rel.iter().fold(local.clone(), |p, x| p.join(x));
-            Item::new(id, "browser", label, "Solo cache: non tocca password, cookie, cronologia né segnalibri.", "B").dirs(chromium_caches(&ud)).win().caution("Le pagine si ricaricheranno più lentamente la prima volta. Chiudi il browser, altrimenti i file in uso vengono saltati.")
+            Item::new(id, "browser", label, "Solo cache: non tocca password, cookie, cronologia né segnalibri.", "B")
+                .dirs(chromium_caches(&ud))
+                .win()
+                .caution("Le pagine si ricaricheranno più lentamente la prima volta. Chiudi il browser, altrimenti i file in uso vengono saltati.")
         };
         v.push(ch("br_chrome", "Google Chrome (tutti i profili)", &["Google", "Chrome", "User Data"]));
         v.push(ch("br_edge", "Microsoft Edge (tutti i profili)", &["Microsoft", "Edge", "User Data"]));
         v.push(ch("br_brave", "Brave (tutti i profili)", &["BraveSoftware", "Brave-Browser", "User Data"]));
-        v.push(Item::new("br_firefox", "browser", "Mozilla Firefox (tutti i profili)", "Solo cache: non tocca password, cookie, cronologia né segnalibri.", "B").dirs(firefox_caches(local)).win().caution("Le pagine si ricaricheranno più lentamente la prima volta. Chiudi il browser."));
+        v.push(
+            Item::new("br_firefox", "browser", "Mozilla Firefox (tutti i profili)", "Solo cache: non tocca password, cookie, cronologia né segnalibri.", "B")
+                .dirs(firefox_caches(local))
+                .win()
+                .caution("Le pagine si ricaricheranno più lentamente la prima volta. Chiudi il browser."),
+        );
     }
 
     // ── Schede video / shader (si ricostruiscono da sole) ──
@@ -242,7 +317,12 @@ pub fn catalog(env: &Env) -> Vec<Item> {
     // ── Launcher e chat ──
     v.push(Item::new("la_steam_html", "launcher", "Steam: cache del negozio e della community", "Pagine web in cache dentro Steam.", "A").dirs(join(l, &["Steam", "htmlcache"])).win());
     let shaders: Vec<PathBuf> = env.steam_libs.iter().map(|p| p.join("steamapps").join("shadercache")).collect();
-    v.push(Item::new("la_steam_shaders", "launcher", "Steam: cache shader di tutti i giochi", "Shader precompilati che Steam scarica o genera per i giochi.", "B").dirs(shaders).win().caution("Steam e i giochi li ricostruiscono: il primo avvio di ogni gioco può essere più lento."));
+    v.push(
+        Item::new("la_steam_shaders", "launcher", "Steam: cache shader di tutti i giochi", "Shader precompilati che Steam scarica o genera per i giochi.", "B")
+            .dirs(shaders)
+            .win()
+            .caution("Steam e i giochi li ricostruiscono: il primo avvio di ogni gioco può essere più lento."),
+    );
     let mut epic = join(l, &["EpicGamesLauncher", "Saved", "Logs"]);
     if let Some(local) = l {
         epic.extend(subdirs(&local.join("EpicGamesLauncher").join("Saved"), |n| n.to_lowercase().starts_with("webcache")));
@@ -252,7 +332,12 @@ pub fn catalog(env: &Env) -> Vec<Item> {
     for c in ["Cache", "Code Cache", "GPUCache"] {
         dc.extend(join(&env.roaming, &["discord", c]));
     }
-    v.push(Item::new("la_discord", "launcher", "Discord: cache", "Immagini e dati temporanei di Discord.", "A").dirs(dc).win().caution("Chiudi Discord prima di pulire, altrimenti i file in uso vengono saltati."));
+    v.push(
+        Item::new("la_discord", "launcher", "Discord: cache", "Immagini e dati temporanei di Discord.", "A")
+            .dirs(dc)
+            .win()
+            .caution("Chiudi Discord prima di pulire, altrimenti i file in uso vengono saltati."),
+    );
     v
 }
 
@@ -399,11 +484,20 @@ pub struct GameProfile {
 
 impl GameProfile {
     pub fn from_detected(g: &Game) -> GameProfile {
-        GameProfile { id: g.id.clone(), name: g.name.clone(), install_dir: PathBuf::from(&g.install_dir), launcher: g.launcher.clone(), app_id: g.app_id.clone(), process_names: g.process_names.clone(), custom: false }
+        GameProfile {
+            id: g.id.clone(),
+            name: g.name.clone(),
+            install_dir: PathBuf::from(&g.install_dir),
+            launcher: g.launcher.clone(),
+            app_id: g.app_id.clone(),
+            process_names: g.process_names.clone(),
+            custom: false,
+        }
     }
     pub fn from_user(u: &UserGame) -> GameProfile {
         let dir = PathBuf::from(&u.install_dir);
-        let process_names = fs::read_dir(&dir).map(|rd| rd.flatten().filter_map(|e| e.file_name().into_string().ok()).filter(|n| n.to_lowercase().ends_with(".exe")).take(12).collect()).unwrap_or_default();
+        let process_names =
+            fs::read_dir(&dir).map(|rd| rd.flatten().filter_map(|e| e.file_name().into_string().ok()).filter(|n| n.to_lowercase().ends_with(".exe")).take(12).collect()).unwrap_or_default();
         GameProfile { id: u.id.clone(), name: u.name.clone(), install_dir: dir, launcher: "manuale".into(), app_id: None, process_names, custom: true }
     }
 }
@@ -557,7 +651,12 @@ pub fn game_items(env: &Env, g: &GameProfile) -> Vec<Item> {
             // La libreria è la cartella che contiene `steamapps` e, sotto, il gioco.
             let lib = g.install_dir.ancestors().find(|a| a.file_name().map(|n| n.eq_ignore_ascii_case("steamapps")).unwrap_or(false)).and_then(|a| a.parent());
             if let Some(lib) = lib {
-                v.push(Item::new(&format!("game:{gid}:shader"), "game", "Cache shader di Steam per questo gioco", "Shader precompilati dal gioco.", "B").dirs(vec![lib.join("steamapps").join("shadercache").join(app)]).age(0).caution("Al prossimo avvio il gioco ricompila gli shader: possibili piccoli scatti la prima volta."));
+                v.push(
+                    Item::new(&format!("game:{gid}:shader"), "game", "Cache shader di Steam per questo gioco", "Shader precompilati dal gioco.", "B")
+                        .dirs(vec![lib.join("steamapps").join("shadercache").join(app)])
+                        .age(0)
+                        .caution("Al prossimo avvio il gioco ricompila gli shader: possibili piccoli scatti la prima volta."),
+                );
             }
         }
     }
@@ -565,7 +664,12 @@ pub fn game_items(env: &Env, g: &GameProfile) -> Vec<Item> {
     caches.dedup();
     let caches_all = caches.clone();
     caches.retain(|d| !caches_all.iter().any(|o| o != d && d.starts_with(o)));
-    v.push(Item::new(&format!("game:{gid}:cache"), "game", "Cache del gioco", "Cartelle chiamate Cache, ShaderCache, GPUCache… dentro il gioco.", "B").dirs(caches).age(DAY).caution("Può richiedere di rigenerare o riscaricare dati del gioco. Non tocca salvataggi, impostazioni né account."));
+    v.push(
+        Item::new(&format!("game:{gid}:cache"), "game", "Cache del gioco", "Cartelle chiamate Cache, ShaderCache, GPUCache… dentro il gioco.", "B")
+            .dirs(caches)
+            .age(DAY)
+            .caution("Può richiedere di rigenerare o riscaricare dati del gioco. Non tocca salvataggi, impostazioni né account."),
+    );
     v
 }
 
@@ -592,7 +696,16 @@ mod tests {
     }
 
     fn env(root: &Path, admin: bool) -> Env {
-        Env { is_windows: true, is_admin: admin, temp: root.join("t").join("u").join("Temp"), local: Some(root.join("L").join("AppData").join("Local")), roaming: Some(root.join("R").join("AppData").join("Roaming")), program_data: Some(root.join("P").join("ProgramData")), windir: root.join("W").join("Windows"), steam_libs: vec![] }
+        Env {
+            is_windows: true,
+            is_admin: admin,
+            temp: root.join("t").join("u").join("Temp"),
+            local: Some(root.join("L").join("AppData").join("Local")),
+            roaming: Some(root.join("R").join("AppData").join("Roaming")),
+            program_data: Some(root.join("P").join("ProgramData")),
+            windir: root.join("W").join("Windows"),
+            steam_libs: vec![],
+        }
     }
 
     fn write(p: &Path, n: usize, age_days: u64) {
@@ -711,7 +824,13 @@ mod tests {
         for i in &items {
             run_item(&e, i, &fake);
         }
-        for keep in [dir.join("Saved").join("SaveGames").join("slot.sav"), dir.join("Saved").join("Config").join("Engine.ini"), dir.join("Saved").join("Logs").join("SaveGames").join("x.sav"), dir.join("savegames").join("Logs").join("y.log"), dir.join("Content").join("level.pak")] {
+        for keep in [
+            dir.join("Saved").join("SaveGames").join("slot.sav"),
+            dir.join("Saved").join("Config").join("Engine.ini"),
+            dir.join("Saved").join("Logs").join("SaveGames").join("x.sav"),
+            dir.join("savegames").join("Logs").join("y.log"),
+            dir.join("Content").join("level.pak"),
+        ] {
             assert!(keep.exists(), "{} non andava toccato", keep.display());
         }
         assert!(!dir.join("Logs").join("a.log").exists() && !dir.join("crash.dmp").exists() && !dir.join("Saved").join("Logs").join("b.log").exists());

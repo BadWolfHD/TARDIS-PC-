@@ -33,10 +33,7 @@ impl OpLog {
     pub fn record(&self, level: &str, kind: &str, message: &str, details: &str) {
         let ts = now_ms();
         let _ = self.db.with(|c| {
-            c.execute(
-                "INSERT INTO op_log(ts,level,kind,message,details) VALUES(?1,?2,?3,?4,?5)",
-                params![ts, level, kind, message, details],
-            )?;
+            c.execute("INSERT INTO op_log(ts,level,kind,message,details) VALUES(?1,?2,?3,?4,?5)", params![ts, level, kind, message, details])?;
             // Conserva al massimo ~20.000 righe.
             c.execute("DELETE FROM op_log WHERE id < (SELECT COALESCE(MAX(id),0) - 20000 FROM op_log)", [])?;
             Ok(())
@@ -59,9 +56,7 @@ impl OpLog {
     /// `kind`: "comando" | "azione" | "sistema" | ... (None = tutti).
     pub fn list(&self, limit: usize, kind: Option<&str>) -> Result<Vec<LogEntry>> {
         self.db.with(|c| {
-            let map = |r: &rusqlite::Row| -> rusqlite::Result<LogEntry> {
-                Ok(LogEntry { id: r.get(0)?, ts: r.get(1)?, level: r.get(2)?, kind: r.get(3)?, message: r.get(4)?, details: r.get(5)? })
-            };
+            let map = |r: &rusqlite::Row| -> rusqlite::Result<LogEntry> { Ok(LogEntry { id: r.get(0)?, ts: r.get(1)?, level: r.get(2)?, kind: r.get(3)?, message: r.get(4)?, details: r.get(5)? }) };
             let lim = limit.clamp(1, 2000) as i64;
             let out: Vec<LogEntry> = match kind {
                 Some(k) => {

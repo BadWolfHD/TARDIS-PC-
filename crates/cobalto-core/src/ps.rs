@@ -52,7 +52,12 @@ pub mod scripts {
     script!(ACT_POWER, "act_power", true, "Cambia il piano di alimentazione attivo, con backup");
     script!(ACT_GROUP, "act_group", true, "Aggiunge/rimuove l'utente dal gruppo Performance Log Users");
     script!(FILEVER, "filever", true, "Versione di file eseguibili (sola lettura)");
-    script!(ACT_CLEAN, "act_clean", true, "Pulizie di sistema che richiedono comandi di Windows: Cestino, cache di Ottimizzazione recapito, archivio componenti (la misura del Cestino è di sola lettura)");
+    script!(
+        ACT_CLEAN,
+        "act_clean",
+        true,
+        "Pulizie di sistema che richiedono comandi di Windows: Cestino, cache di Ottimizzazione recapito, archivio componenti (la misura del Cestino è di sola lettura)"
+    );
     script!(ACT_RESTOREPOINT, "act_restorepoint", true, "Punto di ripristino di Windows: lettura dell'ultimo e creazione di uno nuovo");
     script!(CRASHES, "crashes", true, "Dettaglio degli arresti anomali dal registro eventi (sola lettura)");
     script!(DISPLAYS, "displays", true, "Schermi collegati e frequenze di aggiornamento supportate (sola lettura)");

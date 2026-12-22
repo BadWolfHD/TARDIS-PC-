@@ -7,11 +7,11 @@ mod gamecmds;
 mod healthcmds;
 mod tidycmds;
 
-use crate::deepclean::{self, GameProfile, UserGame};
-use crate::diagnostics;
 use crate::db::{now_ms, Db};
+use crate::deepclean::{self, GameProfile, UserGame};
 use crate::devices::Devices;
 use crate::diagnose::{self, BgProc, DiagInput};
+use crate::diagnostics;
 use crate::drivers::{self, DriverScan, UpdateScan};
 use crate::games::{self, Roots};
 use crate::health::{self, HealthConfig, HealthInputs, HealthReport};
@@ -21,19 +21,19 @@ use crate::lists;
 use crate::lol::{self, LolReport};
 use crate::model::{Device, Inventory};
 use crate::monitor::Monitor;
-use crate::optimizer::Optimizer;
 use crate::oplog::OpLog;
+use crate::optimizer::Optimizer;
 use crate::paths::Paths;
 use crate::processes;
-use crate::restore;
-use crate::tuning;
 use crate::ps::{self, scripts, Ps, Runner};
 use crate::report::{self, ReportData};
+use crate::restore;
 use crate::sensors::SensorHub;
 use crate::session::Recorder;
 use crate::stability::StabilityReport;
 use crate::storage;
 use crate::thermal;
+use crate::tuning;
 use crate::verdict;
 use crate::{maintenance, updates_overview};
 use anyhow::{anyhow, bail, Context, Result};
@@ -106,8 +106,29 @@ pub fn allowed_url(url: &str) -> bool {
     if host.contains('@') || host.contains(':') || host.is_empty() {
         return false;
     }
-    ["nvidia.com", "amd.com", "intel.com", "microsoft.com", "riotgames.com", "support-leagueoflegends.riotgames.com", "asus.com", "msi.com", "gigabyte.com", "asrock.com", "dell.com", "hp.com", "lenovo.com", "acer.com", "github.com"].iter().any(|d| host == *d || host.ends_with(&format!(".{d}")))
-        && (!host.ends_with("github.com") || url.starts_with("https://github.com/GameTechDev/PresentMon") || url.starts_with("https://github.com/LibreHardwareMonitor/") || url.starts_with("https://github.com/namazso/PawnIO.Setup"))
+    [
+        "nvidia.com",
+        "amd.com",
+        "intel.com",
+        "microsoft.com",
+        "riotgames.com",
+        "support-leagueoflegends.riotgames.com",
+        "asus.com",
+        "msi.com",
+        "gigabyte.com",
+        "asrock.com",
+        "dell.com",
+        "hp.com",
+        "lenovo.com",
+        "acer.com",
+        "github.com",
+    ]
+    .iter()
+    .any(|d| host == *d || host.ends_with(&format!(".{d}")))
+        && (!host.ends_with("github.com")
+            || url.starts_with("https://github.com/GameTechDev/PresentMon")
+            || url.starts_with("https://github.com/LibreHardwareMonitor/")
+            || url.starts_with("https://github.com/namazso/PawnIO.Setup"))
 }
 
 impl Drop for Core {
@@ -203,7 +224,23 @@ impl Core {
             monitor.set_hardware_hints(i.gpus.clone(), i.cpu.max_mhz);
         }
         log.info("sistema", &format!("Cobalto {APP_VERSION} avviato (amministratore: {})", if is_admin { "sì" } else { "no" }));
-        let core = Arc::new(Core { paths, db, log, ps, hub, monitor, devices, backups, optimizer, recorder, local, is_admin, sidecar: Mutex::new(sidecar), state: Mutex::new(State { inv: snap, ..Default::default() }), integrity_running: Arc::new(Mutex::new(BTreeMap::new())) });
+        let core = Arc::new(Core {
+            paths,
+            db,
+            log,
+            ps,
+            hub,
+            monitor,
+            devices,
+            backups,
+            optimizer,
+            recorder,
+            local,
+            is_admin,
+            sidecar: Mutex::new(sidecar),
+            state: Mutex::new(State { inv: snap, ..Default::default() }),
+            integrity_running: Arc::new(Mutex::new(BTreeMap::new())),
+        });
         Ok(core)
     }
 
@@ -442,7 +479,10 @@ impl Core {
         let results: Vec<deepclean::ItemResult> = chosen.iter().map(|i| deepclean::run_item(env, i, &self.ps)).collect();
         let freed: u64 = results.iter().map(|r| r.freed_bytes).sum();
         let failed = results.iter().filter(|r| !r.ok).count();
-        let details: Vec<String> = results.iter().map(|r| format!("{}: {}{}", r.label, if r.ok { "ok" } else { "non riuscita" }, if r.freed_bytes > 0 { format!(" ({} byte)", r.freed_bytes) } else { String::new() })).collect();
+        let details: Vec<String> = results
+            .iter()
+            .map(|r| format!("{}: {}{}", r.label, if r.ok { "ok" } else { "non riuscita" }, if r.freed_bytes > 0 { format!(" ({} byte)", r.freed_bytes) } else { String::new() }))
+            .collect();
         self.optimizer.record_external("clean_deep", title, if failed == results.len() { "fallita" } else { "applicata" }, &details.join("; "));
         self.st().clean_cache = None;
         Ok(json!({ "results": results, "freed_bytes": freed, "failed": failed }))
@@ -589,7 +629,12 @@ impl Core {
             "health_config_set" => {
                 let cfg: HealthConfig = serde_json::from_value(a["config"].clone()).context("Configurazione non valida")?;
                 let w = &cfg.weights;
-                if [w.hardware, w.temperature, w.performance, w.storage, w.software, w.security].iter().any(|x| !x.is_finite() || *x < 0.0 || *x > 100.0) || cfg.penalty_warning < 0.0 || cfg.penalty_critical < cfg.penalty_warning || cfg.possible_factor < 0.0 || cfg.possible_factor > 1.0 {
+                if [w.hardware, w.temperature, w.performance, w.storage, w.software, w.security].iter().any(|x| !x.is_finite() || *x < 0.0 || *x > 100.0)
+                    || cfg.penalty_warning < 0.0
+                    || cfg.penalty_critical < cfg.penalty_warning
+                    || cfg.possible_factor < 0.0
+                    || cfg.possible_factor > 1.0
+                {
                     bail!("Valori fuori intervallo (pesi 0–100, penalità critica ≥ avviso, fattore «possibile» 0–1).");
                 }
                 self.db.setting_set("health_config", &serde_json::to_string(&cfg)?)?;
@@ -944,7 +989,10 @@ impl Core {
                 let days = a["days"].as_u64().unwrap_or(90).clamp(1, 365);
                 let v = self.ps.run_json(&scripts::CRASHES, Some(&json!({ "days": days })), Duration::from_secs(120))?;
                 let mut r = CrashReport::from_json(&v, now);
-                let high_perf_offered = self.inventory().map(|inv| self.optimizer.scan(&inv).actions.iter().any(|x| x.id == "power_plan" && x.state == "applicable" && x.target.as_deref() == Some(crate::optimizer::HIGH_PERF))).unwrap_or(false);
+                let high_perf_offered = self
+                    .inventory()
+                    .map(|inv| self.optimizer.scan(&inv).actions.iter().any(|x| x.id == "power_plan" && x.state == "applicable" && x.target.as_deref() == Some(crate::optimizer::HIGH_PERF)))
+                    .unwrap_or(false);
                 r.plan = Some(crate::crashes::fix_plan(&r, &crate::crashes::FixContext { is_admin: self.is_admin, high_perf_offered }));
                 self.st().crashes = Some(r.clone());
                 Ok(serde_json::to_value(r)?)
@@ -953,7 +1001,11 @@ impl Core {
             "tuning_scan" => {
                 self.require_local(a)?;
                 let inv = self.inventory()?;
-                let disp = if self.ps.available() { self.ps.run_json(&scripts::DISPLAYS, None, Duration::from_secs(60)).map(|v| tuning::parse_displays(&v)).map_err(|e| format!("{e:#}")) } else { Ok(vec![]) };
+                let disp = if self.ps.available() {
+                    self.ps.run_json(&scripts::DISPLAYS, None, Duration::from_secs(60)).map(|v| tuning::parse_displays(&v)).map_err(|e| format!("{e:#}"))
+                } else {
+                    Ok(vec![])
+                };
                 Ok(json!([tuning::ram_item(&inv), tuning::display_item(&inv, disp)]))
             }
             "open_windows_setting" => {
@@ -995,7 +1047,12 @@ impl Core {
                     ram_gb: inv.as_ref().filter(|i| i.memory.total_bytes > 0).map(|i| (i.memory.total_bytes as f64 / 1_073_741_824.0).round() as u64),
                     scan_state: &scan,
                     presentmon: format!("{} — {}", if pm_ok { "pronto" } else { "non disponibile" }, pm_note),
-                    sensors: format!("sensori avanzati {}, nvidia-smi {}, LibreHardwareMonitor {}", if sensors.sidecar_connected { "collegati" } else { "non collegati" }, if sensors.nvidia_smi { "ok" } else { "n.d." }, sensors.lhm_wmi.as_deref().unwrap_or("n.d.")),
+                    sensors: format!(
+                        "sensori avanzati {}, nvidia-smi {}, LibreHardwareMonitor {}",
+                        if sensors.sidecar_connected { "collegati" } else { "non collegati" },
+                        if sensors.nvidia_smi { "ok" } else { "n.d." },
+                        sensors.lhm_wmi.as_deref().unwrap_or("n.d.")
+                    ),
                     log: &log,
                     hide,
                     now_ms: now,
@@ -1024,7 +1081,18 @@ impl Core {
                     (st.inv.clone(), h, st.stability.clone(), st.drivers.clone(), st.updates.clone())
                 };
                 let opt = if remote { vec![] } else { self.optimizer.history(30)? };
-                let html = report::build_html(&ReportData { device: &device, generated_ms: now, tz_offset_min: tz, inventory: inv.as_ref(), health: health.as_ref(), stability: stab.as_ref(), drivers: drv.as_ref(), updates: upd.as_ref(), optimizations: &opt, app_version: APP_VERSION });
+                let html = report::build_html(&ReportData {
+                    device: &device,
+                    generated_ms: now,
+                    tz_offset_min: tz,
+                    inventory: inv.as_ref(),
+                    health: health.as_ref(),
+                    stability: stab.as_ref(),
+                    drivers: drv.as_ref(),
+                    updates: upd.as_ref(),
+                    optimizations: &opt,
+                    app_version: APP_VERSION,
+                });
                 let safe: String = device.name.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
                 let filename = format!("Cobalto_{}_{}.html", safe, report::fmt_ts(now, tz).replace([' ', ':'], "-"));
                 if cmd == "report_export" {
@@ -1039,11 +1107,36 @@ impl Core {
             // ───────── registro e trasparenza ─────────
             "oplog_list" => Ok(serde_json::to_value(self.log.list(a["limit"].as_u64().unwrap_or(300) as usize, a["kind"].as_str())?)?),
             "scripts_list" => Ok(json!([
-                scripts::INVENTORY, scripts::PROBE, scripts::STABILITY, scripts::DRIVERS, scripts::WINUPDATE, scripts::STARTUP, scripts::APPS, scripts::SERVICES,
-                scripts::ACT_REGISTRY, scripts::ACT_STARTUP, scripts::ACT_SERVICE, scripts::ACT_POWER, scripts::ACT_GROUP, scripts::FILEVER, scripts::STEAMREQ,
-                scripts::ACT_CLEAN, scripts::ACT_RESTOREPOINT, scripts::CRASHES, scripts::DISPLAYS, scripts::ACT_NVIDIAAPP, scripts::ACT_GPUPREF,
-                scripts::BATTERY, scripts::BOOT, scripts::INTEGRITY, scripts::ACT_INTEGRITY, scripts::ACT_TRASH,
-                scripts::RELIABILITY, scripts::BOOTSLOW, scripts::STARTUP_SIG, scripts::ACT_WINUPDATE
+                scripts::INVENTORY,
+                scripts::PROBE,
+                scripts::STABILITY,
+                scripts::DRIVERS,
+                scripts::WINUPDATE,
+                scripts::STARTUP,
+                scripts::APPS,
+                scripts::SERVICES,
+                scripts::ACT_REGISTRY,
+                scripts::ACT_STARTUP,
+                scripts::ACT_SERVICE,
+                scripts::ACT_POWER,
+                scripts::ACT_GROUP,
+                scripts::FILEVER,
+                scripts::STEAMREQ,
+                scripts::ACT_CLEAN,
+                scripts::ACT_RESTOREPOINT,
+                scripts::CRASHES,
+                scripts::DISPLAYS,
+                scripts::ACT_NVIDIAAPP,
+                scripts::ACT_GPUPREF,
+                scripts::BATTERY,
+                scripts::BOOT,
+                scripts::INTEGRITY,
+                scripts::ACT_INTEGRITY,
+                scripts::ACT_TRASH,
+                scripts::RELIABILITY,
+                scripts::BOOTSLOW,
+                scripts::STARTUP_SIG,
+                scripts::ACT_WINUPDATE
             ]
             .iter()
             .map(|x| json!({ "name": x.name, "description": x.description, "body": x.body, "modifies_system": x.name.starts_with("act_") }))
@@ -1150,7 +1243,12 @@ mod tests {
         assert!(core.dispatch("updates_install", &json!({"ids": [g2], "confirmed": true})).unwrap_err().to_string().contains("non risulta"));
         // firmware e BIOS non si installano mai, anche se la ricerca li ha mostrati
         let fw = "22222222-3333-4444-5555-666666666666";
-        core.st().updates = Some(crate::drivers::UpdateScan { scanned_ms: 1, items: vec![item(g1), crate::drivers::UpdateItem { id: fw.into(), title: "System Firmware - 3.1".into(), kind: "driver".into(), ..Default::default() }], error: None, verified_by: "Windows Update (Microsoft)".into() });
+        core.st().updates = Some(crate::drivers::UpdateScan {
+            scanned_ms: 1,
+            items: vec![item(g1), crate::drivers::UpdateItem { id: fw.into(), title: "System Firmware - 3.1".into(), kind: "driver".into(), ..Default::default() }],
+            error: None,
+            verified_by: "Windows Update (Microsoft)".into(),
+        });
         assert!(core.dispatch("updates_install", &json!({"ids": [fw], "confirmed": true})).unwrap_err().to_string().contains("firmware o BIOS"));
         // un aggiornamento mostrato è accettato fino al controllo su Windows: qui (Linux) si ferma lì e dice perché.
         // Dove PowerShell c'è (Windows, anche in CI) il test NON avvia l'installazione vera: la prova arriva fin qui e basta.
@@ -1344,7 +1442,16 @@ mod tests {
         std::fs::write(game.join("ExampleGame-Win64-Shipping.exe"), b"x").unwrap();
         let core = Core::open(Some(d.path().to_path_buf())).unwrap();
         let mut inv = Inventory::default();
-        inv.gpus = vec![GpuInfo { name: "Scheda".into(), vendor: "NVIDIA".into(), is_integrated: Some(false), vram_bytes: Some(8 << 30), h_res: Some(2560), v_res: Some(1440), refresh_hz: Some(144), ..Default::default() }];
+        inv.gpus = vec![GpuInfo {
+            name: "Scheda".into(),
+            vendor: "NVIDIA".into(),
+            is_integrated: Some(false),
+            vram_bytes: Some(8 << 30),
+            h_res: Some(2560),
+            v_res: Some(1440),
+            refresh_hz: Some(144),
+            ..Default::default()
+        }];
         inv.cpu.threads = Some(12);
         core.st().inv = Some(inv);
         let add = core.dispatch("user_game_add", &json!({"name": "Example Game", "folder": game.to_str().unwrap()})).unwrap();
@@ -1366,7 +1473,8 @@ mod tests {
             assert!(core.dispatch("nvidia_app", &json!({"op": "find"})).is_err());
         }
         // Un vecchio backup del profilo creato con lo strumento di terze parti non si ripristina e non viene segnato come ripristinato.
-        let old = core.backups.create(&core.local.id, "nvidia_profile", "Profilo NVIDIA per Example Game", &json!({"kind": "nvidia_profile", "game_id": gid, "profile": "Cobalto - Example Game"})).unwrap();
+        let old =
+            core.backups.create(&core.local.id, "nvidia_profile", "Profilo NVIDIA per Example Game", &json!({"kind": "nvidia_profile", "game_id": gid, "profile": "Cobalto - Example Game"})).unwrap();
         let e = core.dispatch("optimizer_restore", &json!({"backup_id": old, "confirmed": true})).unwrap_err().to_string();
         assert!(e.contains("non usa più") && e.contains("non ho cambiato nulla"), "{e}");
         assert!(core.backups.list(&core.local.id, 50).unwrap().iter().find(|b| b.id == old).unwrap().restored_ms.is_none());
@@ -1402,7 +1510,6 @@ mod tests {
         crate::paths::TEST_LOCAL_APP_DATA.with(|c| *c.borrow_mut() = None);
     }
 
-
     #[test]
     fn restore_all_brings_the_game_back_to_before_cobalto_and_keeps_a_rescue_copy_of_later_edits() {
         use crate::model::{GpuInfo, Inventory};
@@ -1419,7 +1526,16 @@ mod tests {
         std::fs::write(game.join("ExampleGame-Win64-Shipping.exe"), b"x").unwrap();
         let core = Core::open(Some(d.path().to_path_buf())).unwrap();
         let mut inv = Inventory::default();
-        inv.gpus = vec![GpuInfo { name: "Scheda".into(), vendor: "NVIDIA".into(), is_integrated: Some(false), vram_bytes: Some(8 << 30), h_res: Some(2560), v_res: Some(1440), refresh_hz: Some(144), ..Default::default() }];
+        inv.gpus = vec![GpuInfo {
+            name: "Scheda".into(),
+            vendor: "NVIDIA".into(),
+            is_integrated: Some(false),
+            vram_bytes: Some(8 << 30),
+            h_res: Some(2560),
+            v_res: Some(1440),
+            refresh_hz: Some(144),
+            ..Default::default()
+        }];
         inv.cpu.threads = Some(12);
         core.st().inv = Some(inv);
         let gid = core.dispatch("user_game_add", &json!({"name": "Example Game", "folder": game.to_str().unwrap()})).unwrap()["id"].as_str().unwrap().to_string();
@@ -1531,7 +1647,17 @@ mod tests {
         std::fs::write(other.join("Altro.exe"), b"x").unwrap();
         let core = Core::open(Some(d.path().to_path_buf())).unwrap();
         let mut inv = Inventory::default();
-        inv.gpus = vec![GpuInfo { name: "NVIDIA GeForce RTX 4070".into(), vendor: "NVIDIA".into(), driver_version: "32.0.15.6094".into(), is_integrated: Some(false), vram_bytes: Some(12 << 30), h_res: Some(2560), v_res: Some(1440), refresh_hz: Some(165), ..Default::default() }];
+        inv.gpus = vec![GpuInfo {
+            name: "NVIDIA GeForce RTX 4070".into(),
+            vendor: "NVIDIA".into(),
+            driver_version: "32.0.15.6094".into(),
+            is_integrated: Some(false),
+            vram_bytes: Some(12 << 30),
+            h_res: Some(2560),
+            v_res: Some(1440),
+            refresh_hz: Some(165),
+            ..Default::default()
+        }];
         core.st().inv = Some(inv);
         let gid = core.dispatch("user_game_add", &json!({"name": "Valorant", "folder": game.to_str().unwrap()})).unwrap()["id"].as_str().unwrap().to_string();
         core.dispatch("user_game_add", &json!({"name": "Altro Gioco", "folder": other.to_str().unwrap()})).unwrap();

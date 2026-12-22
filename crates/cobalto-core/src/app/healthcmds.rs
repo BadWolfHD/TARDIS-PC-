@@ -122,7 +122,13 @@ impl Core {
         }
         let rep = match self.ps.run_json(&scripts::BOOTSLOW, Some(&json!({ "days": days })), Duration::from_secs(90)) {
             Ok(v) => bootslow::parse(&v, now_ms()),
-            Err(e) => bootslow::BootSlow { available: false, reason: Some(format!("Non sono riuscito a leggere i rallentamenti all'avvio: {e:#}")), window_days: days as u32, generated_ms: now_ms(), ..Default::default() },
+            Err(e) => bootslow::BootSlow {
+                available: false,
+                reason: Some(format!("Non sono riuscito a leggere i rallentamenti all'avvio: {e:#}")),
+                window_days: days as u32,
+                generated_ms: now_ms(),
+                ..Default::default()
+            },
         };
         let out = serde_json::to_value(&rep)?;
         if rep.available {
@@ -225,7 +231,15 @@ impl Core {
             let r = ps.run_json(script, Some(&json!({ "op": op.id })), Duration::from_secs(op.timeout_secs));
             let outcome = match r {
                 Ok(v) => integrity::interpret(op.id, &v),
-                Err(e) => integrity::Outcome { op: op.id.into(), state: "error".into(), headline: "Il controllo non si è concluso.".into(), advice: Some("Riprova più tardi. Se continua, il motivo è nel registro dei comandi (Impostazioni).".into()), windows_text: format!("{e:#}"), code: None, repair: None },
+                Err(e) => integrity::Outcome {
+                    op: op.id.into(),
+                    state: "error".into(),
+                    headline: "Il controllo non si è concluso.".into(),
+                    advice: Some("Riprova più tardi. Se continua, il motivo è nel registro dei comandi (Impostazioni).".into()),
+                    windows_text: format!("{e:#}"),
+                    code: None,
+                    repair: None,
+                },
             };
             let level = if outcome.state == "ok" { "info" } else { "warn" };
             log.record(level, "azione", &format!("«{}»: {}", op.title, outcome.headline), "");
@@ -296,7 +310,14 @@ impl Core {
             let r = ps.run_json(&scripts::ACT_WINUPDATE, Some(&json!({ "ids": ids })), Duration::from_secs(7200));
             let outcome = match r {
                 Ok(v) => updateinstall::interpret(&v),
-                Err(e) => updateinstall::Outcome { state: "error".into(), headline: "L'installazione non si è conclusa.".into(), advice: Some("Riprova più tardi. Se continua, il motivo è nel registro dei comandi (Impostazioni).".into()), items: vec![], reboot_required: false, windows_text: format!("{e:#}") },
+                Err(e) => updateinstall::Outcome {
+                    state: "error".into(),
+                    headline: "L'installazione non si è conclusa.".into(),
+                    advice: Some("Riprova più tardi. Se continua, il motivo è nel registro dei comandi (Impostazioni).".into()),
+                    items: vec![],
+                    reboot_required: false,
+                    windows_text: format!("{e:#}"),
+                },
             };
             log.record(if outcome.state == "ok" { "info" } else { "warn" }, "azione", &format!("Aggiornamenti ({n} scelti): {}", outcome.headline), "");
             let _ = db.cache_set("winupdate:install", &serde_json::to_string(&outcome).unwrap_or_default());

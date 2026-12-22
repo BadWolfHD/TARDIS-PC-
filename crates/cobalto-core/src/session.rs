@@ -409,10 +409,13 @@ impl Recorder {
     pub fn presentmon_status(&self) -> (bool, String) {
         match find_presentmon(&self.tool_dirs) {
             None => (false, "PresentMon non è incluso in questa installazione: la sessione registrerà carico e temperature ma non gli FPS.".into()),
-            Some(p) => (true, match p.verified {
-                Some(true) => "PresentMon trovato, integrità verificata (SHA-256).".into(),
-                _ => "PresentMon trovato (integrità non verificabile: manca il file presentmon.sha256).".into(),
-            }),
+            Some(p) => (
+                true,
+                match p.verified {
+                    Some(true) => "PresentMon trovato, integrità verificata (SHA-256).".into(),
+                    _ => "PresentMon trovato (integrità non verificabile: manca il file presentmon.sha256).".into(),
+                },
+            ),
         }
     }
 
@@ -453,7 +456,21 @@ impl Recorder {
             }
         });
         self.log.info("sessione", &format!("Registrazione avviata: {game} ({process}), FPS {}", if source.is_some() { "attivi" } else { "non disponibili" }));
-        *guard = Some(Active { id: id.clone(), game: game.into(), process: process.into(), label: label.into(), started_ms: now_ms(), started: Instant::now(), source, fps_note: note, shared, metrics, stop, game_seen: seen, handle: Some(handle) });
+        *guard = Some(Active {
+            id: id.clone(),
+            game: game.into(),
+            process: process.into(),
+            label: label.into(),
+            started_ms: now_ms(),
+            started: Instant::now(),
+            source,
+            fps_note: note,
+            shared,
+            metrics,
+            stop,
+            game_seen: seen,
+            handle: Some(handle),
+        });
         Ok(id)
     }
 
@@ -463,13 +480,35 @@ impl Recorder {
         let (frames, last, header, exited) = a
             .shared
             .lock()
-            .map(|s| (s.buckets.iter().map(|b| b.len() as u64).sum::<u64>(), s.buckets.iter().rev().find(|b| !b.is_empty()).map(|b| 1000.0 / (b.iter().sum::<f64>() / b.len() as f64)), s.header_seen, s.exited))
+            .map(|s| {
+                (
+                    s.buckets.iter().map(|b| b.len() as u64).sum::<u64>(),
+                    s.buckets.iter().rev().find(|b| !b.is_empty()).map(|b| 1000.0 / (b.iter().sum::<f64>() / b.len() as f64)),
+                    s.header_seen,
+                    s.exited,
+                )
+            })
             .unwrap_or((0, None, false, false));
         let mut note = a.fps_note.clone();
         if a.source.is_some() && exited && !header {
-            note = a.source.as_ref().and_then(|s| s.err_lines.lock().ok().and_then(|v| pick_presentmon_note(&v))).unwrap_or_else(|| "PresentMon si è chiuso senza dati (spesso servono diritti di amministratore o l'appartenenza al gruppo «Performance Log Users»).".into());
+            note = a
+                .source
+                .as_ref()
+                .and_then(|s| s.err_lines.lock().ok().and_then(|v| pick_presentmon_note(&v)))
+                .unwrap_or_else(|| "PresentMon si è chiuso senza dati (spesso servono diritti di amministratore o l'appartenenza al gruppo «Performance Log Users»).".into());
         }
-        RecorderStatus { active: true, id: a.id.clone(), game: a.game.clone(), process: a.process.clone(), elapsed_s: a.started.elapsed().as_secs() as u32, game_seen: a.game_seen.load(Ordering::Relaxed), fps_available: a.source.is_some() && header, fps_note: note, last_fps: last, frames }
+        RecorderStatus {
+            active: true,
+            id: a.id.clone(),
+            game: a.game.clone(),
+            process: a.process.clone(),
+            elapsed_s: a.started.elapsed().as_secs() as u32,
+            game_seen: a.game_seen.load(Ordering::Relaxed),
+            fps_available: a.source.is_some() && header,
+            fps_note: note,
+            last_fps: last,
+            frames,
+        }
     }
 
     /// Chiusura dell'app con una registrazione in corso: ferma PresentMon senza salvare nulla, così non resta un
@@ -507,7 +546,12 @@ impl Recorder {
         let samples = a.metrics.lock().map(|m| m.clone()).unwrap_or_default();
         let (buckets, all_frames): (Vec<Vec<f64>>, Vec<f64>) = a.shared.lock().map(|s| (s.buckets.clone(), s.buckets.iter().flatten().cloned().collect())).unwrap_or_default();
         let series = build_series(&samples, &buckets);
-        let mut summary = summarize(&series, &all_frames, header && !all_frames.is_empty(), if header && all_frames.is_empty() { "PresentMon attivo ma nessun frame ricevuto (il gioco non ha prodotto immagini durante la sessione)." } else { &note });
+        let mut summary = summarize(
+            &series,
+            &all_frames,
+            header && !all_frames.is_empty(),
+            if header && all_frames.is_empty() { "PresentMon attivo ma nessun frame ricevuto (il gioco non ha prodotto immagini durante la sessione)." } else { &note },
+        );
         for s in &samples {
             for g in &s.gpus {
                 for r in &g.throttle_reasons {
@@ -550,7 +594,16 @@ impl Recorder {
         self.db.with(|c| {
             let r = c.query_row("SELECT id,game,process,label,started_ms,ended_ms,summary,series FROM sessions WHERE id=?1 AND device_id=?2", params![id, self.device_id], |r| {
                 let (s, ser): (String, String) = (r.get(6)?, r.get(7)?);
-                Ok(Value2 { id: r.get(0)?, game: r.get(1)?, process: r.get(2)?, label: r.get(3)?, started_ms: r.get(4)?, ended_ms: r.get::<_, Option<i64>>(5)?.unwrap_or(0), summary: serde_json::from_str(&s).unwrap_or_default(), series: serde_json::from_str(&ser).unwrap_or_default() })
+                Ok(Value2 {
+                    id: r.get(0)?,
+                    game: r.get(1)?,
+                    process: r.get(2)?,
+                    label: r.get(3)?,
+                    started_ms: r.get(4)?,
+                    ended_ms: r.get::<_, Option<i64>>(5)?.unwrap_or(0),
+                    summary: serde_json::from_str(&s).unwrap_or_default(),
+                    series: serde_json::from_str(&ser).unwrap_or_default(),
+                })
             });
             match r {
                 Ok(v) => Ok(Some(v)),

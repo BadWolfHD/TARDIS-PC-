@@ -165,11 +165,31 @@ pub fn build(health: &HealthReport, inv: &Inventory, session: Option<&Diagnosis>
         let sev = wear.iter().map(|c| sev_of(c)).min_by_key(|s| rank(s)).unwrap_or("warning");
         let d: Vec<String> = wear.iter().flat_map(|c| lines(c)).collect();
         let basis: Vec<&str> = wear.iter().map(|c| c.id.as_str()).collect();
-        o.add("backup", "subito", "Fai subito un backup", "Un disco mostra segni di guasto o usura: i dati importanti vanno copiati prima.", d.clone(), None, sev, wear.iter().any(|c| real(c)), &basis);
+        o.add(
+            "backup",
+            "subito",
+            "Fai subito un backup",
+            "Un disco mostra segni di guasto o usura: i dati importanti vanno copiati prima.",
+            d.clone(),
+            None,
+            sev,
+            wear.iter().any(|c| real(c)),
+            &basis,
+        );
         let replace: Vec<&Check> = wear.iter().copied().filter(|c| c.id != "hw_disk_errors").collect();
         if !replace.is_empty() {
             let b: Vec<&str> = replace.iter().map(|c| c.id.as_str()).collect();
-            o.add("replace_disk", "hardware", "Sostituisci il disco segnalato", "Un disco che si usura o si guasta non si ripara: va sostituito con uno nuovo.", d, None, sev, replace.iter().any(|c| real(c)), &b);
+            o.add(
+                "replace_disk",
+                "hardware",
+                "Sostituisci il disco segnalato",
+                "Un disco che si usura o si guasta non si ripara: va sostituito con uno nuovo.",
+                d,
+                None,
+                sev,
+                replace.iter().any(|c| real(c)),
+                &b,
+            );
         }
     }
 
@@ -177,17 +197,57 @@ pub fn build(health: &HealthReport, inv: &Inventory, session: Option<&Diagnosis>
     if let Some(c) = flagged(health, "hw_crashes") {
         let ev = c.evidence.join(" | ");
         if ev.contains("Kernel-Power") {
-            o.add("check_psu", "hardware", "Fai controllare l'alimentatore", "Il PC si è spento senza chiudere Windows: può dipendere dall'alimentatore o da un cavo, ma anche da temperature e driver.", lines(c), None, sev_of(c), real(c), &["hw_crashes"]);
+            o.add(
+                "check_psu",
+                "hardware",
+                "Fai controllare l'alimentatore",
+                "Il PC si è spento senza chiudere Windows: può dipendere dall'alimentatore o da un cavo, ma anche da temperature e driver.",
+                lines(c),
+                None,
+                sev_of(c),
+                real(c),
+                &["hw_crashes"],
+            );
         }
         if ev.contains("reset del driver video") {
-            o.add("gpu_driver", "subito", "Aggiorna il driver video", "Windows ha dovuto reimpostare il driver della scheda video.", lines(c), Some(("#/updates", "Apri Aggiornamenti")), sev_of(c), real(c), &["hw_crashes"]);
+            o.add(
+                "gpu_driver",
+                "subito",
+                "Aggiorna il driver video",
+                "Windows ha dovuto reimpostare il driver della scheda video.",
+                lines(c),
+                Some(("#/updates", "Apri Aggiornamenti")),
+                sev_of(c),
+                real(c),
+                &["hw_crashes"],
+            );
         }
         if ev.contains("schermate blu") {
-            o.add("updates_check", "subito", "Controlla driver e BIOS", "Un driver o un BIOS non aggiornato può causare schermate blu.", lines(c), Some(("#/updates", "Apri Aggiornamenti")), sev_of(c), real(c), &["hw_crashes"]);
+            o.add(
+                "updates_check",
+                "subito",
+                "Controlla driver e BIOS",
+                "Un driver o un BIOS non aggiornato può causare schermate blu.",
+                lines(c),
+                Some(("#/updates", "Apri Aggiornamenti")),
+                sev_of(c),
+                real(c),
+                &["hw_crashes"],
+            );
         }
     }
     if let Some(c) = flagged(health, "hw_whea") {
-        o.add("stock_settings", "subito", "Togli overclock e profilo XMP", "Windows ha registrato errori hardware: un overclock o un profilo RAM instabile è una causa possibile.", lines(c), None, sev_of(c), real(c), &["hw_whea"]);
+        o.add(
+            "stock_settings",
+            "subito",
+            "Togli overclock e profilo XMP",
+            "Windows ha registrato errori hardware: un overclock o un profilo RAM instabile è una causa possibile.",
+            lines(c),
+            None,
+            sev_of(c),
+            real(c),
+            &["hw_whea"],
+        );
     }
 
     // ── Temperature alte ──
@@ -201,10 +261,31 @@ pub fn build(health: &HealthReport, inv: &Inventory, session: Option<&Diagnosis>
         let sev = temp_checks.iter().map(|c| sev_of(c)).min_by_key(|s| rank(s)).unwrap_or("warning");
         let basis: Vec<&str> = temp_checks.iter().map(|c| c.id.as_str()).collect();
         let is_real = hot_game.is_some() || temp_checks.iter().any(|c| real(c));
-        o.add("clean_dust", "manutenzione", "Pulisci polvere e ventole", "Le temperature sono alte: la polvere nei dissipatori è una causa frequente e si toglie in pochi minuti.", d.clone(), Some(("#/maintenance", "Segna quando l'hai fatto")), sev, is_real, &basis);
-        let cpu_hot = temp_checks.iter().any(|c| c.id == "temp_cpu") || hot_game.map(|h| h.evidence.iter().any(|e| e.to_lowercase().contains("cpu") || e.to_lowercase().contains("processore"))).unwrap_or(false);
+        o.add(
+            "clean_dust",
+            "manutenzione",
+            "Pulisci polvere e ventole",
+            "Le temperature sono alte: la polvere nei dissipatori è una causa frequente e si toglie in pochi minuti.",
+            d.clone(),
+            Some(("#/maintenance", "Segna quando l'hai fatto")),
+            sev,
+            is_real,
+            &basis,
+        );
+        let cpu_hot =
+            temp_checks.iter().any(|c| c.id == "temp_cpu") || hot_game.map(|h| h.evidence.iter().any(|e| e.to_lowercase().contains("cpu") || e.to_lowercase().contains("processore"))).unwrap_or(false);
         if cpu_hot {
-            o.add("repaste", "manutenzione", "Se resta alta, rifai la pasta termica", "Dopo la pulizia, se il processore scalda ancora, la pasta termica può essersi seccata.", d, Some(("#/maintenance", "Segna quando l'hai fatto")), "info", false, &["temp_cpu"]);
+            o.add(
+                "repaste",
+                "manutenzione",
+                "Se resta alta, rifai la pasta termica",
+                "Dopo la pulizia, se il processore scalda ancora, la pasta termica può essersi seccata.",
+                d,
+                Some(("#/maintenance", "Segna quando l'hai fatto")),
+                "info",
+                false,
+                &["temp_cpu"],
+            );
         }
     }
 
@@ -217,7 +298,17 @@ pub fn build(health: &HealthReport, inv: &Inventory, session: Option<&Diagnosis>
             d.extend(h.evidence.iter().cloned());
         }
         let sev = ram_full.map(sev_of).unwrap_or("warning");
-        o.add("close_apps", "subito", "Chiudi i programmi in background", "La RAM è quasi piena: chiudere ciò che non usi libera memoria subito.", d.clone(), Some(("#/optimizer", "Apri Ottimizzazione")), sev, true, &["perf_ram"]);
+        o.add(
+            "close_apps",
+            "subito",
+            "Chiudi i programmi in background",
+            "La RAM è quasi piena: chiudere ciò che non usi libera memoria subito.",
+            d.clone(),
+            Some(("#/optimizer", "Apri Ottimizzazione")),
+            sev,
+            true,
+            &["perf_ram"],
+        );
         let mut hd = d;
         hd.extend(ram_details(inv));
         o.add("add_ram", "hardware", "Aggiungi RAM", "La RAM si riempie: con più memoria Windows non deve usare il disco.", hd, None, sev, true, &["perf_ram"]);
@@ -230,22 +321,66 @@ pub fn build(health: &HealthReport, inv: &Inventory, session: Option<&Diagnosis>
         o.add("ssd", "hardware", "Passa a un SSD", "Windows è su un disco meccanico: con un SSD avvio e caricamenti sono molto più veloci.", lines(c), None, "warning", true, &["stor_media"]);
     }
     if let Some(c) = flagged(health, "stor_system") {
-        o.add("free_space", "subito", "Libera spazio sul disco di sistema", "Il disco di Windows sta finendo lo spazio: rallenta tutto.", lines(c), Some(("#/storage", "Apri Archiviazione")), sev_of(c), real(c), &["stor_system"]);
+        o.add(
+            "free_space",
+            "subito",
+            "Libera spazio sul disco di sistema",
+            "Il disco di Windows sta finendo lo spazio: rallenta tutto.",
+            lines(c),
+            Some(("#/storage", "Apri Archiviazione")),
+            sev_of(c),
+            real(c),
+            &["stor_system"],
+        );
     }
 
     // ── Software ──
     if let Some(c) = flagged(health, "perf_power") {
-        o.add("power_plan", "subito", "Passa a «Bilanciato»", "Il piano «Risparmio energia» limita il processore su un PC fisso.", lines(c), Some(("#/optimizer", "Apri Ottimizzazione")), sev_of(c), real(c), &["perf_power"]);
+        o.add(
+            "power_plan",
+            "subito",
+            "Passa a «Bilanciato»",
+            "Il piano «Risparmio energia» limita il processore su un PC fisso.",
+            lines(c),
+            Some(("#/optimizer", "Apri Ottimizzazione")),
+            sev_of(c),
+            real(c),
+            &["perf_power"],
+        );
     }
     if let Some(c) = flagged(health, "sw_gpu_driver") {
-        let (t, w) = if c.status == CheckStatus::Critical { ("Installa il driver video ufficiale", "Windows usa il driver video generico: la grafica va molto più piano.") } else { ("Controlla il driver video", "Il driver video ha più di un anno e mezzo: potrebbe esisterne uno più recente.") };
+        let (t, w) = if c.status == CheckStatus::Critical {
+            ("Installa il driver video ufficiale", "Windows usa il driver video generico: la grafica va molto più piano.")
+        } else {
+            ("Controlla il driver video", "Il driver video ha più di un anno e mezzo: potrebbe esisterne uno più recente.")
+        };
         o.add("gpu_driver", "subito", t, w, lines(c), Some(("#/updates", "Apri Aggiornamenti")), sev_of(c), real(c), &["sw_gpu_driver"]);
     }
     if let Some(c) = flagged(health, "sw_problem_devices") {
-        o.add("device_errors", "subito", "Sistema i dispositivi con errore", "Gestione dispositivi segnala errori: un driver mancante o difettoso.", lines(c), Some(("#/updates", "Apri Aggiornamenti")), sev_of(c), real(c), &["sw_problem_devices"]);
+        o.add(
+            "device_errors",
+            "subito",
+            "Sistema i dispositivi con errore",
+            "Gestione dispositivi segnala errori: un driver mancante o difettoso.",
+            lines(c),
+            Some(("#/updates", "Apri Aggiornamenti")),
+            sev_of(c),
+            real(c),
+            &["sw_problem_devices"],
+        );
     }
     if let Some(c) = flagged(health, "sw_windows_update") {
-        o.add("windows_update", "subito", "Installa gli aggiornamenti di Windows", "Windows non si aggiorna da tempo: mancano correzioni di sicurezza.", lines(c), Some(("#/updates", "Apri Aggiornamenti")), sev_of(c), real(c), &["sw_windows_update"]);
+        o.add(
+            "windows_update",
+            "subito",
+            "Installa gli aggiornamenti di Windows",
+            "Windows non si aggiorna da tempo: mancano correzioni di sicurezza.",
+            lines(c),
+            Some(("#/updates", "Apri Aggiornamenti")),
+            sev_of(c),
+            real(c),
+            &["sw_windows_update"],
+        );
     }
     let reboot = find(health, "sw_reboot").filter(|c| c.status == CheckStatus::Info);
     let uptime = find(health, "perf_uptime").filter(|c| c.status == CheckStatus::Info);
@@ -257,12 +392,52 @@ pub fn build(health: &HealthReport, inv: &Inventory, session: Option<&Diagnosis>
 
     // ── Limite della potenza (solo se una partita registrata lo ha misurato) ──
     if let Some(h) = hyp("gpu_limit") {
-        o.add("lower_settings", "subito", "Abbassa le impostazioni del gioco", "Nella partita registrata la scheda video era al limite: meno dettagli, più FPS.", h.evidence.clone(), Some(("#/games", "Apri Giochi")), "warning", true, &[]);
-        o.add("better_gpu", "hardware", "Scheda video più potente", "Nella partita registrata la scheda video era al limite: per più FPS a dettagli alti serve una scheda di fascia superiore.", h.evidence.clone(), None, "info", true, &[]);
+        o.add(
+            "lower_settings",
+            "subito",
+            "Abbassa le impostazioni del gioco",
+            "Nella partita registrata la scheda video era al limite: meno dettagli, più FPS.",
+            h.evidence.clone(),
+            Some(("#/games", "Apri Giochi")),
+            "warning",
+            true,
+            &[],
+        );
+        o.add(
+            "better_gpu",
+            "hardware",
+            "Scheda video più potente",
+            "Nella partita registrata la scheda video era al limite: per più FPS a dettagli alti serve una scheda di fascia superiore.",
+            h.evidence.clone(),
+            None,
+            "info",
+            true,
+            &[],
+        );
     }
     if let Some(h) = hyp("cpu_limit") {
-        o.add("close_apps", "subito", "Chiudi i programmi in background", "Nella partita registrata il processore era al limite: meno programmi aperti lasciano più potenza al gioco.", h.evidence.clone(), Some(("#/optimizer", "Apri Ottimizzazione")), "warning", true, &[]);
-        o.add("better_cpu", "hardware", "Processore più potente", "Nella partita registrata il processore era al limite: per più FPS serve un processore migliore (a volte anche una nuova scheda madre).", h.evidence.clone(), None, "info", true, &[]);
+        o.add(
+            "close_apps",
+            "subito",
+            "Chiudi i programmi in background",
+            "Nella partita registrata il processore era al limite: meno programmi aperti lasciano più potenza al gioco.",
+            h.evidence.clone(),
+            Some(("#/optimizer", "Apri Ottimizzazione")),
+            "warning",
+            true,
+            &[],
+        );
+        o.add(
+            "better_cpu",
+            "hardware",
+            "Processore più potente",
+            "Nella partita registrata il processore era al limite: per più FPS serve un processore migliore (a volte anche una nuova scheda madre).",
+            h.evidence.clone(),
+            None,
+            "info",
+            true,
+            &[],
+        );
     }
     let real_gpus: Vec<_> = inv.gpus.iter().filter(|g| !g.name.to_lowercase().contains("basic display") && !g.name.trim().is_empty()).collect();
     if !real_gpus.is_empty() && real_gpus.iter().all(|g| g.is_integrated == Some(true)) {
@@ -270,7 +445,17 @@ pub fn build(health: &HealthReport, inv: &Inventory, session: Option<&Diagnosis>
         if inv.os.is_laptop == Some(true) {
             d.push("Nei portatili la scheda video di solito non si cambia: la strada è un altro portatile.".into());
         }
-        o.add("dedicated_gpu", "hardware", "Valuta una scheda video dedicata", "Il PC usa solo la grafica integrata nel processore: nei giochi 3D recenti di solito è il limite.", d, None, "info", false, &[]);
+        o.add(
+            "dedicated_gpu",
+            "hardware",
+            "Valuta una scheda video dedicata",
+            "Il PC usa solo la grafica integrata nel processore: nei giochi 3D recenti di solito è il limite.",
+            d,
+            None,
+            "info",
+            false,
+            &[],
+        );
     }
 
     let mut v = o.0;
@@ -286,7 +471,18 @@ mod tests {
     use crate::model::{GpuInfo, MemoryInfo, RamModule};
 
     fn chk(id: &str, status: CheckStatus, class: CheckClass, ev: &[&str]) -> Check {
-        Check { id: id.into(), category: "x".into(), title: format!("T-{id}"), status, class, summary: format!("S-{id}"), evidence: ev.iter().map(|s| s.to_string()).collect(), penalty: 0.0, learn_id: None, fix_hint: None }
+        Check {
+            id: id.into(),
+            category: "x".into(),
+            title: format!("T-{id}"),
+            status,
+            class,
+            summary: format!("S-{id}"),
+            evidence: ev.iter().map(|s| s.to_string()).collect(),
+            penalty: 0.0,
+            learn_id: None,
+            fix_hint: None,
+        }
     }
     fn report(checks: Vec<Check>) -> HealthReport {
         HealthReport {
@@ -442,7 +638,10 @@ mod tests {
 
     #[test]
     fn same_solution_from_two_sources_is_merged() {
-        let h = report(vec![chk("hw_crashes", CheckStatus::Warning, CheckClass::Possible, &["1 reset del driver video (TDR)"]), chk("sw_gpu_driver", CheckStatus::Warning, CheckClass::Possible, &["driver 2023"])]);
+        let h = report(vec![
+            chk("hw_crashes", CheckStatus::Warning, CheckClass::Possible, &["1 reset del driver video (TDR)"]),
+            chk("sw_gpu_driver", CheckStatus::Warning, CheckClass::Possible, &["driver 2023"]),
+        ]);
         let v = build(&h, &big_inv(), None);
         assert_eq!(ids(&v), vec!["gpu_driver"]);
         assert_eq!(v[0].basis.len(), 2);

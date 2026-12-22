@@ -465,12 +465,7 @@ impl Monitor {
         let mut pts: Vec<HistPoint> = if use_coarse {
             let cutoff = if window_secs == 0 { 0 } else { now - window_secs as i64 * 1000 };
             let last_coarse = g.coarse.back().map(|s| s.ts_ms).unwrap_or(0);
-            g.coarse
-                .iter()
-                .filter(|s| s.ts_ms >= cutoff)
-                .map(to_point)
-                .chain(g.fine.iter().filter(|s| s.ts_ms > last_coarse && s.ts_ms >= cutoff).map(to_point))
-                .collect()
+            g.coarse.iter().filter(|s| s.ts_ms >= cutoff).map(to_point).chain(g.fine.iter().filter(|s| s.ts_ms > last_coarse && s.ts_ms >= cutoff).map(to_point)).collect()
         } else {
             let cutoff = if window_secs == 0 { 0 } else { now - window_secs as i64 * 1000 };
             g.fine.iter().filter(|s| s.ts_ms >= cutoff).map(to_point).collect()
@@ -664,7 +659,25 @@ mod tests {
     }
 
     fn hp(ts: i64, cpu: f64, temp: Option<f64>, gpu: Option<f64>) -> HistPoint {
-        HistPoint { ts_ms: ts, cpu_pct: cpu, cpu_temp: temp, cpu_freq: None, cpu_power: None, mem_pct: 40.0, mem_used_mb: 6400.0, swap_used_mb: 0.0, gpu_util: gpu, gpu_temp: None, gpu_mem_pct: None, gpu_power: None, gpu_clock: None, net_rx: 10.0, net_tx: 5.0, disk_r: 0.0, disk_w: 0.0 }
+        HistPoint {
+            ts_ms: ts,
+            cpu_pct: cpu,
+            cpu_temp: temp,
+            cpu_freq: None,
+            cpu_power: None,
+            mem_pct: 40.0,
+            mem_used_mb: 6400.0,
+            swap_used_mb: 0.0,
+            gpu_util: gpu,
+            gpu_temp: None,
+            gpu_mem_pct: None,
+            gpu_power: None,
+            gpu_clock: None,
+            net_rx: 10.0,
+            net_tx: 5.0,
+            disk_r: 0.0,
+            disk_w: 0.0,
+        }
     }
 
     #[test]

@@ -62,7 +62,11 @@ fn is_generic(s: &str) -> bool {
 pub fn model_name(inv: &Inventory) -> String {
     let join = |a: &str, b: &str| {
         let (a, b) = (a.trim(), b.trim());
-        if b.to_lowercase().starts_with(&a.to_lowercase()) { b.to_string() } else { format!("{a} {b}").trim().to_string() }
+        if b.to_lowercase().starts_with(&a.to_lowercase()) {
+            b.to_string()
+        } else {
+            format!("{a} {b}").trim().to_string()
+        }
     };
     if !is_generic(&inv.os.model) {
         return join(if is_generic(&inv.os.manufacturer) { "" } else { &inv.os.manufacturer }, &inv.os.model);
@@ -96,7 +100,8 @@ fn driver_item(id: &str, label: &str, scan: Option<&DriverScan>, now_ms: i64) ->
             it.age_years = age_years(e.date_ms, now_ms);
             it.status = "info".into();
             it.note = "Una data lontana non è un problema se tutto funziona.".into();
-            it.details = entries.iter().filter(|x| !from_windows(x)).take(6).map(|x| format!("{} · {}", x.name, if x.version.is_empty() { "versione n/d".to_string() } else { x.version.clone() })).collect();
+            it.details =
+                entries.iter().filter(|x| !from_windows(x)).take(6).map(|x| format!("{} · {}", x.name, if x.version.is_empty() { "versione n/d".to_string() } else { x.version.clone() })).collect();
         }
         None => {
             it.value = "Driver di Windows".into();
@@ -162,7 +167,16 @@ pub fn build(inv: &Inventory, drivers: Option<&DriverScan>, updates: Option<&Upd
             "check" => "Driver vecchio o generico: controlla se ce n'è uno più recente.",
             _ => "Non valutabile.",
         };
-        items.push(OverviewItem { id: "gpu".into(), label: format!("Scheda video · {}", g.name.trim()), value: g.driver_version.trim().to_string(), date_ms: date, age_years: age_years(date, now_ms), status: status.into(), note: note.into(), details: vec![] });
+        items.push(OverviewItem {
+            id: "gpu".into(),
+            label: format!("Scheda video · {}", g.name.trim()),
+            value: g.driver_version.trim().to_string(),
+            date_ms: date,
+            age_years: age_years(date, now_ms),
+            status: status.into(),
+            note: note.into(),
+            details: vec![],
+        });
     }
 
     items.push(driver_item("chipset", "Chipset", drivers, now_ms));
@@ -178,7 +192,15 @@ pub fn build(inv: &Inventory, drivers: Option<&DriverScan>, updates: Option<&Upd
             Some(CheckStatus::Warning) | Some(CheckStatus::Critical) => "check",
             _ => "unknown",
         };
-        let mut it = OverviewItem { id: "windows".into(), label: "Windows".into(), value: inv.os.caption.trim().to_string(), date_ms: date, age_years: age_years(date, now_ms), status: status.into(), ..Default::default() };
+        let mut it = OverviewItem {
+            id: "windows".into(),
+            label: "Windows".into(),
+            value: inv.os.caption.trim().to_string(),
+            date_ms: date,
+            age_years: age_years(date, now_ms),
+            status: status.into(),
+            ..Default::default()
+        };
         it.note = match status {
             "ok" => "Aggiornato di recente.".into(),
             "check" => "Aggiornamenti in ritardo: apri Windows Update.".into(),
@@ -229,8 +251,31 @@ mod tests {
     const YEAR: i64 = 31_557_600_000;
 
     fn health(checks: Vec<(&str, CheckStatus)>) -> HealthReport {
-        let cs: Vec<Check> = checks.into_iter().map(|(id, st)| Check { id: id.into(), category: "x".into(), title: id.into(), status: st, class: CheckClass::Real, summary: String::new(), evidence: vec![], penalty: 0.0, learn_id: None, fix_hint: None }).collect();
-        HealthReport { generated_ms: NOW, total: Some(80), label: String::new(), coverage_pct: 100, categories: vec![CategoryScore { id: "x".into(), name: "X".into(), weight: 1.0, score: Some(80), checks_available: cs.len(), checks_total: cs.len(), note: None, checks: cs }], factors: vec![], config: HealthConfig::default(), method: String::new() }
+        let cs: Vec<Check> = checks
+            .into_iter()
+            .map(|(id, st)| Check {
+                id: id.into(),
+                category: "x".into(),
+                title: id.into(),
+                status: st,
+                class: CheckClass::Real,
+                summary: String::new(),
+                evidence: vec![],
+                penalty: 0.0,
+                learn_id: None,
+                fix_hint: None,
+            })
+            .collect();
+        HealthReport {
+            generated_ms: NOW,
+            total: Some(80),
+            label: String::new(),
+            coverage_pct: 100,
+            categories: vec![CategoryScore { id: "x".into(), name: "X".into(), weight: 1.0, score: Some(80), checks_available: cs.len(), checks_total: cs.len(), note: None, checks: cs }],
+            factors: vec![],
+            config: HealthConfig::default(),
+            method: String::new(),
+        }
     }
     fn entry(name: &str, ver: &str, mfr: &str, years_ago: i64) -> DriverEntry {
         DriverEntry { name: name.into(), version: ver.into(), manufacturer: mfr.into(), provider: mfr.into(), date_ms: Some(NOW - years_ago * YEAR), ..Default::default() }
@@ -275,7 +320,10 @@ mod tests {
 
     #[test]
     fn gpu_status_follows_the_health_check() {
-        let inv = Inventory { gpus: vec![GpuInfo { name: "GeForce RTX 3060".into(), driver_version: "31.0.15.3623".into(), driver_date_ms: Some(NOW - 3 * YEAR), ..Default::default() }], ..Default::default() };
+        let inv = Inventory {
+            gpus: vec![GpuInfo { name: "GeForce RTX 3060".into(), driver_version: "31.0.15.3623".into(), driver_date_ms: Some(NOW - 3 * YEAR), ..Default::default() }],
+            ..Default::default()
+        };
         assert_eq!(item(&build(&inv, None, None, &health(vec![("sw_gpu_driver", CheckStatus::Warning)]), NOW), "gpu").status, "check");
         assert_eq!(item(&build(&inv, None, None, &health(vec![("sw_gpu_driver", CheckStatus::Ok)]), NOW), "gpu").status, "ok");
         assert_eq!(item(&build(&inv, None, None, &health(vec![]), NOW), "gpu").status, "unknown");
@@ -312,7 +360,11 @@ mod tests {
     fn model_prefers_finished_product_then_board_and_skips_placeholders() {
         let laptop = Inventory { os: OsInfo { manufacturer: "ASUSTeK COMPUTER INC.".into(), model: "ROG Strix G513".into(), ..Default::default() }, ..Default::default() };
         assert_eq!(model_name(&laptop), "ASUSTeK COMPUTER INC. ROG Strix G513");
-        let diy = Inventory { os: OsInfo { manufacturer: "System manufacturer".into(), model: "System Product Name".into(), ..Default::default() }, board: BoardInfo { manufacturer: "ASUSTeK COMPUTER INC.".into(), product: "PRIME B450M-A".into(), ..Default::default() }, ..Default::default() };
+        let diy = Inventory {
+            os: OsInfo { manufacturer: "System manufacturer".into(), model: "System Product Name".into(), ..Default::default() },
+            board: BoardInfo { manufacturer: "ASUSTeK COMPUTER INC.".into(), product: "PRIME B450M-A".into(), ..Default::default() },
+            ..Default::default()
+        };
         assert_eq!(model_name(&diy), "ASUSTeK COMPUTER INC. PRIME B450M-A");
         assert_eq!(model_name(&Inventory::default()), "");
     }
@@ -327,7 +379,11 @@ mod tests {
 
     #[test]
     fn windows_status_and_pending_reboot() {
-        let inv = Inventory { os: OsInfo { caption: "Windows 11 Pro".into(), ..Default::default() }, security: SecurityInfo { last_update_ms: Some(NOW - 200 * 86_400_000), reboot_pending: Some(true), ..Default::default() }, ..Default::default() };
+        let inv = Inventory {
+            os: OsInfo { caption: "Windows 11 Pro".into(), ..Default::default() },
+            security: SecurityInfo { last_update_ms: Some(NOW - 200 * 86_400_000), reboot_pending: Some(true), ..Default::default() },
+            ..Default::default()
+        };
         let o = build(&inv, None, None, &health(vec![("sw_windows_update", CheckStatus::Warning)]), NOW);
         let w = item(&o, "windows");
         assert_eq!(w.status, "check");

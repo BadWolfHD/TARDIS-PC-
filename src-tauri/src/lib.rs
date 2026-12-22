@@ -4,9 +4,9 @@
 //! Espone UN solo comando (`cobalto_call`) che inoltra a `cobalto_core::Core::dispatch`, e pubblica
 //! i campioni dal vivo come evento `cobalto://sample`. Nessuna logica di sistema vive qui.
 
+use cobalto_core::Core;
 use serde_json::{json, Value};
 use std::sync::Arc;
-use cobalto_core::Core;
 use tauri::{Emitter, Manager, State};
 
 // Componenti opzionali incorporati dalla compilazione (vedi build.rs / embed.rs).
@@ -20,9 +20,7 @@ struct AppCore(Arc<Core>);
 async fn cobalto_call(core: State<'_, AppCore>, cmd: String, args: Option<Value>) -> Result<Value, String> {
     let core = core.0.clone();
     // I comandi possono bloccare (PowerShell, scansioni): mai sul thread dell'interfaccia.
-    tauri::async_runtime::spawn_blocking(move || core.dispatch(&cmd, &args.unwrap_or_else(|| json!({}))).map_err(|e| format!("{e:#}")))
-        .await
-        .map_err(|e| format!("Errore interno: {e}"))?
+    tauri::async_runtime::spawn_blocking(move || core.dispatch(&cmd, &args.unwrap_or_else(|| json!({}))).map_err(|e| format!("{e:#}"))).await.map_err(|e| format!("Errore interno: {e}"))?
 }
 
 pub fn run() {

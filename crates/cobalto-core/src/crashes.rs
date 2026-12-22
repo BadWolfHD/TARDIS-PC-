@@ -145,7 +145,10 @@ pub fn parse_code(text: &str) -> (Option<u32>, Vec<String>) {
 fn make_bugcheck(v: &Value) -> Bugcheck {
     let raw = v["code"].as_str().unwrap_or("");
     let (num, params) = parse_code(raw);
-    let (name, meaning, area) = num.and_then(explain).map(|(n, m, a)| (n.to_string(), m.to_string(), a.to_string())).unwrap_or_else(|| (String::new(), "Codice non presente nella tabella interna di Cobalto: cerca «codice di arresto» sul sito di supporto Microsoft.".into(), String::new()));
+    let (name, meaning, area) = num
+        .and_then(explain)
+        .map(|(n, m, a)| (n.to_string(), m.to_string(), a.to_string()))
+        .unwrap_or_else(|| (String::new(), "Codice non presente nella tabella interna di Cobalto: cerca «codice di arresto» sul sito di supporto Microsoft.".into(), String::new()));
     Bugcheck { ms: v["ms"].as_i64(), code: num.map(|n| format!("0x{n:08X}")).unwrap_or_else(|| raw.to_string()), params, name, meaning, area, dump: v["dump"].as_str().unwrap_or("").to_string() }
 }
 
@@ -157,7 +160,8 @@ impl CrashReport {
         // Kernel-Power 41 con codice 0 = riavvio senza schermata blu; con codice ≠ 0 è lo stesso evento di una schermata blu.
         let power_losses: Vec<i64> = arr("kernel_power").iter().filter(|e| e["bugcheck"].as_i64().unwrap_or(0) == 0).filter_map(|e| e["ms"].as_i64()).collect();
         let display_resets: Vec<i64> = arr("display_resets").iter().filter_map(|e| e["ms"].as_i64()).collect();
-        let minidumps: Vec<DumpFile> = arr("minidumps").iter().map(|d| DumpFile { name: d["name"].as_str().unwrap_or("").into(), size: d["size"].as_u64().unwrap_or(0), ms: d["ms"].as_i64() }).collect();
+        let minidumps: Vec<DumpFile> =
+            arr("minidumps").iter().map(|d| DumpFile { name: d["name"].as_str().unwrap_or("").into(), size: d["size"].as_u64().unwrap_or(0), ms: d["ms"].as_i64() }).collect();
         let mut errors = Vec::new();
         if let Some(Value::Object(m)) = v.get("errors") {
             for (k, e) in m {
@@ -165,14 +169,29 @@ impl CrashReport {
             }
         }
         let days = v.get("days").and_then(|d| d.as_u64()).unwrap_or(90);
-        let mut r = CrashReport { scanned_ms: now_ms, days, bugchecks, power_losses, display_resets, minidumps, summary: String::new(), note: "Il codice indica la categoria del problema, non il componente colpevole: per il driver preciso serve analizzare il file di dump (per esempio con WinDbg). Cobalto non lo fa.".into(), errors, plan: None };
+        let mut r = CrashReport {
+            scanned_ms: now_ms,
+            days,
+            bugchecks,
+            power_losses,
+            display_resets,
+            minidumps,
+            summary: String::new(),
+            note: "Il codice indica la categoria del problema, non il componente colpevole: per il driver preciso serve analizzare il file di dump (per esempio con WinDbg). Cobalto non lo fa.".into(),
+            errors,
+            plan: None,
+        };
         r.summary = r.make_summary();
         r
     }
 
     fn make_summary(&self) -> String {
         if self.bugchecks.is_empty() && self.power_losses.is_empty() && self.display_resets.is_empty() {
-            return if self.errors.is_empty() { format!("Nessun arresto anomalo registrato negli ultimi {} giorni.", self.days) } else { "Il registro eventi non è stato letto del tutto: vedi gli errori sotto.".into() };
+            return if self.errors.is_empty() {
+                format!("Nessun arresto anomalo registrato negli ultimi {} giorni.", self.days)
+            } else {
+                "Il registro eventi non è stato letto del tutto: vedi gli errori sotto.".into()
+            };
         }
         let mut parts = Vec::new();
         if !self.bugchecks.is_empty() {
@@ -270,43 +289,157 @@ pub fn fix_plan(r: &CrashReport, ctx: &FixContext) -> FixPlan {
     if bsod + power + tdr == 0 {
         return FixPlan { steps: vec![], suspects, caveat: "Non ci sono arresti anomali da risolvere negli ultimi giorni letti.".into() };
     }
-    let step = |id: &str, kind: &str, title: &str, why: String, how: &[&str], caution: Option<&str>, action: Option<FixAction>| FixStep { id: id.into(), kind: kind.into(), title: title.into(), why, how: how.iter().map(|x| x.to_string()).collect(), caution: caution.map(String::from), action };
+    let step = |id: &str, kind: &str, title: &str, why: String, how: &[&str], caution: Option<&str>, action: Option<FixAction>| FixStep {
+        id: id.into(),
+        kind: kind.into(),
+        title: title.into(),
+        why,
+        how: how.iter().map(|x| x.to_string()).collect(),
+        caution: caution.map(String::from),
+        action,
+    };
     let route = |t: &str, l: &str| Some(FixAction { kind: "route".into(), target: t.into(), label: l.into() });
     let plural = |n: usize, one: &str, many: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {many}") };
 
     // Prima i passi che valgono sempre (e costano poco); poi quelli specifici, ordinati dagli indizi; in fondo quelli per chi vuole andare a fondo.
     let mut first: Vec<FixStep> = Vec::new();
     if !is_admin {
-        first.push(step("admin", "subito", "Riavvia Cobalto come amministratore", "Senza i permessi di amministratore Windows non lascia leggere i contatori dei dischi e alcuni errori hardware: il quadro resta incompleto.".into(),
-            &["Premi il pulsante: Windows chiede conferma.", "Poi riapri questa guida: le letture mancanti compaiono da sole."], None,
-            Some(FixAction { kind: "elevate".into(), target: String::new(), label: "Riavvia come amministratore".into() })));
+        first.push(step(
+            "admin",
+            "subito",
+            "Riavvia Cobalto come amministratore",
+            "Senza i permessi di amministratore Windows non lascia leggere i contatori dei dischi e alcuni errori hardware: il quadro resta incompleto.".into(),
+            &["Premi il pulsante: Windows chiede conferma.", "Poi riapri questa guida: le letture mancanti compaiono da sole."],
+            None,
+            Some(FixAction { kind: "elevate".into(), target: String::new(), label: "Riavvia come amministratore".into() }),
+        ));
     }
-    first.push(step("updates", "subito", "Aggiorna Windows e i driver", format!("Tra gli arresti letti ci sono {}: un aggiornamento è il primo tentativo, gratuito e di solito sicuro.", [(bsod > 0).then(|| plural(bsod, "schermata blu", "schermate blu")), (power > 0).then(|| plural(power, "riavvio improvviso", "riavvii improvvisi")), (tdr > 0).then(|| plural(tdr, "ripristino del driver video", "ripristini del driver video"))].into_iter().flatten().collect::<Vec<_>>().join(", ")),
-        &["Cobalto cerca su Windows Update (Microsoft), ti mostra l'elenco e installa solo quelli che scegli tu. Non riavvia il PC.", "Gli aggiornamenti dei driver sono facoltativi: spuntali tu se vuoi provarli.", "Scheda video, chipset e rete: se Windows Update non ha l'ultima versione, scaricala solo dal sito ufficiale del produttore (Cobalto non scarica driver da altri siti).", "BIOS e firmware: Cobalto non li installa mai; solo se il produttore indica una correzione per il tuo problema, a mano e con le precauzioni della pagina Aggiornamenti."], None, Some(FixAction { kind: "winupdate".into(), target: String::new(), label: "Cerca e installa gli aggiornamenti".into() })));
+    first.push(step(
+        "updates",
+        "subito",
+        "Aggiorna Windows e i driver",
+        format!(
+            "Tra gli arresti letti ci sono {}: un aggiornamento è il primo tentativo, gratuito e di solito sicuro.",
+            [
+                (bsod > 0).then(|| plural(bsod, "schermata blu", "schermate blu")),
+                (power > 0).then(|| plural(power, "riavvio improvviso", "riavvii improvvisi")),
+                (tdr > 0).then(|| plural(tdr, "ripristino del driver video", "ripristini del driver video"))
+            ]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(", ")
+        ),
+        &[
+            "Cobalto cerca su Windows Update (Microsoft), ti mostra l'elenco e installa solo quelli che scegli tu. Non riavvia il PC.",
+            "Gli aggiornamenti dei driver sono facoltativi: spuntali tu se vuoi provarli.",
+            "Scheda video, chipset e rete: se Windows Update non ha l'ultima versione, scaricala solo dal sito ufficiale del produttore (Cobalto non scarica driver da altri siti).",
+            "BIOS e firmware: Cobalto non li installa mai; solo se il produttore indica una correzione per il tuo problema, a mano e con le precauzioni della pagina Aggiornamenti.",
+        ],
+        None,
+        Some(FixAction { kind: "winupdate".into(), target: String::new(), label: "Cerca e installa gli aggiornamenti".into() }),
+    ));
 
     // (fit, ordine di base, passo): più indizi = prima; a parità, il più semplice prima.
     let mut mid: Vec<(usize, usize, FixStep)> = Vec::new();
     if video > 0 {
-        mid.push((video, 0, step("gpu_clean", "subito", "Reinstalla il driver video da zero", format!("{} puntano alla scheda video o al suo driver.", plural(video, "segnalazione", "segnalazioni")),
-            &["Scarica l'ultima versione dal sito del produttore (NVIDIA, AMD o Intel).", "Durante l'installazione scegli quella «pulita» (NVIDIA: «Esegui un'installazione pulita»; AMD: «Ripristino impostazioni di fabbrica»).", "Riavvia e usa il PC come al solito per qualche giorno.", "Se i problemi sono cominciati dopo un aggiornamento del driver, prova la versione precedente."], None, route("#/updates", "Apri Aggiornamenti"))));
+        mid.push((
+            video,
+            0,
+            step(
+                "gpu_clean",
+                "subito",
+                "Reinstalla il driver video da zero",
+                format!("{} puntano alla scheda video o al suo driver.", plural(video, "segnalazione", "segnalazioni")),
+                &[
+                    "Scarica l'ultima versione dal sito del produttore (NVIDIA, AMD o Intel).",
+                    "Durante l'installazione scegli quella «pulita» (NVIDIA: «Esegui un'installazione pulita»; AMD: «Ripristino impostazioni di fabbrica»).",
+                    "Riavvia e usa il PC come al solito per qualche giorno.",
+                    "Se i problemi sono cominciati dopo un aggiornamento del driver, prova la versione precedente.",
+                ],
+                None,
+                route("#/updates", "Apri Aggiornamenti"),
+            ),
+        ));
     }
     if ram > 0 || bsod >= 2 {
-        mid.push((ram, 1, step("memory", "subito", "Prova la memoria con lo strumento di Windows", if ram > 0 { format!("{} indicano la memoria (RAM) tra le cause possibili.", plural(ram, "schermata blu", "schermate blu")) } else { format!("Con {bsod} schermate blu e cause non chiare, una RAM difettosa è possibile e la prova è gratuita.") },
-            &["Salva il lavoro: il PC si riavvia per fare la prova.", "Nella finestra scegli «Riavvia ora e verifica la presenza di problemi».", "Dura circa 10-20 minuti; l'esito compare dopo l'accesso a Windows, in una notifica.", "Se nel BIOS hai attivato XMP o EXPO, prova anche a disattivarlo per qualche giorno: è una causa frequente di instabilità."],
-            Some("Un esito «nessun problema» non esclude del tutto la RAM: la prova rapida di Windows non trova tutto."),
-            Some(FixAction { kind: "setting".into(), target: "memory_diagnostic".into(), label: "Avvia la prova della memoria".into() }))));
+        mid.push((
+            ram,
+            1,
+            step(
+                "memory",
+                "subito",
+                "Prova la memoria con lo strumento di Windows",
+                if ram > 0 {
+                    format!("{} indicano la memoria (RAM) tra le cause possibili.", plural(ram, "schermata blu", "schermate blu"))
+                } else {
+                    format!("Con {bsod} schermate blu e cause non chiare, una RAM difettosa è possibile e la prova è gratuita.")
+                },
+                &[
+                    "Salva il lavoro: il PC si riavvia per fare la prova.",
+                    "Nella finestra scegli «Riavvia ora e verifica la presenza di problemi».",
+                    "Dura circa 10-20 minuti; l'esito compare dopo l'accesso a Windows, in una notifica.",
+                    "Se nel BIOS hai attivato XMP o EXPO, prova anche a disattivarlo per qualche giorno: è una causa frequente di instabilità.",
+                ],
+                Some("Un esito «nessun problema» non esclude del tutto la RAM: la prova rapida di Windows non trova tutto."),
+                Some(FixAction { kind: "setting".into(), target: "memory_diagnostic".into(), label: "Avvia la prova della memoria".into() }),
+            ),
+        ));
     }
     if bsod >= 1 {
-        mid.push((bsod.min(driver + disk), 2, step("files", "subito", "Controlla i file di sistema", format!("Con {} i file di Windows danneggiati sono una causa possibile; il controllo è in sola lettura.", plural(bsod, "schermata blu", "schermate blu")),
-            &["Cobalto fa controllare i file di sistema a Windows (SFC): dura da 5 a 20 minuti e non cambia nulla.", "Se Windows trova qualcosa da riparare, puoi chiedergli di ripararlo, con conferma e, se vuoi, un punto di ripristino."], None, Some(FixAction { kind: "sfc".into(), target: String::new(), label: "Controlla i file di sistema".into() }))));
+        mid.push((
+            bsod.min(driver + disk),
+            2,
+            step(
+                "files",
+                "subito",
+                "Controlla i file di sistema",
+                format!("Con {} i file di Windows danneggiati sono una causa possibile; il controllo è in sola lettura.", plural(bsod, "schermata blu", "schermate blu")),
+                &[
+                    "Cobalto fa controllare i file di sistema a Windows (SFC): dura da 5 a 20 minuti e non cambia nulla.",
+                    "Se Windows trova qualcosa da riparare, puoi chiedergli di ripararlo, con conferma e, se vuoi, un punto di ripristino.",
+                ],
+                None,
+                Some(FixAction { kind: "sfc".into(), target: String::new(), label: "Controlla i file di sistema".into() }),
+            ),
+        ));
     }
     if disk > 0 {
-        mid.push((disk, 3, step("disk", "subito", "Controlla il disco e fai una copia dei dati", format!("{} puntano al disco o al suo controller.", plural(disk, "segnalazione", "segnalazioni")),
-            &["Fai prima una copia dei file importanti.", "Guarda lo stato dei dischi in Archiviazione: con Cobalto come amministratore compaiono usura ed errori.", "Se è un PC fisso, a PC spento e scollegato controlla che cavi e connettori del disco siano ben inseriti."], None, route("#/storage", "Apri Archiviazione"))));
+        mid.push((
+            disk,
+            3,
+            step(
+                "disk",
+                "subito",
+                "Controlla il disco e fai una copia dei dati",
+                format!("{} puntano al disco o al suo controller.", plural(disk, "segnalazione", "segnalazioni")),
+                &[
+                    "Fai prima una copia dei file importanti.",
+                    "Guarda lo stato dei dischi in Archiviazione: con Cobalto come amministratore compaiono usura ed errori.",
+                    "Se è un PC fisso, a PC spento e scollegato controlla che cavi e connettori del disco siano ben inseriti.",
+                ],
+                None,
+                route("#/storage", "Apri Archiviazione"),
+            ),
+        ));
     }
     if power + tdr + hw > 0 {
-        mid.push((power + tdr + hw, 4, step("heat", "manutenzione", "Controlla le temperature sotto sforzo", "Un PC che si surriscalda si spegne o si blocca di colpo per proteggersi.".to_string(),
-            &["Apri il Monitor e fai partire un gioco o un lavoro pesante: guarda la temperatura di processore e scheda video.", "Se sono alte, pulisci dalla polvere ventole e filtri e controlla che le ventole girino."], None, route("#/monitor", "Apri Monitor"))));
+        mid.push((
+            power + tdr + hw,
+            4,
+            step(
+                "heat",
+                "manutenzione",
+                "Controlla le temperature sotto sforzo",
+                "Un PC che si surriscalda si spegne o si blocca di colpo per proteggersi.".to_string(),
+                &[
+                    "Apri il Monitor e fai partire un gioco o un lavoro pesante: guarda la temperatura di processore e scheda video.",
+                    "Se sono alte, pulisci dalla polvere ventole e filtri e controlla che le ventole girino.",
+                ],
+                None,
+                route("#/monitor", "Apri Monitor"),
+            ),
+        ));
     }
     if power > 0 {
         mid.push((power, 5, step("power", "hardware", "Controlla alimentazione e cavi", format!("{} senza schermata blu: il PC si è spento di colpo, e spesso dipende da alimentazione, calore o un blocco totale più che da un driver.", plural(power, "riavvio improvviso", "riavvii improvvisi")),
@@ -314,25 +447,75 @@ pub fn fix_plan(r: &CrashReport, ctx: &FixContext) -> FixPlan {
             Some("Non aprire l'alimentatore: dentro ci sono tensioni pericolose anche a PC spento. Cobalto non può sapere se l'avvio rapido c'entri: è una prova."), None)));
     }
     if ctx.high_perf_offered && (power > 0 || hw > 0 || bsod > 0) {
-        mid.push((power.max(1), 5, step("plan", "subito", "Prova il piano di alimentazione «Prestazioni elevate»", "I risparmi energetici di Windows (CPU che scende di frequenza, periferiche che si spengono) a volte causano instabilità: è una prova facile da fare e da disfare.".to_string(),
-            &["Cobalto imposta il piano già presente in Windows e ricorda quello di prima: non crea né modifica piani.", "Usa il PC qualche giorno: se gli arresti spariscono, il piano era una causa e puoi lasciarlo così.", "Se non cambia nulla, torna al piano di prima con il pulsante qui sotto o da Ottimizzazione → Backup."],
-            Some("Consumi e calore a riposo sono un po' più alti. È una prova, non una cura sicura."),
-            Some(FixAction { kind: "power_plan".into(), target: crate::optimizer::HIGH_PERF.into(), label: "Usa «Prestazioni elevate»".into() }))));
+        mid.push((
+            power.max(1),
+            5,
+            step(
+                "plan",
+                "subito",
+                "Prova il piano di alimentazione «Prestazioni elevate»",
+                "I risparmi energetici di Windows (CPU che scende di frequenza, periferiche che si spengono) a volte causano instabilità: è una prova facile da fare e da disfare.".to_string(),
+                &[
+                    "Cobalto imposta il piano già presente in Windows e ricorda quello di prima: non crea né modifica piani.",
+                    "Usa il PC qualche giorno: se gli arresti spariscono, il piano era una causa e puoi lasciarlo così.",
+                    "Se non cambia nulla, torna al piano di prima con il pulsante qui sotto o da Ottimizzazione → Backup.",
+                ],
+                Some("Consumi e calore a riposo sono un po' più alti. È una prova, non una cura sicura."),
+                Some(FixAction { kind: "power_plan".into(), target: crate::optimizer::HIGH_PERF.into(), label: "Usa «Prestazioni elevate»".into() }),
+            ),
+        ));
     }
     if hw > 0 || bios > 0 {
-        mid.push((hw.saturating_sub(power) + bios + power / 2, 6, step("oc", "subito", "Togli overclock, undervolt e profili di memoria per una prova", format!("{} (arresti improvvisi e codici hardware) sono compatibili con hardware o impostazioni spinte oltre i valori standard.", plural(hw + bios, "segnalazione", "segnalazioni")),
-            &["Entra nel BIOS (di solito Canc o F2 all'avvio).", "Scegli «Load Optimized Defaults» (o simile) e salva.", "Disattiva XMP/EXPO e ogni undervolt, anche quelli fatti con programmi in Windows.", "Usa il PC qualche giorno: se gli arresti spariscono, riattiva una cosa alla volta."], Some("Il nome delle voci cambia da scheda madre a scheda madre: se non sei sicuro, cerca il modello sul sito del produttore."), None)));
+        mid.push((
+            hw.saturating_sub(power) + bios + power / 2,
+            6,
+            step(
+                "oc",
+                "subito",
+                "Togli overclock, undervolt e profili di memoria per una prova",
+                format!("{} (arresti improvvisi e codici hardware) sono compatibili con hardware o impostazioni spinte oltre i valori standard.", plural(hw + bios, "segnalazione", "segnalazioni")),
+                &[
+                    "Entra nel BIOS (di solito Canc o F2 all'avvio).",
+                    "Scegli «Load Optimized Defaults» (o simile) e salva.",
+                    "Disattiva XMP/EXPO e ogni undervolt, anche quelli fatti con programmi in Windows.",
+                    "Usa il PC qualche giorno: se gli arresti spariscono, riattiva una cosa alla volta.",
+                ],
+                Some("Il nome delle voci cambia da scheda madre a scheda madre: se non sei sicuro, cerca il modello sul sito del produttore."),
+                None,
+            ),
+        ));
     }
     mid.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
 
     let mut last: Vec<FixStep> = Vec::new();
     if !r.minidumps.is_empty() {
-        last.push(step("dump", "subito", "Fai leggere il file di dump (per chi se la sente)", format!("Windows ha salvato {} nel momento delle schermate blu: può indicare il driver colpevole, ma Cobalto non lo analizza.", plural(r.minidumps.len(), "file di dump", "file di dump")),
-            &["I file sono in C:\\Windows\\Minidump (servono i permessi di amministratore per aprirli).", "WinDbg, lo strumento gratuito di Microsoft (Microsoft Store), apre il file; il comando «!analyze -v» indica il modulo probabile.", "Oppure mandalo a un tecnico o a un forum di assistenza di cui ti fidi."],
-            Some("Un dump è piccolo e contiene soprattutto dati tecnici, ma può includere frammenti della memoria: condividilo solo con persone di cui ti fidi."), None));
+        last.push(step(
+            "dump",
+            "subito",
+            "Fai leggere il file di dump (per chi se la sente)",
+            format!("Windows ha salvato {} nel momento delle schermate blu: può indicare il driver colpevole, ma Cobalto non lo analizza.", plural(r.minidumps.len(), "file di dump", "file di dump")),
+            &[
+                "I file sono in C:\\Windows\\Minidump (servono i permessi di amministratore per aprirli).",
+                "WinDbg, lo strumento gratuito di Microsoft (Microsoft Store), apre il file; il comando «!analyze -v» indica il modulo probabile.",
+                "Oppure mandalo a un tecnico o a un forum di assistenza di cui ti fidi.",
+            ],
+            Some("Un dump è piccolo e contiene soprattutto dati tecnici, ma può includere frammenti della memoria: condividilo solo con persone di cui ti fidi."),
+            None,
+        ));
     }
-    last.push(step("last", "hardware", "Se dopo tutto continua", "Se gli arresti proseguono dopo i passi sopra, l'ipotesi hardware diventa più probabile.".to_string(),
-        &["Se hai più moduli di RAM, prova con uno alla volta.", "Prova un altro alimentatore o fai controllare il PC da un tecnico.", "Come ultima prova software, una reinstallazione pulita di Windows (dopo un backup) separa i problemi di software da quelli di hardware."], None, None));
+    last.push(step(
+        "last",
+        "hardware",
+        "Se dopo tutto continua",
+        "Se gli arresti proseguono dopo i passi sopra, l'ipotesi hardware diventa più probabile.".to_string(),
+        &[
+            "Se hai più moduli di RAM, prova con uno alla volta.",
+            "Prova un altro alimentatore o fai controllare il PC da un tecnico.",
+            "Come ultima prova software, una reinstallazione pulita di Windows (dopo un backup) separa i problemi di software da quelli di hardware.",
+        ],
+        None,
+        None,
+    ));
 
     let steps: Vec<FixStep> = first.into_iter().chain(mid.into_iter().map(|m| m.2)).chain(last).collect();
     FixPlan { steps, suspects, caveat }

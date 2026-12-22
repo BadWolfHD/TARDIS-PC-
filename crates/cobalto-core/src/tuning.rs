@@ -87,7 +87,14 @@ pub fn ram_item(inv: &Inventory) -> TuneItem {
             _ => "velocità non letta".into(),
         };
         let part = m.part.trim();
-        it.evidence.push(format!("{}: {} {} · {}{}", if m.slot.is_empty() { "modulo" } else { &m.slot }, cap, m.type_label(), sp, if part.is_empty() { String::new() } else { format!(" · codice {part}") }));
+        it.evidence.push(format!(
+            "{}: {} {} · {}{}",
+            if m.slot.is_empty() { "modulo" } else { &m.slot },
+            cap,
+            m.type_label(),
+            sp,
+            if part.is_empty() { String::new() } else { format!(" · codice {part}") }
+        ));
     }
     let baseline = match (kind.as_str(), cfg_min) {
         ("DDR4", Some(c)) => c <= 2666,
@@ -166,7 +173,11 @@ pub fn display_item(inv: &Inventory, scan: Result<Vec<DisplayInfo>, String>) -> 
             };
             let hz: Vec<u64> = inv.gpus.iter().filter_map(|g| g.refresh_hz).filter(|h| *h > 1).collect();
             it.state = "info".into();
-            it.summary = if hz.is_empty() { format!("Non sono riuscito a leggere le frequenze dello schermo ({why}). Controllale in Impostazioni → Schermo → Schermo avanzate.") } else { format!("Windows indica {} Hz come frequenza attuale, ma non sono riuscito a leggere quelle supportate ({why}). Controlla in Impostazioni → Schermo → Schermo avanzate se il tuo schermo ne supporta una più alta.", hz.iter().map(|h| h.to_string()).collect::<Vec<_>>().join(" / ")) };
+            it.summary = if hz.is_empty() {
+                format!("Non sono riuscito a leggere le frequenze dello schermo ({why}). Controllale in Impostazioni → Schermo → Schermo avanzate.")
+            } else {
+                format!("Windows indica {} Hz come frequenza attuale, ma non sono riuscito a leggere quelle supportate ({why}). Controlla in Impostazioni → Schermo → Schermo avanzate se il tuo schermo ne supporta una più alta.", hz.iter().map(|h| h.to_string()).collect::<Vec<_>>().join(" / "))
+            };
         }
     }
     it

@@ -308,7 +308,10 @@ fn temp_metric(id: &str, title: &str, pts: Vec<(i64, f64)>, now: i64, judge: boo
             ("ok", format!("Stabile: {:.0} °C a riposo, come prima ({:.0} °C).", r, b))
         }
     } else {
-        ("info", format!("Ultima misura a riposo: {:.0} °C. Per dire se è cambiato servono misure di due periodi diversi (ultimi 30 giorni e i 90 prima): continua a usare Cobalto.", latest.unwrap_or(0.0)))
+        (
+            "info",
+            format!("Ultima misura a riposo: {:.0} °C. Per dire se è cambiato servono misure di due periodi diversi (ultimi 30 giorni e i 90 prima): continua a usare Cobalto.", latest.unwrap_or(0.0)),
+        )
     };
     Metric { id: id.into(), title: title.into(), unit: "°C".into(), points: downsample(&pts, 120), latest, state: state.into(), summary, caveat: Some(SEASON.into()) }
 }
@@ -324,12 +327,27 @@ fn wear_metric(id: &str, title: String, pts: Vec<(i64, f64)>, now: i64) -> Metri
         let rise = last_v - first_v;
         let per_month = rise / span as f64 * 30.4;
         if per_month >= 1.0 {
-            ("watch", format!("L'usura è salita da {:.0}% a {:.0}% in {} giorni (circa {:.1} punti al mese). Non è un guasto: tieni una copia aggiornata dei dati importanti.", first_v, last_v, span, per_month))
+            (
+                "watch",
+                format!(
+                    "L'usura è salita da {:.0}% a {:.0}% in {} giorni (circa {:.1} punti al mese). Non è un guasto: tieni una copia aggiornata dei dati importanti.",
+                    first_v, last_v, span, per_month
+                ),
+            )
         } else {
             ("ok", format!("Usura {:.0}%, cambiata di poco in {} giorni (da {:.0}%).", last_v, span, first_v))
         }
     };
-    Metric { id: id.into(), title, unit: "%".into(), points: downsample(&pts, 120), latest, state: state.into(), summary, caveat: Some("L'usura è quella dichiarata dal disco stesso: Cobalto non la ricalcola e non prevede quando smetterà di funzionare.".into()) }
+    Metric {
+        id: id.into(),
+        title,
+        unit: "%".into(),
+        points: downsample(&pts, 120),
+        latest,
+        state: state.into(),
+        summary,
+        caveat: Some("L'usura è quella dichiarata dal disco stesso: Cobalto non la ricalcola e non prevede quando smetterà di funzionare.".into()),
+    }
 }
 
 fn free_metric(id: &str, mount: &str, pts: Vec<(i64, f64)>) -> Metric {
@@ -361,7 +379,16 @@ fn battery_metric(pts: Vec<(i64, f64)>, now: i64) -> Metric {
     if pts.len() >= 2 && span >= 30 && first.1 > v {
         summary.push_str(&format!(" Era {:.0}% {} giorni fa.", first.1, span));
     }
-    Metric { id: BAT_HEALTH.into(), title: "Salute della batteria".into(), unit: "%".into(), points: downsample(&pts, 120), latest, state: level.0.into(), summary, caveat: Some("Le fasce (80% e 60%) sono scelte di Cobalto, non del produttore. La capacità è quella che Windows legge dalla batteria.".into()) }
+    Metric {
+        id: BAT_HEALTH.into(),
+        title: "Salute della batteria".into(),
+        unit: "%".into(),
+        points: downsample(&pts, 120),
+        latest,
+        state: level.0.into(),
+        summary,
+        caveat: Some("Le fasce (80% e 60%) sono scelte di Cobalto, non del produttore. La capacità è quella che Windows legge dalla batteria.".into()),
+    }
 }
 
 fn boot_metric(pts: Vec<(i64, f64)>, now: i64) -> Metric {
@@ -377,7 +404,16 @@ fn boot_metric(pts: Vec<(i64, f64)>, now: i64) -> Metric {
         }
         _ => ("info", format!("Ultimo avvio: circa {:.0} secondi. Per confrontare servono almeno tre avvii recenti e tre più vecchi.", latest.unwrap_or(0.0))),
     };
-    Metric { id: BOOT_SECS.into(), title: "Tempo di avvio di Windows".into(), unit: "s".into(), points: downsample(&pts, 120), latest, state: state.into(), summary, caveat: Some("Il tempo lo misura Windows stesso e lo scrive nel suo registro eventi: Cobalto lo legge soltanto.".into()) }
+    Metric {
+        id: BOOT_SECS.into(),
+        title: "Tempo di avvio di Windows".into(),
+        unit: "s".into(),
+        points: downsample(&pts, 120),
+        latest,
+        state: state.into(),
+        summary,
+        caveat: Some("Il tempo lo misura Windows stesso e lo scrive nel suo registro eventi: Cobalto lo legge soltanto.".into()),
+    }
 }
 
 /// Costruisce la pagina «Nel tempo» da quello che c'è nel database.
@@ -426,7 +462,16 @@ pub fn build(db: &Db, now: i64, has_battery: Option<bool>, cpu_temp_available: b
         metrics.push(battery_metric(bat, now));
         let cyc = series(db, BAT_CYCLES, since)?;
         if let Some(c) = cyc.last() {
-            metrics.push(Metric { id: BAT_CYCLES.into(), title: "Cicli di carica della batteria".into(), unit: "cicli".into(), points: downsample(&cyc, 120), latest: Some(c.1), state: "info".into(), summary: format!("{:.0} cicli di carica completi finora.", c.1), caveat: Some("Non tutte le batterie dichiarano i cicli a Windows.".into()) });
+            metrics.push(Metric {
+                id: BAT_CYCLES.into(),
+                title: "Cicli di carica della batteria".into(),
+                unit: "cicli".into(),
+                points: downsample(&cyc, 120),
+                latest: Some(c.1),
+                state: "info".into(),
+                summary: format!("{:.0} cicli di carica completi finora.", c.1),
+                caveat: Some("Non tutte le batterie dichiarano i cicli a Windows.".into()),
+            });
         }
     } else if has_battery == Some(true) {
         missing.push("Batteria: Windows non ha dato capacità e capacità di progetto, quindi non posso calcolarne la salute.".to_string());
@@ -666,7 +711,10 @@ mod tests {
     fn inventory_snapshot_records_wear_and_free_space() {
         use crate::model::{PhysicalDisk, Volume};
         let mut inv = Inventory::default();
-        inv.disks = vec![PhysicalDisk { number: "0".into(), name: "Disco A".into(), wear: Some(4.0), ..Default::default() }, PhysicalDisk { number: "1".into(), name: "Disco B".into(), wear: None, ..Default::default() }];
+        inv.disks = vec![
+            PhysicalDisk { number: "0".into(), name: "Disco A".into(), wear: Some(4.0), ..Default::default() },
+            PhysicalDisk { number: "1".into(), name: "Disco B".into(), wear: None, ..Default::default() },
+        ];
         inv.volumes = vec![
             Volume { mount: "C:".into(), total_bytes: 1000, free_bytes: 250, removable: false, ..Default::default() },
             Volume { mount: "E:".into(), total_bytes: 1000, free_bytes: 500, removable: true, ..Default::default() },

@@ -53,10 +53,7 @@ CREATE TABLE IF NOT EXISTS history (key TEXT NOT NULL, ts INTEGER NOT NULL, valu
 "#;
 
 pub fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
 impl Db {
@@ -118,10 +115,7 @@ impl Db {
     }
     pub fn cache_set(&self, key: &str, json: &str) -> Result<()> {
         self.with(|c| {
-            c.execute(
-                "INSERT INTO cache(key,ts,json) VALUES(?1,?2,?3) ON CONFLICT(key) DO UPDATE SET ts=excluded.ts, json=excluded.json",
-                params![key, now_ms(), json],
-            )?;
+            c.execute("INSERT INTO cache(key,ts,json) VALUES(?1,?2,?3) ON CONFLICT(key) DO UPDATE SET ts=excluded.ts, json=excluded.json", params![key, now_ms(), json])?;
             Ok(())
         })
     }

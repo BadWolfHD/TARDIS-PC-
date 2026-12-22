@@ -77,7 +77,16 @@ pub fn build(get: impl Fn(&str) -> Option<String>, now_ms: i64, has_battery: Opt
                 Some(d) if now_ms >= d => "due",
                 Some(_) => "ok",
             };
-            Item { id: (*id).into(), title: (*title).into(), hint: (*hint).into(), months: *months, last_ms: last, due_ms: due, months_ago: last.map(|l| ((now_ms - l) as f64 / MONTH_MS).max(0.0)), state: state.into() }
+            Item {
+                id: (*id).into(),
+                title: (*title).into(),
+                hint: (*hint).into(),
+                months: *months,
+                last_ms: last,
+                due_ms: due,
+                months_ago: last.map(|l| ((now_ms - l) as f64 / MONTH_MS).max(0.0)),
+                state: state.into(),
+            }
         })
         .collect()
 }

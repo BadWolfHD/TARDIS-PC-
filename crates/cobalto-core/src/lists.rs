@@ -147,7 +147,8 @@ pub fn enrich_service(mut s: ServiceInfo) -> ServiceInfo {
     let c = processes::classify(&exe_name(&exe), Some(&exe));
     s.third_party = !in_windows && !exe.is_empty();
     s.vendor_class = c.id.to_string();
-    let hw_vendor = ["nvidia", "intel", "amd", "advanced micro", "realtek", "qualcomm", "broadcom", "logitech", "razer", "corsair"].iter().any(|v| low.contains(v) || s.display.to_lowercase().contains(v));
+    let hw_vendor =
+        ["nvidia", "intel", "amd", "advanced micro", "realtek", "qualcomm", "broadcom", "logitech", "razer", "corsair"].iter().any(|v| low.contains(v) || s.display.to_lowercase().contains(v));
     if s.third_party && s.start_mode.eq_ignore_ascii_case("auto") && !matches!(c.id, "system" | "security" | "driver") && !hw_vendor {
         s.candidate = true;
         s.reason = "Servizio di un programma di terze parti avviato automaticamente. Impostarlo su «Manuale» lo fa partire solo quando serve; il programma potrebbe però non aggiornarsi o non sincronizzarsi in background.".into();
@@ -208,7 +209,16 @@ mod tests {
 
     #[test]
     fn startup_candidates_never_include_protected_items() {
-        let mk = |name: &str, exe: &str| StartupEntry { name: name.into(), exe: exe.into(), command: exe.into(), enabled: Some(true), exists: Some(true), kind: "registry".into(), scope: "user".into(), ..Default::default() };
+        let mk = |name: &str, exe: &str| StartupEntry {
+            name: name.into(),
+            exe: exe.into(),
+            command: exe.into(),
+            enabled: Some(true),
+            exists: Some(true),
+            kind: "registry".into(),
+            scope: "user".into(),
+            ..Default::default()
+        };
         assert!(enrich_startup(mk("Discord", r"C:\Users\x\AppData\Local\Discord\Discord.exe")).candidate);
         assert!(enrich_startup(mk("Steam", r"C:\Steam\steam.exe")).candidate);
         assert!(!enrich_startup(mk("SecurityHealth", r"C:\Windows\System32\SecurityHealthSystray.exe")).candidate);

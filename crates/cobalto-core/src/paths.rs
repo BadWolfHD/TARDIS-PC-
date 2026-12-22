@@ -39,11 +39,7 @@ impl Paths {
                 None => (default_data_dir(), false),
             },
         };
-        let reports_dir = if portable {
-            data_dir.join("report")
-        } else {
-            documents_dir().map(|d| d.join("Cobalto").join("Report")).unwrap_or_else(|| data_dir.join("report"))
-        };
+        let reports_dir = if portable { data_dir.join("report") } else { documents_dir().map(|d| d.join("Cobalto").join("Report")).unwrap_or_else(|| data_dir.join("report")) };
         let p = Paths {
             db_file: data_dir.join("cobalto.sqlite3"),
             log_file: data_dir.join("operazioni.log"),

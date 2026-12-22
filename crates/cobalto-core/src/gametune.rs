@@ -67,11 +67,7 @@ pub struct Pc {
 /// Sceglie la scheda video principale (la dedicata con più memoria) e lo schermo indicato (o il primo).
 pub fn pc_from(inv: &Inventory, displays: &[DisplayInfo], display_device: Option<&str>) -> Pc {
     let mut pc = Pc { gpu_count: inv.gpus.len(), cpu_threads: inv.cpu.threads, laptop: inv.os.is_laptop, ..Default::default() };
-    let best = inv
-        .gpus
-        .iter()
-        .max_by_key(|g| (g.is_integrated != Some(true), g.vram_bytes.unwrap_or(0)))
-        .or_else(|| inv.gpus.first());
+    let best = inv.gpus.iter().max_by_key(|g| (g.is_integrated != Some(true), g.vram_bytes.unwrap_or(0))).or_else(|| inv.gpus.first());
     if let Some(g) = best {
         pc.gpu_name = g.name.clone();
         pc.gpu_vendor = g.vendor.clone();
@@ -181,7 +177,10 @@ pub fn recommend(pc: &Pc, goal: Goal) -> Targets {
     why("Voci che pesano sulla CPU", format!("{cpu_txt} Livello scelto: «{}».", level_name(cpu_level)));
 
     if pc.width > 0 && pc.height > 0 {
-        why("Risoluzione", format!("Risoluzione nativa dello schermo ({}×{}): una risoluzione diversa da quella del pannello costringe a un ridimensionamento che sfoca l'immagine.", pc.width, pc.height));
+        why(
+            "Risoluzione",
+            format!("Risoluzione nativa dello schermo ({}×{}): una risoluzione diversa da quella del pannello costringe a un ridimensionamento che sfoca l'immagine.", pc.width, pc.height),
+        );
     }
     let fps_cap = pc.hz;
     if fps_cap > 0 {
@@ -711,7 +710,13 @@ fn cs2_wants(t: &Targets, text: &str) -> Vec<Want> {
         let den = get_value(text, Style::KeyValues, None, "setting.refreshrate_denominator").and_then(|s| num(&s)).filter(|d| *d > 0.0);
         if let (Some(n), Some(d)) = (num_, den) {
             if n / d + 1.0 < t.fps_cap as f64 {
-                v.push(want(None, "setting.refreshrate_numerator", "Frequenza (numeratore)", (t.fps_cap as u64 * 1000).to_string(), "Frequenza dello schermo (il gioco la fa corrispondere a una modalità supportata)."));
+                v.push(want(
+                    None,
+                    "setting.refreshrate_numerator",
+                    "Frequenza (numeratore)",
+                    (t.fps_cap as u64 * 1000).to_string(),
+                    "Frequenza dello schermo (il gioco la fa corrispondere a una modalità supportata).",
+                ));
                 v.push(want(None, "setting.refreshrate_denominator", "Frequenza (denominatore)", "1000".into(), "Frequenza dello schermo."));
             }
         }
@@ -723,7 +728,12 @@ fn cs2_wants(t: &Targets, text: &str) -> Vec<Want> {
 fn build_file_plan(adapter: &str, label: &str, path: &Path, style: Style, wants: impl Fn(&str) -> Vec<Want>, notes: Vec<String>) -> FilePlan {
     let pid = short_hash(&path.to_string_lossy());
     let mut fp = FilePlan { id: pid.clone(), adapter: adapter.into(), adapter_label: label.into(), path: path.to_string_lossy().to_string(), changes: vec![], unchanged: 0, notes, blocked: None };
-    let read = fs::metadata(path).map_err(|e| e.to_string()).and_then(|m| if m.permissions().readonly() { Err("il file è di sola lettura: Cobalto non cambia gli attributi dei file".to_string()) } else { Ok(m) }).and_then(|m| if m.len() > 1_000_000 { Err("il file è troppo grande per essere un file di impostazioni".to_string()) } else { Ok(()) }).and_then(|_| fs::read(path).map_err(|e| e.to_string())).and_then(|b| decode(&b).map_err(|e| e.to_string()));
+    let read = fs::metadata(path)
+        .map_err(|e| e.to_string())
+        .and_then(|m| if m.permissions().readonly() { Err("il file è di sola lettura: Cobalto non cambia gli attributi dei file".to_string()) } else { Ok(m) })
+        .and_then(|m| if m.len() > 1_000_000 { Err("il file è troppo grande per essere un file di impostazioni".to_string()) } else { Ok(()) })
+        .and_then(|_| fs::read(path).map_err(|e| e.to_string()))
+        .and_then(|b| decode(&b).map_err(|e| e.to_string()));
     let text = match read {
         Ok((t, _)) => t,
         Err(e) => {
@@ -761,7 +771,11 @@ pub fn manual_sheet(pc: &Pc, t: &Targets) -> Vec<ManualItem> {
     v.push(it("Ombre, effetti, post-elaborazione, anti-aliasing", level_name(t.gpu_level).into(), "Sono le voci che pesano di più sulla scheda video."));
     v.push(it("Distanza di visuale, vegetazione, densità della folla", level_name(t.cpu_level).into(), "Sono le voci che pesano di più sulla CPU."));
     if !pc.integrated && pc.gpu_count > 0 {
-        v.push(it("Ridimensionamento intelligente (DLSS, FSR, XeSS)", "Prova se il gioco lo offre".into(), "Dipende dal gioco e dalla scheda: non è una regola, è un'opzione da provare e valutare a occhio."));
+        v.push(it(
+            "Ridimensionamento intelligente (DLSS, FSR, XeSS)",
+            "Prova se il gioco lo offre".into(),
+            "Dipende dal gioco e dalla scheda: non è una regola, è un'opzione da provare e valutare a occhio.",
+        ));
     }
     v
 }
@@ -784,11 +798,16 @@ pub fn plan(g: &GameProfile, loc: &Locations, pc: &Pc, t: &Targets) -> GamePlan 
         p.files.push(build_file_plan("lol", "League of Legends · game.cfg", &f, Style::Ini, |txt| lol_wants(t, txt), notes));
     }
     for f in cs2_files(loc, g) {
-        let notes = vec!["Steam Cloud può sovrascrivere questo file con la copia online: se le modifiche spariscono, disattiva la sincronizzazione cloud del gioco o cambia le opzioni dentro il gioco.".to_string()];
+        let notes =
+            vec!["Steam Cloud può sovrascrivere questo file con la copia online: se le modifiche spariscono, disattiva la sincronizzazione cloud del gioco o cambia le opzioni dentro il gioco."
+                .to_string()];
         p.files.push(build_file_plan("cs2", "Counter-Strike 2 · cs2_video.txt", &f, Style::KeyValues, |txt| cs2_wants(t, txt), notes));
     }
     if p.files.is_empty() {
-        p.notes.push("Di questo gioco Cobalto non riconosce il file delle impostazioni, quindi non scrive nulla nei suoi file: qui sotto trovi i valori da impostare a mano nelle opzioni video del gioco.".into());
+        p.notes.push(
+            "Di questo gioco Cobalto non riconosce il file delle impostazioni, quindi non scrive nulla nei suoi file: qui sotto trovi i valori da impostare a mano nelle opzioni video del gioco."
+                .into(),
+        );
     } else {
         p.notes.push("Cobalto scrive solo le chiavi già presenti nei file riconosciuti. Per le altre voci usa la scheda dei valori da impostare a mano.".into());
     }
@@ -934,11 +953,30 @@ mod tests {
     use crate::model::{GpuInfo, Inventory};
 
     fn gp(name: &str, install: &Path, launcher: &str, app: Option<&str>, procs: &[&str]) -> GameProfile {
-        GameProfile { id: format!("t:{name}"), name: name.into(), install_dir: install.to_path_buf(), launcher: launcher.into(), app_id: app.map(String::from), process_names: procs.iter().map(|s| s.to_string()).collect(), custom: false }
+        GameProfile {
+            id: format!("t:{name}"),
+            name: name.into(),
+            install_dir: install.to_path_buf(),
+            launcher: launcher.into(),
+            app_id: app.map(String::from),
+            process_names: procs.iter().map(|s| s.to_string()).collect(),
+            custom: false,
+        }
     }
 
     fn pc(vram: f64, threads: u64, w: u32, h: u32, hz: u32) -> Pc {
-        Pc { gpu_name: "Scheda di prova".into(), gpu_vendor: "NVIDIA".into(), vram_gb: Some(vram), gpu_count: 1, cpu_threads: Some(threads), width: w, height: h, hz, hz_current: hz, ..Default::default() }
+        Pc {
+            gpu_name: "Scheda di prova".into(),
+            gpu_vendor: "NVIDIA".into(),
+            vram_gb: Some(vram),
+            gpu_count: 1,
+            cpu_threads: Some(threads),
+            width: w,
+            height: h,
+            hz,
+            hz_current: hz,
+            ..Default::default()
+        }
     }
 
     const UE: &str = "[/Script/Engine.GameUserSettings]\r\nbUseVSync=True\r\nResolutionSizeX=1280\r\nResolutionSizeY=720\r\nLastUserConfirmedResolutionSizeX=1280\r\nLastUserConfirmedResolutionSizeY=720\r\nFullscreenMode=0\r\nLastConfirmedFullscreenMode=0\r\nFrameRateLimit=60.000000\r\nVersion=5\r\n\r\n[ScalabilityGroups]\r\nsg.ResolutionQuality=100.000000\r\nsg.ShadowQuality=3\r\nsg.TextureQuality=3\r\nsg.ViewDistanceQuality=3\r\n; commento\r\n";
@@ -1233,7 +1271,24 @@ mod tests {
         assert!(!a.permits(Path::new("relativo/GameUserSettings.ini")));
         assert!(!a.permits(&d.path().join("Steam/steamapps/cs2_video.txt")), "solo userdata di Steam");
         // Un percorso inventato dal client non passa dal piano: prepare() lavora solo su file del piano.
-        let forged = FilePlan { id: "ffffffff".into(), adapter: "unreal".into(), adapter_label: "x".into(), path: d.path().join("Altrove/GameUserSettings.ini").to_string_lossy().to_string(), changes: vec![Change { id: "ffffffff:ResolutionSizeX".into(), key: "ResolutionSizeX".into(), label: "x".into(), current: None, recommended: "1".into(), reason: "".into(), selected: true }], unchanged: 0, notes: vec![], blocked: None };
+        let forged = FilePlan {
+            id: "ffffffff".into(),
+            adapter: "unreal".into(),
+            adapter_label: "x".into(),
+            path: d.path().join("Altrove/GameUserSettings.ini").to_string_lossy().to_string(),
+            changes: vec![Change {
+                id: "ffffffff:ResolutionSizeX".into(),
+                key: "ResolutionSizeX".into(),
+                label: "x".into(),
+                current: None,
+                recommended: "1".into(),
+                reason: "".into(),
+                selected: true,
+            }],
+            unchanged: 0,
+            notes: vec![],
+            blocked: None,
+        };
         assert!(prepare(&[forged], &["ffffffff:ResolutionSizeX".into()], &a).is_err());
     }
 

@@ -33,11 +33,7 @@ pub struct Roots {
 
 impl Roots {
     pub fn from_env(volume_roots: Vec<PathBuf>) -> Roots {
-        Roots {
-            program_files_x86: std::env::var_os("ProgramFiles(x86)").map(PathBuf::from),
-            program_data: std::env::var_os("ProgramData").map(PathBuf::from),
-            volume_roots,
-        }
+        Roots { program_files_x86: std::env::var_os("ProgramFiles(x86)").map(PathBuf::from), program_data: std::env::var_os("ProgramData").map(PathBuf::from), volume_roots }
     }
 }
 
@@ -87,9 +83,8 @@ fn is_noise_exe(n: &str) -> bool {
 }
 
 fn candidate_exes(dir: &Path) -> Vec<String> {
-    let mut v: Vec<String> = fs::read_dir(dir)
-        .map(|rd| rd.flatten().filter_map(|e| e.file_name().into_string().ok()).filter(|n| n.to_lowercase().ends_with(".exe") && !is_noise_exe(n)).collect())
-        .unwrap_or_default();
+    let mut v: Vec<String> =
+        fs::read_dir(dir).map(|rd| rd.flatten().filter_map(|e| e.file_name().into_string().ok()).filter(|n| n.to_lowercase().ends_with(".exe") && !is_noise_exe(n)).collect()).unwrap_or_default();
     v.sort();
     v.truncate(8);
     v
@@ -308,8 +303,16 @@ mod tests {
         fs::create_dir_all(&game).unwrap();
         fs::write(game.join("Hades.exe"), b"x").unwrap();
         fs::write(game.join("UnityCrashHandler64.exe"), b"x").unwrap();
-        fs::write(lib.join("steamapps").join("appmanifest_1145360.acf"), "\"AppState\"\n{\n\t\"appid\"\t\t\"1145360\"\n\t\"name\"\t\t\"Hades\"\n\t\"installdir\"\t\t\"Hades\"\n\t\"SizeOnDisk\"\t\t\"15000000000\"\n}\n").unwrap();
-        fs::write(lib.join("steamapps").join("appmanifest_228980.acf"), "\"AppState\"\n{\n\t\"appid\"\t\"228980\"\n\t\"name\"\t\"Steamworks Common Redistributables\"\n\t\"installdir\"\t\"Steamworks Shared\"\n}\n").unwrap();
+        fs::write(
+            lib.join("steamapps").join("appmanifest_1145360.acf"),
+            "\"AppState\"\n{\n\t\"appid\"\t\t\"1145360\"\n\t\"name\"\t\t\"Hades\"\n\t\"installdir\"\t\t\"Hades\"\n\t\"SizeOnDisk\"\t\t\"15000000000\"\n}\n",
+        )
+        .unwrap();
+        fs::write(
+            lib.join("steamapps").join("appmanifest_228980.acf"),
+            "\"AppState\"\n{\n\t\"appid\"\t\"228980\"\n\t\"name\"\t\"Steamworks Common Redistributables\"\n\t\"installdir\"\t\"Steamworks Shared\"\n}\n",
+        )
+        .unwrap();
         // Epic
         let pd = r.join("ProgramData");
         let man = pd.join("Epic").join("EpicGamesLauncher").join("Data").join("Manifests");
