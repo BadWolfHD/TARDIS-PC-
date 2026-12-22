@@ -72,7 +72,7 @@ function Startup({ actions, onDone }: { actions: ActionInfo[]; onDone: () => voi
             </tr>
           );
         })}</tbody></table></div>
-      {sel && <Modal title="Disattivare la voce di avvio" wide onClose={() => setSel(null)}><ActionCard a={sel} onDone={() => { setSel(null); onDone(); list.reload(); }} /></Modal>}
+      {sel && <Modal title="Disattivare la voce di avvio" wide onClose={() => setSel(null)}><ActionCard a={sel} onDone={() => { setSel(null); onDone(); void list.reload(); }} /></Modal>}
       {askSig && (
         <Modal title="Controllare le firme dei programmi?" onClose={() => setAskSig(false)} footer={<>
           <Btn onClick={() => setAskSig(false)}>Annulla</Btn>
@@ -104,7 +104,7 @@ function Services({ actions, onDone }: { actions: ActionInfo[]; onDone: () => vo
                 <td className="num">{a ? <Btn small onClick={() => setSel(a)}>Metti in manuale…</Btn> : <span className="faint sm" title={s.reason}>{s.candidate ? "in attesa di verifica" : "non proponibile"}</span>}</td></tr>
             );
           })}</tbody></table></div>
-        {sel && <Modal title="Servizio in avvio manuale" wide onClose={() => setSel(null)}><ActionCard a={sel} onDone={() => { setSel(null); onDone(); list.reload(); }} /></Modal>}
+        {sel && <Modal title="Servizio in avvio manuale" wide onClose={() => setSel(null)}><ActionCard a={sel} onDone={() => { setSel(null); onDone(); void list.reload(); }} /></Modal>}
       </Card>
     </>
   );
@@ -144,7 +144,7 @@ function History() {
         )}
       </Card>
       {conf && (
-        <Modal title="Ripristinare lo stato precedente?" onClose={() => setConf(null)} footer={<><Btn onClick={() => setConf(null)}>Annulla</Btn><Btn variant="primary" busy={busy === "restore"} onClick={() => run("restore", async () => { const r = await call<{ message?: string }>("optimizer_restore", { backup_id: conf.id }); setConf(null); backups.reload(); hist.reload(); return r; }, "Stato precedente ripristinato.")}>Ripristina</Btn></>}>
+        <Modal title="Ripristinare lo stato precedente?" onClose={() => setConf(null)} footer={<><Btn onClick={() => setConf(null)}>Annulla</Btn><Btn variant="primary" busy={busy === "restore"} onClick={() => run("restore", async () => { const r = await call<{ message?: string }>("optimizer_restore", { backup_id: conf.id }); setConf(null); void backups.reload(); void hist.reload(); return r; }, "Stato precedente ripristinato.")}>Ripristina</Btn></>}>
           <p>«{conf.title}» verrà riportato com'era prima della modifica del {dateTime(conf.ts)}.</p>
           <p className="dim sm">Il ripristino rilegge lo stato attuale, lo confronta e riscrive solo ciò che l'app aveva modificato. Resta registrato nel registro operazioni.</p>
         </Modal>

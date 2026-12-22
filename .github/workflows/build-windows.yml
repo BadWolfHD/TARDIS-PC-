@@ -11,12 +11,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy" }
       - uses: Swatinem/rust-cache@v2
+      - name: Formattazione (nucleo e guscio)
+        run: cargo fmt --check && cargo fmt --check --manifest-path src-tauri/Cargo.toml
+      - run: cargo clippy -p cobalto-core --all-targets -- -D warnings
+      # Comprende il controllo che src/lib/bindings.ts corrisponda alle strutture del nucleo.
       - run: cargo test -p cobalto-core --lib
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
+        with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
 
   windows:
@@ -29,7 +35,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with: { workspaces: "src-tauri -> target" }
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm }
+        with: { node-version: 22, cache: npm }
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 8.0.x }
 

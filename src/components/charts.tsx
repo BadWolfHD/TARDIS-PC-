@@ -64,7 +64,7 @@ export function LineChart({ times, series, yMin = 0, yMax, height = 170, marks =
     ro.observe(el);
     setW(Math.max(200, Math.floor(el.getBoundingClientRect().width)));
     return () => ro.disconnect();
-  });
+  }, []);
   const padL = 46, padR = 10, padT = 8, padB = 22;
   const all = series.flatMap((s) => s.values.filter(nz));
   const hi = yMax ?? (all.length ? Math.max(...all, ...marks.map((m) => m.value)) * 1.1 : 1);

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { call } from "../lib/api";
 import { dateTime, bytes } from "../lib/format";
 import { parseDone, serializeDone, sinceLastStep } from "../lib/crashfix";
-import { useAction, useApp } from "../lib/store";
+import { errText, useAction, useApp } from "../lib/store";
 import { SOL_KIND } from "../lib/verdict";
 import { PowerPlanPanel, SfcPanel, WinUpdatePanel } from "./FixPanels";
 import type { CrashReport, FixStep } from "../lib/types";
@@ -13,14 +13,14 @@ type Tab = "fix" | "what";
 
 /** Arresti anomali: i passi per risolvere (dal più semplice) e il dettaglio di cosa è successo. */
 export function CrashModal({ onClose }: { onClose: () => void }) {
-  const { info } = useApp();
+  const { info, toast } = useApp();
   const [r, setR] = useState<CrashReport | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState<Record<string, number>>({});
   const [tab, setTab] = useState<Tab>("fix");
   const { busy, run } = useAction();
   const load = () => { setErr(null); call<CrashReport>("crashes_scan", { days: 90 }).then(setR).catch((e) => setErr(e instanceof Error ? e.message : String(e))); };
-  useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(load, []);
   useEffect(() => { call<Record<string, string>>("settings_get", {}).then((s) => setDone(parseDone(s.crashfix_done))).catch(() => undefined); }, []);
 
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -30,8 +30,8 @@ export function CrashModal({ onClose }: { onClose: () => void }) {
   const autoMark = useCallback(async (id: string) => {
     const next = { ...done, [id]: Date.now() };
     setCur(id); // il passo resta aperto: l'esito dell'intervento si legge lì sotto
-    await call("settings_set", { key: "crashfix_done", value: serializeDone(next) }).then(() => setDone(next)).catch(() => undefined);
-  }, [done]);
+    await call("settings_set", { key: "crashfix_done", value: serializeDone(next) }).then(() => setDone(next)).catch((e) => toast(`Passo non segnato come fatto: ${errText(e)}`, "err"));
+  }, [done, toast]);
   const mark = (id: string) => run(`done:${id}`, async () => {
     const next = { ...done };
     const marking = !next[id];

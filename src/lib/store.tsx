@@ -115,8 +115,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    refreshInfo();
-    refreshDevices();
+    void refreshInfo();
+    void refreshDevices();
     call<Record<string, string>>("settings_get")
       .then((s) => {
         if (s.theme === "light" || s.theme === "dark") setThemeState(s.theme);
@@ -133,8 +133,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const busy = info && Object.values(info.scan_state).some((v) => v === "running");
     const t = setInterval(() => {
-      refreshInfo();
-      refreshDevices();
+      void refreshInfo();
+      void refreshDevices();
     }, busy || !info ? 3000 : 30000);
     return () => clearInterval(t);
   }, [info, refreshInfo, refreshDevices]);
@@ -162,8 +162,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     lsSet("cobalto.device", id);
   }, []);
   const persist = useCallback((key: string, value: string) => {
-    call("settings_set", { key, value }).catch(() => undefined);
-  }, []);
+    call("settings_set", { key, value }).catch((e) => toast(`Impostazione non salvata: ${errText(e)}`, "err"));
+  }, [toast]);
   const setTheme = useCallback(
     (t: "dark" | "light") => {
       setThemeState(t);
@@ -254,11 +254,10 @@ export function useCall<T>(cmd: string | null, args: Record<string, unknown> = {
   useEffect(() => {
     setData(null);
     setError(null);
-    reload();
+    void reload();
     if (!opts.every) return;
-    const t = setInterval(reload, opts.every);
+    const t = setInterval(() => void reload(), opts.every);
     return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, opts.every, reload]);
 
   return { data, error, loading, reload, setData };

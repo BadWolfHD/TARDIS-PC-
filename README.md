@@ -36,7 +36,7 @@ solo se tutto è andato bene**; ci vogliono circa 15 minuti, poi la pagina della
 in fondo, sotto *Artifacts*, scarica **Cobalto-portatile** (consigliato: `Cobalto.exe` + guida + licenze) oppure **Cobalto-exe-unico** (solo `Cobalto.exe`). C'è anche
 **Cobalto-installer** (`.exe`/`.msi`) per chi preferisce l'installazione.
 
-**A mano**, su Windows con [Node 20](https://nodejs.org), [Rust](https://rustup.rs) e gli *strumenti di compilazione
+**A mano**, su Windows con [Node 22.22.2 o successivo](https://nodejs.org), [Rust](https://rustup.rs) e gli *strumenti di compilazione
 C++* di Visual Studio:
 
 ```powershell
@@ -55,7 +55,7 @@ ed estratti alla prima apertura in `Cobalto-dati\tools`.
 
 ```bash
 cargo test -p cobalto-core --lib     # test del nucleo (anche su Linux/macOS)
-npm ci && npm run typecheck && npm test
+npm ci && npm run typecheck && npm run lint && npm test
 npm run dev                          # interfaccia su http://localhost:1420
 cargo run -p cobalto-core --example devbridge   # nucleo reale via HTTP, per provare l'interfaccia nel browser
 ```

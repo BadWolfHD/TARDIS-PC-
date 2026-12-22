@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useState, type ComponentType, type LazyExoticComponent } from "react";
 import { NAV, TABS, type TabId } from "./nav";
 import { Btn, Loading, LocalOnly, Notice, PageHeader, Toasts } from "./components/ui";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { HelpIcon, HelpPanel, Tutorial } from "./components/Help";
 import { CobaltoMark, Wordmark } from "./components/Logo";
 import { useApp, useRoute } from "./lib/store";
@@ -135,7 +136,9 @@ export function App() {
               <LocalOnly />
             </div>
           ) : (
-            <Page key={`${pageId}:${deviceId}`} param={param} />
+            <ErrorBoundary key={`${pageId}:${deviceId}`}>
+              <Page param={param} />
+            </ErrorBoundary>
           )}
         </Suspense>
         <footer className="app-foot">

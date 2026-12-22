@@ -79,14 +79,15 @@ function Check({ op, repair, state, reload }: { op: IntegrityOp; repair?: Integr
 export default function Integrity() {
   const { info } = useApp();
   const q = useCall<IntegrityState>("integrity_get", {});
+  const { reload } = q;
   const { busy, run } = useAction();
   const running = q.data?.ops.some((o) => o.running_since_ms != null) ?? false;
   // Mentre un controllo gira si rilegge lo stato ogni 4 secondi: nessuna percentuale inventata, solo «in corso» o «finito».
   useEffect(() => {
     if (!running) return;
-    const t = setInterval(() => void q.reload(), 4000);
+    const t = setInterval(() => void reload(), 4000);
     return () => clearInterval(t);
-  }, [running, q.reload]);
+  }, [running, reload]);
   if (q.error && !q.data) return <div className="page"><ErrorBox error={String(q.error)} onRetry={q.reload} /></div>;
   if (!q.data) return <div className="page"><Loading /></div>;
   const d = q.data;

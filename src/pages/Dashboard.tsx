@@ -262,7 +262,7 @@ export default function Dashboard() {
       />
 
       {isLocal && settingsQ.data && settingsQ.data.home_intro_dismissed !== "1" && !introGone && (
-        <HomeIntro onClose={() => { setIntroGone(true); void call("settings_set", { key: "home_intro_dismissed", value: "1" }).catch(() => undefined); }} />
+        <HomeIntro onClose={() => { setIntroGone(true); void call("settings_set", { key: "home_intro_dismissed", value: "1" }).catch((e) => toast(`Scelta non salvata: ${errText(e)}`, "err")); }} />
       )}
 
       {isLocal && verdictQ.data && (

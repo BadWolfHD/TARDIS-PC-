@@ -24,7 +24,7 @@ export default function Monitor() {
   const { busy, run } = useAction();
   const [closing, setClosing] = useState<ProcInfo | null>(null);
 
-  const h = hist.data ?? [];
+  const h = useMemo(() => hist.data ?? [], [hist.data]);
   const times = useMemo(() => h.map((p) => p.ts_ms), [h]);
   const col = (f: (p: HistPoint) => number | null): (number | null)[] => h.map(f);
   const s = stats.data;
@@ -151,7 +151,7 @@ export default function Monitor() {
       {closing && (
         <Modal title={`Chiudere ${closing.name}?`} onClose={() => setClosing(null)} footer={<>
           <Btn onClick={() => setClosing(null)}>Annulla</Btn>
-          <Btn variant="danger" busy={busy === "close"} onClick={() => run("close", async () => { const r = await call<{ closed: number; failed: number }>("close_process", { name: closing.name, confirmed: true }); setClosing(null); procs.reload(); toast(`${r.closed} processi chiusi${r.failed ? `, ${r.failed} non chiudibili` : ""}.`, r.failed ? "info" : "ok"); })}>Chiudi {closing.count > 1 ? `${closing.count} processi` : "il programma"}</Btn></>}>
+          <Btn variant="danger" busy={busy === "close"} onClick={() => run("close", async () => { const r = await call<{ closed: number; failed: number }>("close_process", { name: closing.name, confirmed: true }); setClosing(null); void procs.reload(); toast(`${r.closed} processi chiusi${r.failed ? `, ${r.failed} non chiudibili` : ""}.`, r.failed ? "info" : "ok"); })}>Chiudi {closing.count > 1 ? `${closing.count} processi` : "il programma"}</Btn></>}>
           <p>{closing.note || "Programma in esecuzione."}</p>
           <p className="dim">Il programma viene terminato immediatamente: eventuali dati non salvati andranno persi. L'operazione non si può annullare, ma si può riaprire il programma. Rimane registrata nel registro delle operazioni.</p>
           <p className="faint sm">Usa {pct(closing.cpu_pct, 0)} di CPU e {num(closing.mem_mb, 0)} MB di RAM.</p>

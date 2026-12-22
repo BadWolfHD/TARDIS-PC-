@@ -330,12 +330,14 @@ name = "cobalto-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "libc",
  "rusqlite",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "sysinfo",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

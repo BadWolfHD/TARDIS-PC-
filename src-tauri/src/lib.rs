@@ -23,6 +23,12 @@ async fn cobalto_call(core: State<'_, AppCore>, cmd: String, args: Option<Value>
     tauri::async_runtime::spawn_blocking(move || core.dispatch(&cmd, &args.unwrap_or_else(|| json!({}))).map_err(|e| format!("{e:#}"))).await.map_err(|e| format!("Errore interno: {e}"))?
 }
 
+/// Errore che impedisce l'avvio: messaggio visibile e uscita, invece di una chiusura muta.
+fn stop(why: &str) -> ! {
+    cobalto_core::winsys::fatal_message("Cobalto non può partire", why);
+    std::process::exit(1)
+}
+
 pub fn run() {
     // Cartella di lavoro neutra: ogni programma avviato da Cobalto (PowerShell, PresentMon, sensori) eredita la cartella
     // di lavoro, e Windows non permette di cancellare una cartella usata da un processo ancora attivo. Così Cobalto non
@@ -30,7 +36,8 @@ pub fn run() {
     let _ = std::env::set_current_dir(std::env::temp_dir());
     tauri::Builder::default()
         .setup(|app| {
-            let core = Core::open_portable(embedded::EMBEDDED).map_err(|e| format!("Impossibile aprire l'archivio locale: {e:#}"))?;
+            // Senza archivio Cobalto non può lavorare: lo si dice con un messaggio di Windows, perché la finestra non c'è ancora.
+            let core = Core::open_portable(embedded::EMBEDDED).unwrap_or_else(|e| stop(&format!("Impossibile aprire l'archivio locale.\n\n{e:#}")));
             core.spawn_initial_scan();
             // Campioni dal vivo → interfaccia (1 al secondo circa).
             let handle = app.handle().clone();
@@ -52,7 +59,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![cobalto_call])
         .build(tauri::generate_context!())
-        .expect("errore durante l'avvio di Cobalto")
+        .unwrap_or_else(|e| stop(&e.to_string()))
         .run(|app, event| {
             // All'uscita normale (chiusura della finestra): niente processi lasciati in giro.
             if let tauri::RunEvent::Exit = event {

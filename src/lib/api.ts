@@ -46,11 +46,11 @@ export function onSample(cb: (s: import("./types").LiveSample) => void): () => v
       const u = await listen<import("./types").LiveSample>("cobalto://sample", (e) => !stopped && cb(e.payload));
       if (stopped) u();
       else unlisten = u;
-    });
-    poll();
+    }).catch((e) => console.error("Campioni dal vivo non disponibili:", e));
+    void poll();
   } else {
-    poll();
-    timer = setInterval(poll, 1000);
+    void poll();
+    timer = setInterval(() => void poll(), 1000);
   }
   return () => {
     stopped = true;

@@ -19,6 +19,6 @@ function Hub({ tab }: { tab: "pc" | "more" }) {
   );
 }
 
-export const PcHub = (_: { param: string }) => <Hub tab="pc" />;
-export const MoreHub = (_: { param: string }) => <Hub tab="more" />;
+export const PcHub = () => <Hub tab="pc" />;
+export const MoreHub = () => <Hub tab="more" />;
 export default PcHub;
