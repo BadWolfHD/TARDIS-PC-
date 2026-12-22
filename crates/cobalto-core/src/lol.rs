@@ -214,7 +214,7 @@ fn recent_files(dir: &Path, depth: u32, out: &mut Vec<(PathBuf, SystemTime)>) {
 pub fn scan_logs(install: &Path, max_files: usize) -> (u32, Vec<LogFinding>) {
     let mut files = Vec::new();
     recent_files(&install.join("Logs"), 0, &mut files);
-    files.sort_by(|a, b| b.1.cmp(&a.1));
+    files.sort_by_key(|f| std::cmp::Reverse(f.1));
     files.truncate(max_files);
     let mut found: BTreeMap<&'static str, LogFinding> = BTreeMap::new();
     let scanned = files.len() as u32;
@@ -458,8 +458,14 @@ pub fn riot_client_path(program_data: &Path) -> Option<PathBuf> {
 }
 
 /// Apre il Riot Client sul prodotto League of Legends (non avvia la riparazione).
-pub fn open_riot_client(program_data: &Path) -> anyhow::Result<()> {
+pub fn open_riot_client(program_data: &Path, is_admin: bool) -> anyhow::Result<()> {
     let exe = riot_client_path(program_data).ok_or_else(|| anyhow::anyhow!("Riot Client non trovato nei file di installazione di Riot."))?;
+    if is_admin {
+        // Il percorso viene da un file che non è protetto: non si avvia con i diritti di amministratore. Esplora file lo apre
+        // con quelli normali dell'utente (senza opzioni: si apre la pagina iniziale del client).
+        std::process::Command::new(crate::paths::system_exe("explorer.exe")).arg(exe).spawn()?;
+        return Ok(());
+    }
     let mut c = std::process::Command::new(exe);
     c.arg("--launch-product=league_of_legends").arg("--launch-patchline=live");
     crate::ps::hide_window(&mut c);

@@ -555,7 +555,7 @@ pub fn unreal_files(loc: &Locations, g: &GameProfile) -> Vec<PathBuf> {
             continue;
         }
         let name = core_name(&e.file_name().to_string_lossy());
-        if name.chars().count() < 4 || !tokens.iter().any(|t| *t == name) {
+        if name.chars().count() < 4 || !tokens.contains(&name) {
             continue;
         }
         let cfg = p.join("Saved").join("Config");
@@ -1304,6 +1304,7 @@ mod tests {
         perm.set_readonly(true);
         fs::set_permissions(&path, perm.clone()).unwrap();
         assert!(prepare(&pl.files, &sel, &allowed).is_err());
+        #[allow(clippy::permissions_set_readonly_false)] // cartella temporanea del test: serve solo a poterla cancellare
         perm.set_readonly(false);
         fs::set_permissions(&path, perm).unwrap();
         // Collegamento simbolico al posto del file.

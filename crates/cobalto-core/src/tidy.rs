@@ -237,7 +237,7 @@ pub fn scan(roots: &Roots, limit: Duration) -> (FileScan, Registry) {
     for r in &roots.big {
         walk(r, BIG_MIN, started, limit, &mut seen, &mut stopped, &mut big);
     }
-    big.sort_by(|a, b| b.size.cmp(&a.size));
+    big.sort_by_key(|f| std::cmp::Reverse(f.size));
     big.dedup_by(|a, b| a.path == b.path);
     big.truncate(40);
     let big_items: Vec<FileItem> = big
@@ -296,7 +296,7 @@ pub fn scan(roots: &Roots, limit: Duration) -> (FileScan, Registry) {
             }
         }
     }
-    groups.sort_by(|a, b| b.reclaimable.cmp(&a.reclaimable));
+    groups.sort_by_key(|g| std::cmp::Reverse(g.reclaimable));
     // Gli id dei gruppi seguono l'ordine finale.
     let order: Vec<Vec<String>> = groups.iter().map(|g| g.files.iter().map(|f| f.id.clone()).collect()).collect();
     reg.groups = order;

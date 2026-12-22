@@ -144,7 +144,7 @@ pub fn parse(v: &Value, now_ms: i64) -> Report {
         }
         events.push(Event { ts, date: day, kind, source, product: text(&e["product"]), summary: text(&e["msg"]) });
     }
-    events.sort_by(|a, b| b.ts.cmp(&a.ts));
+    events.sort_by_key(|e| std::cmp::Reverse(e.ts));
     events.truncate(80);
     let days: Vec<Day> = by.into_values().collect();
 

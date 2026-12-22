@@ -150,13 +150,14 @@ impl Optimizer {
 
     fn record(&self, action_id: &str, title: &str, status: &str, backup_id: Option<&str>, details: &str) {
         let ts = now_ms();
-        let _ = self.db.with(|c| {
+        let saved = self.db.with(|c| {
             c.execute(
                 "INSERT INTO optimizations(device_id,ts,action_id,title,status,backup_id,details) VALUES(?1,?2,?3,?4,?5,?6,?7)",
                 params![self.device_id, ts, action_id, title, status, backup_id, details],
             )?;
             Ok(())
         });
+        self.log.warn_if_err(&format!("«{title}» non salvata nella cronologia"), saved);
         self.log.record(if status == "fallita" { "error" } else { "info" }, "azione", &format!("{title}: {status}"), details);
     }
 

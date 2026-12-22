@@ -808,7 +808,7 @@ mod tests {
             }
         }
         let f = Found { tech: "dlss_sr", lib: "x", rel: "nvngx_dlss.dll".into(), path: PathBuf::from("/g/nvngx_dlss.dll") };
-        let v = read_versions(&Fake, &[f.clone()]);
+        let v = read_versions(&Fake, std::slice::from_ref(&f));
         assert_eq!(v[&f.path], FileInfo { version: Some("310.2.1.0".into()), company: Some("NVIDIA Corporation".into()) });
         assert!(read_versions(&Fake, &[]).is_empty());
     }

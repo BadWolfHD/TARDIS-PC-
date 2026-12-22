@@ -75,7 +75,7 @@ impl Walker {
                     if m.len() >= 100 * 1024 * 1024 {
                         self.big.push(FileEntry { path: e.path().to_string_lossy().to_string(), bytes: m.len() });
                         if self.big.len() > 200 {
-                            self.big.sort_by(|a, b| b.bytes.cmp(&a.bytes));
+                            self.big.sort_by_key(|f| std::cmp::Reverse(f.bytes));
                             self.big.truncate(30);
                         }
                     }
@@ -118,8 +118,8 @@ pub fn analyze(path: &Path, limit: Duration) -> anyhow::Result<StorageScan> {
         }
     }
     let _ = loose_bytes;
-    entries.sort_by(|a, b| b.bytes.unwrap_or(0).cmp(&a.bytes.unwrap_or(0)));
-    w.big.sort_by(|a, b| b.bytes.cmp(&a.bytes));
+    entries.sort_by_key(|e| std::cmp::Reverse(e.bytes.unwrap_or(0)));
+    w.big.sort_by_key(|f| std::cmp::Reverse(f.bytes));
     w.big.truncate(15);
     Ok(StorageScan {
         path: path.to_string_lossy().to_string(),

@@ -402,14 +402,14 @@ pub fn parse_nvidia_xml(xml: &str) -> Vec<NvidiaGpu> {
 }
 
 fn nvidia_smi_candidates() -> Vec<String> {
-    let mut v = vec!["nvidia-smi".to_string()];
-    if cfg!(windows) {
-        v.push(crate::paths::windir().join("System32").join("nvidia-smi.exe").to_string_lossy().into_owned());
-        if let Some(pf) = std::env::var_os("ProgramFiles") {
-            v.push(std::path::PathBuf::from(pf).join("NVIDIA Corporation").join("NVSMI").join("nvidia-smi.exe").to_string_lossy().into_owned());
-        }
+    if !cfg!(windows) {
+        return vec!["nvidia-smi".to_string()];
     }
-    v
+    let mut v = vec![crate::paths::system_exe("nvidia-smi.exe")];
+    if let Some(pf) = crate::winsys::program_files() {
+        v.push(pf.join("NVIDIA Corporation").join("NVSMI").join("nvidia-smi.exe"));
+    }
+    v.into_iter().map(|p| p.to_string_lossy().into_owned()).collect()
 }
 
 fn run_nvidia_smi() -> Option<Vec<NvidiaGpu>> {

@@ -303,7 +303,7 @@ impl Monitor {
             nets.refresh(true);
             disks.refresh(true);
             let (mut rx, mut tx) = (0u64, 0u64);
-            for (_, n) in nets.iter() {
+            for n in nets.values() {
                 rx += n.received();
                 tx += n.transmitted();
             }

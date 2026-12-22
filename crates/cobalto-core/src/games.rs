@@ -239,7 +239,7 @@ pub fn detect(roots: &Roots) -> Vec<Game> {
     v.extend(detect_riot(roots));
     v.extend(detect_steam(roots));
     v.extend(detect_epic(roots));
-    v.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    v.sort_by_key(|a| a.name.to_lowercase());
     v
 }
 

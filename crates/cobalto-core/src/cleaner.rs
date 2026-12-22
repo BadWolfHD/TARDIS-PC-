@@ -327,14 +327,14 @@ mod tests {
         let dump = d.path().join("a").join("b").join("MEMORY.DMP");
         write(&dump, 50);
         set_old(&dump, 3 * 86_400);
-        assert_eq!(scan_files(&[dump.clone()], Duration::from_secs(86_400)).bytes, 50);
-        let c = clean_files(&[dump.clone()], Duration::from_secs(86_400));
+        assert_eq!(scan_files(std::slice::from_ref(&dump), Duration::from_secs(86_400)).bytes, 50);
+        let c = clean_files(std::slice::from_ref(&dump), Duration::from_secs(86_400));
         assert_eq!(c.freed_bytes, 50);
         assert!(!dump.exists());
         // un file recente non si tocca
         let fresh = d.path().join("a").join("b").join("nuovo.dmp");
         write(&fresh, 5);
-        assert_eq!(clean_files(&[fresh.clone()], Duration::from_secs(86_400)).deleted_files, 0);
+        assert_eq!(clean_files(std::slice::from_ref(&fresh), Duration::from_secs(86_400)).deleted_files, 0);
         assert!(fresh.exists());
     }
 }

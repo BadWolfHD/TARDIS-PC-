@@ -180,43 +180,47 @@ impl ThermalRecorder {
 }
 
 /// Scrive le misure di temperatura (al massimo una all'ora per chiave).
-pub fn store_temps(db: &Db, ts: i64, items: &[(&'static str, f64)]) {
+pub fn store_temps(db: &Db, ts: i64, items: &[(&'static str, f64)]) -> Result<()> {
     for (k, v) in items {
-        let _ = add_spaced(db, k, ts, *v, TEMP_GAP_MS);
+        add_spaced(db, k, ts, *v, TEMP_GAP_MS)?;
     }
+    Ok(())
 }
 
 // ───────────────────────────── misure lente (a ogni controllo) ─────────────────────────────
 
 /// Usura dei dischi e spazio libero dei volumi fissi.
-pub fn record_inventory(db: &Db, inv: &Inventory, ts: i64) {
+pub fn record_inventory(db: &Db, inv: &Inventory, ts: i64) -> Result<()> {
     for d in &inv.disks {
         if let Some(w) = d.wear.filter(|w| (0.0..=100.0).contains(w)) {
-            let _ = add_spaced(db, &format!("{DISK_WEAR}{}:{}", d.number, d.name), ts, w, SLOW_GAP_MS);
+            add_spaced(db, &format!("{DISK_WEAR}{}:{}", d.number, d.name), ts, w, SLOW_GAP_MS)?;
         }
     }
     for v in inv.volumes.iter().filter(|v| !v.removable && v.total_bytes > 0) {
         let pct = v.free_bytes as f64 * 100.0 / v.total_bytes as f64;
-        let _ = add_spaced(db, &format!("{VOL_FREE}{}", v.mount), ts, pct, SLOW_GAP_MS);
+        add_spaced(db, &format!("{VOL_FREE}{}", v.mount), ts, pct, SLOW_GAP_MS)?;
     }
+    Ok(())
 }
 
-pub fn record_battery(db: &Db, health_pct: Option<f64>, cycles: Option<u32>, ts: i64) {
+pub fn record_battery(db: &Db, health_pct: Option<f64>, cycles: Option<u32>, ts: i64) -> Result<()> {
     if let Some(h) = health_pct {
-        let _ = add_spaced(db, BAT_HEALTH, ts, h, SLOW_GAP_MS);
+        add_spaced(db, BAT_HEALTH, ts, h, SLOW_GAP_MS)?;
     }
     if let Some(c) = cycles {
-        let _ = add_spaced(db, BAT_CYCLES, ts, c as f64, SLOW_GAP_MS);
+        add_spaced(db, BAT_CYCLES, ts, c as f64, SLOW_GAP_MS)?;
     }
+    Ok(())
 }
 
 /// Ogni avvio ha il suo orario: lo stesso avvio letto due volte non crea un doppione.
-pub fn record_boots(db: &Db, boots: &[(i64, f64)]) {
+pub fn record_boots(db: &Db, boots: &[(i64, f64)]) -> Result<()> {
     for (ts, secs) in boots {
         if *secs > 0.0 && *secs < 3600.0 {
-            let _ = add(db, BOOT_SECS, *ts, *secs);
+            add(db, BOOT_SECS, *ts, *secs)?;
         }
     }
+    Ok(())
 }
 
 /// Legge l'uscita di `boot.ps1`: (orario dell'evento in ms, durata dell'avvio in secondi).
@@ -447,7 +451,7 @@ pub fn build(db: &Db, now: i64, has_battery: Option<bool>, cpu_temp_available: b
     for key in keys_with_prefix(db, DISK_WEAR)? {
         let p = series(db, &key, since)?;
         note_first(&p);
-        let name = key.strip_prefix(DISK_WEAR).unwrap_or(&key).splitn(2, ':').nth(1).unwrap_or("disco").to_string();
+        let name = key.strip_prefix(DISK_WEAR).unwrap_or(&key).split_once(':').map(|x| x.1).unwrap_or("disco").to_string();
         metrics.push(wear_metric(&key, format!("Usura del disco «{name}»"), p, now));
     }
     for key in keys_with_prefix(db, VOL_FREE)? {
@@ -658,12 +662,12 @@ mod tests {
     fn battery_levels_and_boot_time() {
         let now = 1_800_000_000_000;
         let db = Db::open_in_memory().unwrap();
-        record_battery(&db, Some(91.0), Some(120), now);
+        record_battery(&db, Some(91.0), Some(120), now).unwrap();
         let t = build(&db, now, Some(true), true).unwrap();
         assert_eq!(t.metrics.iter().find(|m| m.id == BAT_HEALTH).unwrap().state, "ok");
         assert!(t.metrics.iter().any(|m| m.id == BAT_CYCLES));
         let db = Db::open_in_memory().unwrap();
-        record_battery(&db, Some(55.0), None, now);
+        record_battery(&db, Some(55.0), None, now).unwrap();
         let m = build(&db, now, Some(true), true).unwrap().metrics.into_iter().find(|m| m.id == BAT_HEALTH).unwrap();
         assert_eq!(m.state, "watch");
         assert!(m.summary.contains("sostituzione"));
@@ -678,13 +682,13 @@ mod tests {
         // Avvio più lento: da 30 s a 50 s.
         let db = Db::open_in_memory().unwrap();
         let boots: Vec<(i64, f64)> = (0..5).map(|i| (now - (60 + i * 5) * DAY_MS, 30.0)).chain((0..5).map(|i| (now - (3 + i * 4) * DAY_MS, 50.0))).collect();
-        record_boots(&db, &boots);
-        record_boots(&db, &boots);
+        record_boots(&db, &boots).unwrap();
+        record_boots(&db, &boots).unwrap();
         assert_eq!(series(&db, BOOT_SECS, 0).unwrap().len(), 10, "lo stesso avvio letto due volte non si duplica");
         let m = build(&db, now, None, true).unwrap().metrics.into_iter().find(|m| m.id == BOOT_SECS).unwrap();
         assert_eq!(m.state, "watch", "{}", m.summary);
         // Valori impossibili si scartano.
-        record_boots(&db, &[(now, 0.0), (now + 1, 99999.0)]);
+        record_boots(&db, &[(now, 0.0), (now + 1, 99999.0)]).unwrap();
         assert_eq!(series(&db, BOOT_SECS, 0).unwrap().len(), 10);
     }
 
@@ -720,12 +724,12 @@ mod tests {
             Volume { mount: "E:".into(), total_bytes: 1000, free_bytes: 500, removable: true, ..Default::default() },
         ];
         let db = Db::open_in_memory().unwrap();
-        record_inventory(&db, &inv, 1_800_000_000_000);
+        record_inventory(&db, &inv, 1_800_000_000_000).unwrap();
         assert_eq!(keys_with_prefix(&db, DISK_WEAR).unwrap(), vec!["disk.wear:0:Disco A".to_string()]);
         assert_eq!(keys_with_prefix(&db, VOL_FREE).unwrap(), vec!["vol.free:C:".to_string()]);
         assert_eq!(series(&db, "vol.free:C:", 0).unwrap()[0].1, 25.0);
         // Due controlli a distanza di minuti: una sola misura al giorno.
-        record_inventory(&db, &inv, 1_800_000_000_000 + 600_000);
+        record_inventory(&db, &inv, 1_800_000_000_000 + 600_000).unwrap();
         assert_eq!(series(&db, "vol.free:C:", 0).unwrap().len(), 1);
     }
 

@@ -75,6 +75,7 @@ name = "cobalto-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "libc",
  "rusqlite",
  "serde",
  "serde_json",
@@ -83,6 +84,7 @@ dependencies = [
  "tempfile",
  "tiny_http",
  "uuid",
+ "windows-sys",
 ]
 
 [[package]]
