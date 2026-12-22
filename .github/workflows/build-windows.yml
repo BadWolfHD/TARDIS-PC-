@@ -10,7 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      # Versione fissa: ogni nuova uscita di Clippy aggiunge regole, e con «-D warnings» fermerebbe la build senza modifiche al codice.
+      - uses: dtolnay/rust-toolchain@1.100.0
         with: { components: "rustfmt, clippy" }
       - uses: Swatinem/rust-cache@v2
       - name: Formattazione (nucleo e guscio)

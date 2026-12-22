@@ -292,7 +292,7 @@ pub fn decode(bytes: &[u8]) -> Result<(String, Enc)> {
         if rest.len() % 2 != 0 {
             bail!("Il file UTF-16 è troncato.");
         }
-        let units: Vec<u16> = rest.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let units: Vec<u16> = rest.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
         return Ok((String::from_utf16(&units).map_err(|_| anyhow!("Il file UTF-16 non è valido."))?, Enc::Utf16LeBom));
     }
     if bytes.starts_with(&[0xFE, 0xFF]) {
