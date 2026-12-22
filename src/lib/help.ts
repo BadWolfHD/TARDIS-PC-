@@ -73,6 +73,7 @@ export const HELP: Record<string, HelpPage> = {
     title: "Prestazioni di gioco",
     intro: "Misura una partita vera e trova cosa la rallenta.",
     items: [
+      { label: "Modalità gioco", text: "Ti mostra prima cosa chiuderebbe (spuntato solo ciò che si chiude senza pensieri) e se può alzare il piano energetico. La chiusura è forzata. «Termina» rimette il piano com'era; i programmi chiusi non si riaprono da soli." },
       { label: "Avvia registrazione", text: "Scegli il gioco e parti. Cobalto misura carico, temperature e, se PresentMon è incluso, gli FPS. Non modifica nulla." },
       { label: "Termina e analizza", text: "Chiude la registrazione e mostra i risultati. Per la Diagnosi sul limite della potenza servono almeno 2 minuti di gioco." },
       { label: "Confronta le 2 selezionate", text: "Mette a fianco due partite, per esempio prima e dopo una modifica." },
@@ -240,9 +241,10 @@ export const HELP: Record<string, HelpPage> = {
   },
   settings: {
     title: "Impostazioni",
-    intro: "Aspetto, punteggio, dispositivi, sensori e privacy.",
+    intro: "Aspetto, icona e avvisi, punteggio, dispositivi, sensori e privacy.",
     items: [
-      { label: "Generale", text: "Tema chiaro o scuro, animazioni vivaci o sobrie (valgono anche per tutorial e avvio), suggerimenti «?», tutorial e dove stanno i dati." },
+      { label: "Generale", text: "Tema chiaro, scuro o come Windows, colore, animazioni vivaci o sobrie (valgono anche per tutorial e avvio), suggerimenti «?», tutorial e dove stanno i dati." },
+      { label: "Icona e avvisi", text: "Icona vicino all'orologio, avvisi di Windows (al massimo uno a settimana, mai mentre giochi), controllo settimanale e indicatore in gioco con l'angolo dello schermo e la scorciatoia Ctrl+Shift+O (spenta di base)." },
       { label: "Punteggio", text: "Pesi e soglie del voto di salute. Puoi tornare ai valori predefiniti." },
       { label: "Dispositivi", text: "Importa il pacchetto .cobalto di un altro PC per guardarlo qui in sola lettura." },
       { label: "Sensori", text: "Stato delle fonti di temperatura e dei sensori avanzati." },

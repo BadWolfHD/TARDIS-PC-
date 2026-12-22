@@ -8,6 +8,7 @@ import { Sidebar } from "./components/Sidebar";
 import { CobaltoMark, Wordmark } from "./components/Logo";
 import { useApp, useRoute } from "./lib/store";
 import { useTvNav } from "./lib/tvnav";
+import { onNavigate } from "./lib/api";
 import { ago, dateTime } from "./lib/format";
 
 const pages: Record<string, LazyExoticComponent<ComponentType<{ param: string }>>> = {
@@ -59,6 +60,8 @@ export function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  // L'icona vicino all'orologio e gli avvisi chiedono di aprire una pagina.
+  useEffect(() => onNavigate((h) => { window.location.hash = h; }), []);
   // Cambiando pagina il pannello di aiuto si chiude: il testo è quello della pagina in cui è stato aperto.
   useEffect(() => setHelpOpen(false), [page, param]);
   // «Altro» non esiste più: i vecchi collegamenti #/more aprono Strumenti.

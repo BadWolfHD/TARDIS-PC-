@@ -16,7 +16,7 @@ import { TuningModal } from "../components/TuningCard";
 import { ScoreRing, Sparkline } from "../components/charts";
 import { learnEntry } from "../learn/content";
 import { ago, bytes, DASH, freePct, mb, num, pct, temp } from "../lib/format";
-import { DEFAULT_DASH, lsGet, lsSet, useAction, useApp, useCall, useLive } from "../lib/store";
+import { DEFAULT_DASH, lsGet, lsSet, useAction, useApp, useCall, useLive, useRoute } from "../lib/store";
 import { causeKind, CAUSE_STATUS_LABEL, VERDICT_COLOR } from "../lib/verdict";
 import { call } from "../lib/api";
 import type { Check, CleanScan, HealthResponse, InventoryResponse, MaintItem, OptHistoryRow, ProcInfo, ScanOutput, TuneItem, Verdict } from "../lib/types";
@@ -39,6 +39,7 @@ const SECTIONS: { id: string; title: string; text: string; local: boolean }[] = 
 
 export default function Dashboard() {
   const { deviceId, isLocal, info, device, toast, refreshDevices, dashSections, setDashSections } = useApp();
+  const route = useRoute();
   const show = (id: string) => dashSections.includes(id);
   const { live, buf } = useLive();
   // Il primo controllo lo chiede la persona: finché non preme «Controlla il PC» la Home non calcola né mostra voto, diagnosi e consigli.
@@ -179,6 +180,20 @@ export default function Dashboard() {
     setScanDone(true);
     showDelta(before, after);
   };
+  // «Controlla il PC» dall'icona vicino all'orologio arriva come «#/dashboard?scan=1»: parte una volta sola, poi la richiesta sparisce dall'indirizzo.
+  const scanAsked = route.query.get("scan") === "1";
+  const scanAskedRef = useRef(false);
+  useEffect(() => {
+    if (!scanAsked) {
+      scanAskedRef.current = false;
+      return;
+    }
+    if (scanAskedRef.current) return;
+    scanAskedRef.current = true;
+    window.location.replace("#/dashboard");
+    void runScan();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scanAsked]);
   const stepsFailed = steps.filter((x) => x.state === "fail").length;
 
   if (health.error && !report && !health.loading) {

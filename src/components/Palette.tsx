@@ -46,6 +46,8 @@ export function Palette({ onClose, onHelp }: { onClose: () => void; onHelp: () =
     const cmds: Entry[] = [
       { id: "c:theme", label: theme === "dark" ? "Passa al tema chiaro" : "Passa al tema scuro", sub: "Cambia l'aspetto dell'app", group: "Comando", keys: "tema aspetto colori scuro chiaro dark light", icon: ICON_THEME, tone: "gray", run: () => setTheme(theme === "dark" ? "light" : "dark") },
       { id: "c:help", label: "Come funziona questa pagina", sub: "Cosa fa ogni pulsante della pagina aperta", group: "Comando", keys: "aiuto help guida", icon: ICON_HELP, tone: "gray", run: onHelp },
+      { id: "c:overlay", label: "Indicatore in gioco", sub: "FPS, CPU e scheda video sopra il gioco", group: "Comando", keys: "overlay fps sopra gioco angolo scorciatoia", icon: ICON_PLAY, tone: "gray", run: () => go("#/settings/background") },
+      { id: "c:tray", label: "Icona e avvisi", sub: "Icona vicino all'orologio, avvisi e controllo settimanale", group: "Comando", keys: "tray notifiche avvisi settimanale automatico icona orologio", icon: ICON_HELP, tone: "gray", run: () => go("#/settings/background") },
       { id: "c:tut", label: "Rivedi il tutorial", sub: "La presentazione iniziale di Cobalto", group: "Comando", keys: "benvenuto introduzione", icon: ICON_PLAY, tone: "gray", run: openTutorial },
     ];
     const learn: Entry[] = LEARN.map((e) => ({ id: `l:${e.id}`, label: e.title, sub: e.short, group: "Spiegazioni", icon: navIcon("learn"), tone: "gold", run: () => go(`#/learn/${e.id}`) }));

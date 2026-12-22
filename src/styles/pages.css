@@ -514,3 +514,31 @@ iframe.report { width: 100%; height: 70vh; border: 1px solid var(--glass-line); 
 .done-txt strong { font-size: 16px; }
 .done-bytes { flex: none; padding: 4px 12px; border-radius: var(--r-pill); font-size: 14px; color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); font-variant-numeric: tabular-nums; }
 [data-anim="vivid"] .done-it { animation: rise .45s var(--ease) calc(.12s + var(--i) * 60ms) both; }
+
+/* ───────── Indicatore in gioco (finestra 280×200, trasparente) ───────── */
+html.overlay-mode, html.overlay-mode body, html.overlay-mode #root { background: transparent; overflow: hidden; }
+.ovl { position: fixed; inset: 0; display: flex; padding: 6px; pointer-events: none; user-select: none; }
+.ovl.c-tl { justify-content: flex-start; align-items: flex-start; }
+.ovl.c-tr { justify-content: flex-end; align-items: flex-start; }
+.ovl.c-bl { justify-content: flex-start; align-items: flex-end; }
+.ovl.c-br { justify-content: flex-end; align-items: flex-end; }
+.ovl-card {
+  min-width: 156px; max-width: 100%; padding: 10px 12px 9px;
+  border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(7, 11, 24, 0.8); color: #f3f6fc;
+  box-shadow: 0 8px 24px -10px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.ovl-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 650; color: #c9d3e8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ovl-head span { overflow: hidden; text-overflow: ellipsis; }
+.ovl-mark { width: 16px; height: 16px; flex: none; }
+.ovl-fps { display: flex; align-items: baseline; gap: 5px; margin-top: 4px; }
+.ovl-fps b { font-size: 34px; font-weight: 750; line-height: 1; letter-spacing: -0.03em; color: var(--accent-2); }
+.ovl-fps span { font-size: 12px; font-weight: 650; color: #a7b0c4; }
+.ovl-rows { display: grid; gap: 3px; margin: 7px 0 0; }
+.ovl-rows > div { display: flex; justify-content: space-between; gap: 14px; font-size: 13px; }
+.ovl-rows dt { color: #a7b0c4; font-weight: 600; }
+.ovl-rows dd { margin: 0; font-weight: 700; }
+.ovl-rows dd span { margin-left: 7px; font-weight: 600; color: #c9d3e8; }
+.ovl-rows .hot dd, .ovl-rows .hot dd span { color: #ffb86b; }
+.ovl-wait { margin: 6px 0 0; font-size: 12px; color: #a7b0c4; }

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles/tokens.css";
 import "./styles/base.css";
@@ -12,12 +12,22 @@ import { installMotionSkip } from "./lib/motion";
 
 installMotionSkip();
 
+// La finestrella dell'indicatore in gioco apre «#/overlay»: niente barra laterale, tutorial, ricerca o avvisi.
+const Overlay = lazy(() => import("./pages/Overlay"));
+const isOverlay = window.location.hash.startsWith("#/overlay");
+
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary>
-      <AppProvider>
-        <App />
-      </AppProvider>
+      {isOverlay ? (
+        <Suspense fallback={null}>
+          <Overlay />
+        </Suspense>
+      ) : (
+        <AppProvider>
+          <App />
+        </AppProvider>
+      )}
     </ErrorBoundary>
   </React.StrictMode>,
 );

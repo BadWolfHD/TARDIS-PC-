@@ -326,11 +326,12 @@ export function useAction() {
 }
 
 // ───────── router a hash ─────────
-export function useRoute(): { page: string; param: string; go: (path: string) => void } {
+export function useRoute(): { page: string; param: string; query: URLSearchParams; go: (path: string) => void } {
   const read = () => {
-    const h = window.location.hash.replace(/^#\/?/, "");
+    // «#/dashboard?scan=1»: la parte dopo «?» sono richieste una tantum (per esempio dall'icona vicino all'orologio).
+    const [h, q = ""] = window.location.hash.replace(/^#\/?/, "").split("?");
     const [page, ...rest] = h.split("/");
-    return { page: page || "dashboard", param: decodeURIComponent(rest.join("/")) };
+    return { page: page || "dashboard", param: decodeURIComponent(rest.join("/")), query: new URLSearchParams(q) };
   };
   const [r, setR] = useState(read);
   useEffect(() => {

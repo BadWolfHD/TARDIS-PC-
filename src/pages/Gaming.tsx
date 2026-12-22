@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { CompareView, SessionView } from "../components/SessionView";
 import { PageVoice } from "../components/PageVoice";
+import { GameModeCard } from "../components/GameMode";
 import { Badge, Btn, Card, Empty, ErrorBox, Hint, Kv, Loading, Modal, Na, Notice, PROC_CLASS, Stat } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes, dateTime, duration, num, pct, mb } from "../lib/format";
@@ -68,6 +69,7 @@ export default function Gaming() {
         action={voice.primary === "stop" ? { label: "Termina e analizza", onClick: stop, busy: busy === "stop" }
           : voice.primary === "openLast" && last ? { label: "Apri l'ultima", onClick: () => open(last.id), busy: busy === "open" }
           : voice.primary === "form" ? { label: "Misura una partita", onClick: toForm } : undefined} />
+      <GameModeCard />
       {info && !info.presentmon.available && (
         <Notice kind="warn" title="PresentMon non incluso: niente FPS">
           {info.presentmon.note} Le sessioni registreranno comunque carico, temperature e memoria, ma gli FPS e il frame time non saranno misurati. <Hint id="presentmon" />{" "}

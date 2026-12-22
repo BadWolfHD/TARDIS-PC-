@@ -79,3 +79,6 @@ export interface TidyExtras { apps: TidyApp[] | null; apps_available: boolean; h
 export interface TidyTrashResult { moved: number; moved_bytes: number; failed: { name: string; error: string }[]; note: string }
 
 export interface StartupSigs { items: SigItemInfo[]; checked_ms: number | null }
+
+// Indicatore in gioco: risposta del guscio dell'app (src-tauri), non del nucleo.
+export interface OverlayStatus { enabled: boolean; corner: "tl" | "tr" | "bl" | "br"; hotkey: string | null; hotkey_error: string | null }

@@ -434,3 +434,42 @@ table.t td .mono { word-break: break-all; }
 .swatch[aria-checked="true"] i { box-shadow: 0 0 0 3px var(--bg-1), 0 0 0 5px var(--sw); }
 .swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sw-cobalto { --sw: #2f6bff; } .sw-viola { --sw: #8b5cf6; } .sw-acqua { --sw: #0ea5c4; } .sw-rosa { --sw: #ec4899; }
+
+/* Impostazioni → Icona e avvisi */
+.grid > .span2 { grid-column: 1 / -1; }
+.stack-sw { display: grid; gap: 14px; }
+.switch.off { cursor: default; opacity: .55; }
+.ac-when { margin-top: 14px; gap: var(--s-3); }
+.ac-when .field { flex: 1; min-width: 120px; }
+.ovl-set { display: grid; grid-template-columns: 1fr auto; gap: 28px; align-items: start; }
+@media (max-width: 760px) { .ovl-set { grid-template-columns: 1fr; } }
+/* Scelta dell'angolo: un piccolo schermo con quattro punti da toccare. */
+.corner-pick { position: relative; width: 196px; height: 150px; }
+.corner-screen { position: absolute; left: 14px; top: 14px; width: 168px; height: 104px; border-radius: 10px; border: 2px solid var(--border-strong); background: linear-gradient(160deg, var(--bg-2), var(--bg-1)); overflow: hidden; }
+.corner-box { position: absolute; width: 42px; height: 26px; border-radius: 5px; background: var(--accent); box-shadow: 0 4px 12px -4px var(--accent); transition: left var(--t-fast) var(--ease), top var(--t-fast) var(--ease), right var(--t-fast) var(--ease), bottom var(--t-fast) var(--ease); }
+.corner-box.c-tl { left: 6px; top: 6px; } .corner-box.c-tr { right: 6px; top: 6px; }
+.corner-box.c-bl { left: 6px; bottom: 6px; } .corner-box.c-br { right: 6px; bottom: 6px; }
+.corner-dot { position: absolute; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--text-faint); background: var(--bg-1); cursor: pointer; transition: transform var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
+.corner-dot:hover { transform: scale(1.1); border-color: var(--text-dim); }
+.corner-dot[aria-checked="true"] { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 5px, var(--bg-1) 6px); }
+.corner-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.corner-dot.d-tl { left: 1px; top: 1px; } .corner-dot.d-tr { left: 169px; top: 1px; }
+.corner-dot.d-bl { left: 1px; top: 105px; } .corner-dot.d-br { left: 169px; top: 105px; }
+.corner-cap { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 13px; color: var(--text-dim); }
+
+/* Modalità gioco */
+.gm-row { display: flex; align-items: center; gap: var(--s-4); }
+.gm-text { flex: 1; min-width: 0; }
+.gm-text p { margin: 0 0 4px; } .gm-text p:last-child { margin: 0; }
+.gm-card.on { border-color: color-mix(in srgb, var(--t-purple) 45%, transparent); }
+.gm-live { width: 12px; height: 12px; flex: none; border-radius: 50%; background: var(--t-purple); box-shadow: 0 0 0 4px color-mix(in srgb, var(--t-purple) 25%, transparent); }
+[data-anim="vivid"] .gm-live { animation: gm-pulse 2s var(--ease) infinite; }
+@keyframes gm-pulse { 50% { opacity: .45; transform: scale(.85); } }
+.gm-sheet { display: grid; gap: var(--s-4); }
+.gm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.gm-list li label { display: flex; gap: var(--s-3); align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: var(--bg-2); cursor: pointer; }
+.gm-list li.on label { box-shadow: inset 0 0 0 1px var(--accent); }
+.gm-list input { margin-top: 3px; width: 17px; height: 17px; accent-color: var(--accent); flex: none; }
+.gm-name { display: grid; gap: 2px; min-width: 0; }
+.gm-warn { color: var(--warn, #f5a524); }
+@media (max-width: 600px) { .gm-row { flex-wrap: wrap; } }

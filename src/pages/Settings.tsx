@@ -1,23 +1,28 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DiagnosticReportCard } from "../components/DiagnosticReport";
 import { PawnIoHelp, PawnIoRow } from "../components/PawnIoHint";
 import { Badge, Btn, Card, Empty, ErrorBox, Kv, Loading, Na, Notice, PageHeader, Tabs } from "../components/ui";
 import { call } from "../lib/api";
 import { ago, bytes, dateTime } from "../lib/format";
+import { BackgroundSettings } from "../components/BackgroundSettings";
 import { ACCENTS, useAction, useApp, useCall, type Accent, type ThemeMode } from "../lib/store";
 
 const ACCENT_LABEL: Record<Accent, string> = { cobalto: "Cobalto", viola: "Viola", acqua: "Acqua", rosa: "Rosa" };
 import type { HealthConfig, LogEntry, ScriptInfo, SensorsStatusResp, Thresholds, Weights } from "../lib/types";
 
-type Tab = "general" | "score" | "devices" | "sensors" | "privacy";
+type Tab = "general" | "background" | "score" | "devices" | "sensors" | "privacy";
 
-export default function Settings() {
-  const [tab, setTab] = useState<Tab>("general");
+export default function Settings({ param }: { param?: string }) {
+  const [tab, setTab] = useState<Tab>(param === "background" ? "background" : "general");
+  useEffect(() => {
+    if (param === "background") setTab("background");
+  }, [param]);
   return (
     <div className="page">
       <PageHeader title="Impostazioni" />
-      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "general", label: "Generale" }, { id: "score", label: "Punteggio" }, { id: "devices", label: "Dispositivi" }, { id: "sensors", label: "Sensori" }, { id: "privacy", label: "Privacy e trasparenza" }]} />
+      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "general", label: "Generale" }, { id: "background", label: "Icona e avvisi" }, { id: "score", label: "Punteggio" }, { id: "devices", label: "Dispositivi" }, { id: "sensors", label: "Sensori" }, { id: "privacy", label: "Privacy e trasparenza" }]} />
       {tab === "general" && <General />}
+      {tab === "background" && <BackgroundSettings />}
       {tab === "score" && <Score />}
       {tab === "devices" && <Devices />}
       {tab === "sensors" && <Sensors />}

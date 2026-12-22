@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BarList, Treemap } from "../components/charts";
 import { RestorePointBar } from "../components/RestorePoint";
 import { Badge, Bar, Btn, Card, ErrorBox, Hint, Loading, Na, Notice, Tabs } from "../components/ui";
@@ -17,6 +17,10 @@ export default function Storage({ param }: { param?: string }) {
   const { deviceId, isLocal } = useApp();
   const inv = useCall<InventoryResponse>("inventory_get", { device_id: deviceId });
   const [tab, setTab] = useState<Tab>(param === "clean" ? param : "overview");
+  // «Pulisci» dall'icona vicino all'orologio apre la pulizia anche se la pagina era già aperta.
+  useEffect(() => {
+    if (param === "clean") setTab("clean");
+  }, [param]);
   const { busy, run } = useAction();
   const [path, setPath] = useState("");
   const [res, setRes] = useState<StorageScan | null>(null);

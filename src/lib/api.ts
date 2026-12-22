@@ -36,6 +36,25 @@ async function rawCall<T>(cmd: string, args: Record<string, unknown>): Promise<T
   return j.data as T;
 }
 
+/** Richieste di aprire una pagina che arrivano dall'icona vicino all'orologio o da un avviso (solo nell'app installata). */
+export function onNavigate(cb: (hash: string) => void): () => void {
+  if (!inTauri()) return () => {};
+  let stopped = false;
+  let unlisten: (() => void) | null = null;
+  import("@tauri-apps/api/event").then(async ({ listen }) => {
+    const u = await listen<{ hash: string }>("cobalto://navigate", (e) => {
+      const h = e.payload?.hash;
+      if (!stopped && typeof h === "string" && h.startsWith("#/")) cb(h);
+    });
+    if (stopped) u();
+    else unlisten = u;
+  }).catch((e) => console.error("Navigazione dall'icona non disponibile:", e));
+  return () => {
+    stopped = true;
+    unlisten?.();
+  };
+}
+
 /** Ascolta i campioni dal vivo. Nel browser di sviluppo usa il polling. Restituisce la funzione per annullare. */
 export function onSample(cb: (s: import("./types").LiveSample) => void): () => void {
   let stopped = false;
