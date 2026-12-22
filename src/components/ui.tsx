@@ -56,6 +56,16 @@ export function Card({ title, subtitle, actions, children, className = "", hint,
   );
 }
 
+/** Parte secondaria di una pagina, chiusa di default: tutto resta, ma non si legge per forza. */
+export function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="fold">
+      <summary>{title}</summary>
+      <div className="fold-body">{children}</div>
+    </details>
+  );
+}
+
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="page-head">

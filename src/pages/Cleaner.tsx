@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
+import { CountUp, DoneBurst } from "../components/DoneBurst";
+import { VoiceLine } from "../components/PageVoice";
 import { RestoreOption } from "../components/RestorePoint";
 import { Badge, Btn, Card, Empty, ErrorBox, Loading, Modal, Notice } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes } from "../lib/format";
+import { cleanVoice } from "../lib/pageVoice";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { CleanEntry, CleanGame, CleanGameScan, CleanRun, CleanScan } from "../lib/types";
 
@@ -27,6 +30,7 @@ function Checklist({ entries, isAdmin, canRestore, run, onDone, blocked }: { ent
   const cautions = chosen.filter((e) => e.caution);
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const groups = GROUP_ORDER.filter((g) => entries.some((e) => e.group === g));
+  const voice = cleanVoice({ usable: entries.filter(usable).length, count: chosen.length, total, size: bytes(total), unknown, blocked: !!blocked });
 
   const go = () =>
     act("clean", async () => {
@@ -38,6 +42,7 @@ function Checklist({ entries, isAdmin, canRestore, run, onDone, blocked }: { ent
 
   return (
     <>
+      <VoiceLine voice={voice} action={voice.primary === "clean" ? { label: "Pulisci…", onClick: () => setConfirm(true) } : undefined} />
       {groups.map((g) => (
         <div key={g} style={{ marginBottom: 14 }}>
           <strong>{GROUPS[g] ?? g}</strong>
@@ -83,7 +88,9 @@ function Checklist({ entries, isAdmin, canRestore, run, onDone, blocked }: { ent
       )}
       {done && (
         <Modal title={done.failed === 0 ? "Pulizia completata" : "Pulizia terminata con problemi"} wide onClose={() => setDone(null)} footer={<Btn variant="primary" onClick={() => setDone(null)}>Chiudi</Btn>}>
-          <Notice kind={done.failed === 0 ? "ok" : "warn"} title={`Spazio liberato: ${bytes(done.freed_bytes)}`}>{done.failed > 0 ? `${done.failed} ${done.failed === 1 ? "voce non è riuscita" : "voci non sono riuscite"}: dettagli sotto.` : "Tutte le voci sono state completate."}</Notice>
+          {done.failed === 0
+            ? <DoneBurst title={<>Ho liberato <CountUp value={done.freed_bytes} fmt={(n) => bytes(n)} /></>}>Tutte le voci sono state completate.</DoneBurst>
+            : <Notice kind="warn" title={`Spazio liberato: ${bytes(done.freed_bytes)}`}>{`${done.failed} ${done.failed === 1 ? "voce non è riuscita" : "voci non sono riuscite"}: dettagli sotto.`}</Notice>}
           {done.restore && <p className="dim sm">Punto di ripristino: {done.restore.message}</p>}
           <table className="t"><thead><tr><th>Voce</th><th>Esito</th><th className="num">Liberato</th></tr></thead>
             <tbody>{done.results.map((r) => (

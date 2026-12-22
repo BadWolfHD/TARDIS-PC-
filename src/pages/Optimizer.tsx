@@ -2,12 +2,14 @@ import { useState } from "react";
 import { ActionCard } from "../components/ActionCard";
 import { RestorePointBar } from "../components/RestorePoint";
 import { TuningCard } from "../components/TuningCard";
-import { Badge, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Na, Notice, PageHeader, Tabs } from "../components/ui";
+import { PageVoice } from "../components/PageVoice";
+import { Badge, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Na, Notice, Tabs } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes, dateTime } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { ActionInfo, AppEntry, BackupRecord, OptHistoryRow, ScanOutput, ServiceInfo, StartupEntry, StartupSigs } from "../lib/types";
-import { PAGE_SUB } from "../lib/copy";
+import { optimizerVoice } from "../lib/pageVoice";
+import { motionOn } from "../lib/motion";
 
 type Tab = "actions" | "startup" | "services" | "apps" | "history";
 
@@ -16,11 +18,26 @@ export default function Optimizer() {
   const [tab, setTab] = useState<Tab>("actions");
   const scan = useCall<ScanOutput>("optimizer_scan", {});
   const acts = scan.data?.actions ?? [];
+  const voice = optimizerVoice({ windows: !!info?.is_windows, loaded: !!scan.data && !scan.loading, applicable: acts.filter((a) => a.state === "applicable").length });
+  // «Mostrami il primo»: porta alla prima scheda applicabile e la fa brillare un attimo.
+  const showFirst = () => {
+    setTab("actions");
+    window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>("[data-applicable]");
+      if (!el) return;
+      el.scrollIntoView({ behavior: motionOn() ? "smooth" : "auto", block: "center" });
+      el.classList.remove("flash");
+      void el.offsetWidth;
+      el.classList.add("flash");
+      el.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    }, 60);
+  };
   return (
     <div className="page">
-      <PageHeader title="Ottimizzazione" subtitle={PAGE_SUB.optimizer} actions={<Btn onClick={scan.reload} busy={scan.loading}>Ricontrolla</Btn>} />
+      <PageVoice title="Ottimizzazione" voice={voice} color="var(--t-cyan)"
+        extra={<button className="pill-btn" onClick={scan.reload} disabled={scan.loading}>Ricontrolla</button>}
+        action={voice.primary === "first" ? { label: "Mostrami il primo", onClick: showFirst } : undefined} />
       <Notice kind="info" fold title="Cosa non fa questa sezione">Non promette guadagni di FPS, non disattiva servizi di Windows in blocco, non modifica il registro senza motivo, non cancella file personali, non chiude processi di sistema o di sicurezza. <Hint id="tiers" /></Notice>
-      {info && !info.is_windows && <Notice kind="warn" title="Interventi non disponibili">Le ottimizzazioni agiscono solo su Windows.</Notice>}
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "actions", label: "Interventi" }, { id: "startup", label: "Avvio automatico" }, { id: "services", label: "Servizi" }, { id: "apps", label: "Programmi installati" }, { id: "history", label: "Cronologia e ripristino" }]} />
       {tab === "actions" && info?.is_windows && <Card><RestorePointBar /></Card>}
       {tab === "actions" && (
@@ -28,7 +45,7 @@ export default function Optimizer() {
           <>
             {scan.data.notes.map((n, i) => <Notice key={i} kind="info">{n}</Notice>)}
             {acts.length === 0 ? <Empty title="Nessun intervento proposto">Il PC non ha nulla da ottimizzare tra le cose che l'app sa fare in sicurezza.</Empty> : (
-              <div style={{ display: "grid", gap: 12 }}>{acts.map((a) => <ActionCard key={`${a.id}:${a.target ?? ""}`} a={a} onDone={scan.reload} />)}</div>
+              <div style={{ display: "grid", gap: 12 }}>{acts.map((a) => <div key={`${a.id}:${a.target ?? ""}`} className="act-wrap" data-applicable={a.state === "applicable" || undefined}><ActionCard a={a} onDone={scan.reload} /></div>)}</div>
             )}
           </>
         )

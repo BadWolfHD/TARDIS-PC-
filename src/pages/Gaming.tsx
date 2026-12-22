@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { CompareView, SessionView } from "../components/SessionView";
-import { Badge, Btn, Card, Empty, ErrorBox, Hint, Kv, Loading, Modal, Na, Notice, PageHeader, PROC_CLASS, Stat } from "../components/ui";
+import { PageVoice } from "../components/PageVoice";
+import { Badge, Btn, Card, Empty, ErrorBox, Hint, Kv, Loading, Modal, Na, Notice, PROC_CLASS, Stat } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes, dateTime, duration, num, pct, mb } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { Diagnosis, Game, GameSession, ProcInfo, RecorderStatus, Requirements } from "../lib/types";
-import { PAGE_SUB } from "../lib/copy";
+import { gamingVoice } from "../lib/pageVoice";
 
 interface SessionRow { id: string; game: string; process: string; label: string; started_ms: number; ended_ms: number; summary: GameSession["summary"] }
 const NOISY = new Set(["overlay", "peripheral", "sync", "communication", "launcher"]);
@@ -25,6 +26,17 @@ export default function Gaming() {
   const [cmpView, setCmpView] = useState<[GameSession, GameSession] | null>(null);
   const [req, setReq] = useState<{ g: Game; r: Requirements } | null>(null);
   const st = status.data;
+  const nameRef = useRef<HTMLInputElement>(null);
+  const last = (sessions.data ?? []).reduce<SessionRow | null>((a, b) => (!a || b.started_ms > a.started_ms ? b : a), null);
+  const voice = gamingVoice({
+    windows: !!info?.is_windows,
+    recording: st?.active ? { game: st.game, elapsed: duration(st.elapsed_s), fps: st.fps_available ? st.last_fps ?? null : null } : null,
+    last: last ? { game: last.game, avgFps: last.summary.fps_available ? last.summary.avg_fps ?? null : null } : null,
+  });
+  const toForm = () => {
+    nameRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    nameRef.current?.focus({ preventScroll: true });
+  };
 
   const start = () =>
     run("start", async () => {
@@ -51,7 +63,11 @@ export default function Gaming() {
 
   return (
     <div className="page">
-      <PageHeader title="Prestazioni di gioco" subtitle={PAGE_SUB.gaming} actions={<a className="btn ghost" href="#/games" title="Impostazioni, NVIDIA e pulizia di ogni gioco">I miei giochi</a>} />
+      <PageVoice title="Prestazioni di gioco" voice={voice} color="var(--t-purple)"
+        extra={<a className="pill-btn" href="#/games" title="Impostazioni, NVIDIA e pulizia di ogni gioco">I miei giochi</a>}
+        action={voice.primary === "stop" ? { label: "Termina e analizza", onClick: stop, busy: busy === "stop" }
+          : voice.primary === "openLast" && last ? { label: "Apri l'ultima", onClick: () => open(last.id), busy: busy === "open" }
+          : voice.primary === "form" ? { label: "Misura una partita", onClick: toForm } : undefined} />
       {info && !info.presentmon.available && (
         <Notice kind="warn" title="PresentMon non incluso: niente FPS">
           {info.presentmon.note} Le sessioni registreranno comunque carico, temperature e memoria, ma gli FPS e il frame time non saranno misurati. <Hint id="presentmon" />{" "}
@@ -73,7 +89,7 @@ export default function Gaming() {
         ) : (
           <div style={{ display: "grid", gap: 12 }}>
             <div className="grid g3">
-              <label className="field">Nome del gioco<input type="text" value={game} onChange={(e) => setGame(e.target.value)} list="gamenames" placeholder="es. League of Legends" maxLength={80} /></label>
+              <label className="field">Nome del gioco<input ref={nameRef} type="text" value={game} onChange={(e) => setGame(e.target.value)} list="gamenames" placeholder="es. League of Legends" maxLength={80} /></label>
               <label className="field">Programma da misurare (nome del file .exe)<input type="text" value={proc} onChange={(e) => setProc(e.target.value)} placeholder="es. League of Legends.exe" maxLength={80} className="mono" /></label>
               <label className="field">Etichetta (facoltativa)<input type="text" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="es. prima della pulizia" maxLength={60} /></label>
             </div>

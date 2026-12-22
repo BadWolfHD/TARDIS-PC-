@@ -3,6 +3,7 @@ import { call } from "../lib/api";
 import { bytes } from "../lib/format";
 import { useAction, useApp } from "../lib/store";
 import type { ActionInfo, ApplyOutcome } from "../lib/types";
+import { CountUp, DoneBurst } from "./DoneBurst";
 import { RestoreOption } from "./RestorePoint";
 import { Badge, Btn, Card, Hint, Modal, Notice, type Kind } from "./ui";
 
@@ -61,8 +62,8 @@ function useApply(a: ActionInfo, onDone: () => void) {
       )}
       {result && (
         <Modal title={result.ok ? "Fatto" : "Operazione non riuscita"} onClose={() => setResult(null)} footer={<Btn variant="primary" onClick={() => setResult(null)}>Chiudi</Btn>}>
-          <Notice kind={result.ok ? "ok" : "crit"} title={result.title}>{result.message}</Notice>
-          {result.freed_bytes != null && <p>Spazio recuperato: <strong>{bytes(result.freed_bytes)}</strong></p>}
+          {result.ok ? <DoneBurst title={result.title}>{result.message}</DoneBurst> : <Notice kind="crit" title={result.title}>{result.message}</Notice>}
+          {result.freed_bytes != null && <p>Spazio recuperato: <strong><CountUp value={result.freed_bytes} fmt={(n) => bytes(n)} /></strong></p>}
           {result.details.length > 0 && <ul className="mini-list">{result.details.slice(0, 12).map((d, i) => <li key={i} className="mono">{d}</li>)}</ul>}
           {result.backup_id && <p className="dim sm">Ripristino salvato (codice {result.backup_id.slice(0, 8)}): disponibile in Ottimizzazione → Cronologia.</p>}
           {result.requires_restart && <p><Badge kind="info">Serve un riavvio di Windows per applicare del tutto la modifica.</Badge></p>}

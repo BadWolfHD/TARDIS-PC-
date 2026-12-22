@@ -6,7 +6,7 @@ import { CobaltoMark } from "./Logo";
 import { ringColor, ScanChecklist, type ScanStep } from "./StatusHero";
 
 /** La frase di Cobalto, una parola alla volta (subito intera con le animazioni calme). */
-function Say({ text }: { text: string }) {
+export function Say({ text, className = "as-say", tag: Tag = "h1" }: { text: string; className?: string; tag?: "h1" | "p" }) {
   const [shown, setShown] = useState(text);
   useEffect(() => {
     const steps = typeSteps(text, !motionOn());
@@ -21,9 +21,9 @@ function Say({ text }: { text: string }) {
     return () => clearInterval(t);
   }, [text]);
   return (
-    <h1 className="as-say" aria-label={text}>
+    <Tag className={className} aria-label={text}>
       <span aria-hidden>{shown}</span>
-    </h1>
+    </Tag>
   );
 }
 

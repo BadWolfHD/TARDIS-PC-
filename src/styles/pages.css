@@ -403,3 +403,44 @@ iframe.report { width: 100%; height: 70vh; border: 1px solid var(--glass-line); 
   .status-ring::after { display: none; }
 }
 @media (max-width: 900px) { .tut.s-result .tut-crystal, .tut.s-scan .tut-crystal { opacity: .08; } }
+
+/* ───────── Voce di Cobalto nelle pagine ───────── */
+.hero.page-voice { min-height: 0; padding: var(--s-8) var(--s-10); display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--s-5) var(--s-8); }
+.pv-body { position: relative; z-index: 1; flex: 1 1 420px; min-width: 0; }
+.page-voice .pv-title { display: flex; align-items: center; gap: var(--s-2); margin: 0; font-size: 15px; font-weight: 650; letter-spacing: 0; color: rgba(255, 255, 255, .86); }
+.page-voice .pv-mark { width: 26px; height: 26px; }
+.pv-say { margin: var(--s-3) 0 0; max-width: 24ch; min-height: 1.1em; font-size: clamp(28px, 3.2vw, 40px); line-height: 1.1; font-weight: 700; letter-spacing: -.03em; color: #fff; }
+.pv-note { margin: var(--s-2) 0 0; font-size: 16px; color: rgba(255, 255, 255, .82); font-variant-numeric: tabular-nums; }
+.pv-act { position: relative; z-index: 1; display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.pv-act .spinner { width: 14px; height: 14px; }
+.page-voice.v-todo .pv-say::after { content: ""; display: inline-block; width: .32em; height: .32em; margin-left: .3em; border-radius: 50%; vertical-align: .25em; background: #ffd37a; box-shadow: 0 0 12px #ffd37a; }
+[data-anim="vivid"] .page-voice.v-todo .pv-say::after { animation: breathe 1.8s ease-in-out infinite; }
+[data-anim="vivid"] .page-voice::after { content: ""; position: absolute; right: -6%; top: -60%; width: 420px; height: 420px; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, rgba(255, 255, 255, .18), transparent 62%); animation: as-drift 16s ease-in-out infinite alternate; }
+[data-anim="vivid"] .page-voice .pv-mark { animation: as-float 4s ease-in-out infinite; }
+[data-anim="vivid"] .page-voice.v-busy .pv-mark { animation: none; }
+[data-anim="vivid"] .pv-act { animation: rise .5s var(--ease) .35s both; }
+.pv-tools { justify-content: flex-end; gap: var(--s-3); margin-top: calc(var(--s-2) * -1); }
+@media (max-width: 760px) { .hero.page-voice { padding: var(--s-6); } .pv-tools { justify-content: flex-start; } }
+
+.voice-line { display: flex; align-items: center; gap: var(--s-4); margin: 0 0 var(--s-5); padding: var(--s-4) var(--s-5); border-radius: var(--r-card); background: color-mix(in srgb, var(--accent) 10%, var(--glass)); border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--glass-line)); }
+.voice-line.v-ok { background: color-mix(in srgb, var(--ok) 10%, var(--glass)); border-color: color-mix(in srgb, var(--ok) 26%, var(--glass-line)); }
+.vl-mark { flex: none; width: 34px; height: 34px; }
+.vl-body { flex: 1; min-width: 0; }
+.vl-say { margin: 0; min-height: 1.2em; font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+@media (max-width: 640px) { .voice-line { flex-wrap: wrap; } }
+
+.fold { border-radius: var(--r-card); background: var(--glass); border: 1px solid var(--glass-line); }
+.fold > summary { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4) var(--s-5); cursor: pointer; list-style: none; font-size: 16px; font-weight: 650; border-radius: inherit; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: ""; width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform var(--t-fast) var(--ease); opacity: .7; }
+.fold[open] > summary::before { transform: rotate(45deg); }
+.fold > summary:hover { background: var(--glass-hover); }
+.fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fold-body { display: grid; gap: var(--s-4); padding: 0 var(--s-4) var(--s-4); }
+[data-anim="vivid"] .fold[open] .fold-body { animation: rise .4s var(--ease); }
+.scroll-anchor { scroll-margin-top: var(--s-6); }
+
+.act-wrap { position: relative; border-radius: var(--r-card); }
+.act-wrap.flash::after { content: ""; position: absolute; inset: -5px; border-radius: calc(var(--r-card) + 5px); border: 2px solid var(--accent); pointer-events: none; }
+[data-anim="vivid"] .act-wrap.flash::after { animation: act-ring 1.8s var(--ease) both; }
+@keyframes act-ring { 0% { opacity: 0; transform: scale(.98); } 15% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; transform: scale(1.02); } }
