@@ -330,3 +330,11 @@ Solo interfaccia: nessuna modifica al nucleo Rust, ai comandi, ai dati o alle fu
 - **Verifiche fatte (Linux):** 297 test del nucleo, 60 dell'interfaccia, rustfmt, Clippy ed ESLint senza avvisi; 21 pagine aperte in un browser con il nucleo reale, senza errori; nucleo e guscio Tauri controllati dal compilatore per Windows (`x86_64-pc-windows-gnu`).
 - **NON eseguito su Windows reale:** Job Object, cartella protetta e suoi permessi, messaggio di avvio fallito, apertura del client Riot senza privilegi. I test dedicati a Windows girano solo nella CI.
 - **Unione con il ramo della grafica (22-12-2026):** 125 test dell'interfaccia, ESLint e build puliti; in Chromium col nucleo reale tutorial, primo controllo, «Fammi vedere», ricerca e 21 pagine senza errori in console.
+
+### «Cosa ho fatto per te», colore a scelta, altre pagine che parlano (22-12-2026)
+
+- Home: la scheda «Cosa ho fatto per te» apre la cronologia giorno per giorno (Oggi, Ieri, …) con pulizie e interventi veri, lo spazio liberato e quelli non riusciti segnati (`doneTimeline` in `src/lib/savings.ts`, con test). Le pulizie da ora annotano anche il tipo; quelle annotate prima restano come «Pulizia».
+- Impostazioni → Aspetto: tema «Segui Windows» e colore d'accento (Cobalto, Viola, Acqua, Rosa). Restano in questo PC (localStorage): il nucleo accetta per il tema solo scuro o chiaro.
+- Voce di Cobalto anche in Archiviazione (con «Fai pulizia» quando il disco si riempie), Aggiornamenti, Manutenzione e NVIDIA; se le versioni non si leggono lo dice invece di dire «tutto aggiornato».
+- Chieste all'altra chat (nucleo): icona nell'area di notifica con avvisi, indicatore in gioco, modalità gioco con un clic, controllo automatico settimanale. La grafica arriva quando ci sono i comandi.
+- Verifica: typecheck, lint, 139 test; Chromium col nucleo reale, tema chiaro/scuro e «Segui Windows» col cambio di Windows simulato.

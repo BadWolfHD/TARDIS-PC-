@@ -60,3 +60,47 @@ export function cleanVoice(i: { usable: number; count: number; total: number; si
   const say = i.total <= 0 && i.unknown ? "Posso fare spazio: alcune voci non si stimano." : `Posso liberare ${i.unknown ? "almeno" : "circa"} ${i.size}.`;
   return { say, note, tone: "todo", primary: "clean" };
 }
+
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+/** «A, B, C e altro» per una riga corta. */
+const listShort = (xs: string[], max = 3) => (xs.length > max ? `${xs.slice(0, max).join(", ")} e altro.` : `${xs.join(", ")}.`);
+
+export function storageVoice(vols: { mount: string; total_bytes: number; free_bytes: number; removable: boolean }[], fmt: (n: number) => string): Voice<"clean"> {
+  const fixed = vols.filter((v) => !v.removable && v.total_bytes > 0);
+  const sys = fixed.find((v) => v.mount.toUpperCase().startsWith("C:")) ?? fixed[0];
+  if (!sys) return { say: "Non vedo dischi da misurare.", tone: "idle" };
+  const pct = (sys.free_bytes / sys.total_bytes) * 100;
+  const free = fmt(sys.free_bytes);
+  if (pct < 10) return { say: `Il disco ${sys.mount} è quasi pieno: ${free} liberi.`, tone: "todo", primary: "clean" };
+  if (pct < 15) return { say: `Il disco ${sys.mount} si sta riempiendo: ${free} liberi.`, tone: "todo", primary: "clean" };
+  return { say: `Spazio a posto: ${free} liberi su ${sys.mount}.`, tone: "ok" };
+}
+
+export function updatesVoice(items: { label: string; status: "ok" | "check" | "info" | "unknown" }[]): Voice {
+  const check = items.filter((i) => i.status === "check").map((i) => i.label);
+  if (check.length === 1) return { say: `Da controllare: ${check[0]}.`, tone: "todo" };
+  if (check.length > 1) return { say: `${check.length} cose da controllare.`, note: listShort(check), tone: "todo" };
+  // Niente di letto davvero (solo «non so» o informazioni): non si può dire che sia tutto aggiornato.
+  if (!items.some((i) => i.status === "ok")) return { say: "Qui non riesco a leggere le versioni.", tone: "idle" };
+  return { say: "Niente di vecchio, per quello che vedo.", tone: "ok" };
+}
+
+export function maintVoice(items: { title: string; state: "never" | "ok" | "due" }[]): Voice {
+  const due = items.filter((m) => m.state === "due").map((m) => m.title);
+  if (due.length === 1) return { say: `È ora di: ${lowerFirst(due[0])}.`, tone: "todo" };
+  if (due.length > 1) return { say: `${due.length} cose da fare.`, note: listShort(due), tone: "todo" };
+  if (items.some((m) => m.state === "ok")) return { say: "Manutenzione in regola.", tone: "ok" };
+  return { say: "Segna l'ultima volta: il resto lo ricordo io.", tone: "idle" };
+}
+
+type Tri = "yes" | "no" | "unknown";
+export function nvidiaVoice(i: { name: string; driver: string | null; caps: { is_nvidia: boolean; dlss_sr: Tri; frame_generation: Tri; reflex: Tri } }): Voice {
+  if (!i.caps.is_nvidia) return { say: "Qui non c'è una scheda NVIDIA.", tone: "idle" };
+  const tech = [i.caps.dlss_sr === "yes" && "DLSS", i.caps.frame_generation === "yes" && "Frame Generation", i.caps.reflex === "yes" && "Reflex"].filter(Boolean) as string[];
+  if (tech.length === 0) return { say: "Ti dico cosa attivare nei giochi.", tone: "idle" };
+  const name = i.name.replace(/^NVIDIA\s+/i, "").replace(/^GeForce\s+/i, "");
+  const list = tech.length === 1 ? tech[0] : `${tech.slice(0, -1).join(", ")} e ${tech[tech.length - 1]}`;
+  const v: Voice = { say: `La tua ${name} supporta ${list}.`, tone: "ok" };
+  if (i.driver) v.note = `Driver ${i.driver}`;
+  return v;
+}

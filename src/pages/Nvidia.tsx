@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { NvSourcesNote, NvTechList } from "../components/NvTech";
-import { Badge, Btn, Card, Empty, ErrorBox, Loading, PageHeader } from "../components/ui";
+import { Badge, Btn, Card, Empty, ErrorBox, Loading } from "../components/ui";
 import { call } from "../lib/api";
 import { date } from "../lib/format";
 import { useAction, useCall } from "../lib/store";
 import type { NvGames, NvOverview } from "../lib/types";
-import { PAGE_SUB } from "../lib/copy";
+import { PageVoice } from "../components/PageVoice";
+import { nvidiaVoice } from "../lib/pageVoice";
 
 const TECH: Record<string, string> = { dlss_sr: "DLSS", ray_reconstruction: "Ray Reconstruction", frame_generation: "Frame Generation", reflex: "Reflex" };
 
@@ -18,7 +19,7 @@ export default function Nvidia() {
 
   return (
     <div className="page">
-      <PageHeader title="NVIDIA" subtitle={PAGE_SUB.nvidia} />
+      <PageVoice title="NVIDIA" color="var(--t-green)" voice={o ? nvidiaVoice({ name: o.gpu.name, driver: o.gpu.driver_public ?? o.gpu.driver_version, caps: o.caps }) : { say: "Leggo la scheda video…", tone: "busy" }} />
       {!o ? (ov.error ? <ErrorBox error={ov.error} onRetry={ov.reload} /> : <Loading />) : !o.caps.is_nvidia ? (
         <Empty title="Nessuna scheda NVIDIA rilevata">Questa sezione serve per le schede GeForce. Scheda trovata: {o.gpu.name || "non rilevata"}.</Empty>
       ) : (

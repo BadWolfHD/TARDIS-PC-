@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { CareGuides } from "../components/CareGuides";
-import { Badge, Btn, ErrorBox, Loading, PageHeader } from "../components/ui";
+import { Badge, Btn, ErrorBox, Loading } from "../components/ui";
 import { call } from "../lib/api";
 import { date } from "../lib/format";
 import { useAction, useCall } from "../lib/store";
 import type { MaintItem } from "../lib/types";
-import { PAGE_SUB } from "../lib/copy";
+import { PageVoice } from "../components/PageVoice";
+import { maintVoice } from "../lib/pageVoice";
 
 // Come si fa: indicazioni generali, scritte a mano. Non dipendono dalle misure del PC.
 const HOW: Record<MaintItem["id"], string[]> = {
@@ -90,7 +91,7 @@ export default function Maintenance() {
   if (!q.data) return <div className="page"><Loading /></div>;
   return (
     <div className="page">
-      <PageHeader title="Manutenzione" subtitle={PAGE_SUB.maintenance} />
+      <PageVoice title="Manutenzione" color="var(--t-indigo)" voice={maintVoice(q.data)} />
       <div className="maint-grid">{q.data.map((m) => <Card key={m.id} m={m} reload={q.reload} />)}</div>
       <CareGuides />
     </div>

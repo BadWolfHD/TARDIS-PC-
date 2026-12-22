@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { BarList, Treemap } from "../components/charts";
 import { RestorePointBar } from "../components/RestorePoint";
-import { Badge, Bar, Btn, Card, ErrorBox, Hint, Loading, Na, Notice, PageHeader, Tabs } from "../components/ui";
+import { Badge, Bar, Btn, Card, ErrorBox, Hint, Loading, Na, Notice, Tabs } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes, duration, freePct, pct, temp } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
 import { diskHealth } from "../lib/disks";
 import type { InventoryResponse, StorageScan } from "../lib/types";
 import { DeepClean } from "./Cleaner";
-import { PAGE_SUB } from "../lib/copy";
+import { PageVoice } from "../components/PageVoice";
+import { storageVoice } from "../lib/pageVoice";
 
 type Tab = "overview" | "clean";
 
@@ -20,12 +21,14 @@ export default function Storage({ param }: { param?: string }) {
   const [path, setPath] = useState("");
   const [res, setRes] = useState<StorageScan | null>(null);
   const i = inv.data?.inventory;
+  const voice = i ? storageVoice(i.volumes, (n) => bytes(n, 0)) : { say: "Leggo i dischi…", tone: "busy" as const };
 
   const analyze = (p: string) => run("scan", async () => { const r = await call<StorageScan>("storage_analyze", { path: p }); setRes(r); setPath(r.path); });
 
   return (
     <div className="page">
-      <PageHeader title="Archiviazione" subtitle={PAGE_SUB.storage} />
+      <PageVoice title="Archiviazione" color="var(--t-orange)" voice={voice}
+        action={voice.primary === "clean" && isLocal && tab !== "clean" ? { label: "Fai pulizia", onClick: () => setTab("clean") } : undefined} />
       {isLocal && <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "overview", label: "Panoramica" }, { id: "clean", label: "Pulizia profonda" }]} />}
       {isLocal && tab !== "overview" && <Card><RestorePointBar /></Card>}
       {isLocal && tab === "clean" && <DeepClean />}
