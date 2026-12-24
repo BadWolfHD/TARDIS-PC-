@@ -8,10 +8,12 @@ use crate::thermal::{self, TempState};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct DiskVerdict {
     pub number: String,
     pub name: String,
     /// "ok" | "warn" | "crit" | "unknown"
+    #[cfg_attr(test, ts(type = "\"ok\" | \"warn\" | \"crit\" | \"unknown\""))]
     pub level: String,
     /// Una frase, in italiano semplice.
     pub sentence: String,
@@ -90,7 +92,17 @@ mod tests {
     use super::*;
 
     fn disk() -> PhysicalDisk {
-        PhysicalDisk { number: "0".into(), name: "SSD".into(), media: "SSD".into(), health: "Healthy".into(), temp: Some(40.0), wear: Some(5.0), read_err: Some(0), write_err: Some(0), ..Default::default() }
+        PhysicalDisk {
+            number: "0".into(),
+            name: "SSD".into(),
+            media: "SSD".into(),
+            health: "Healthy".into(),
+            temp: Some(40.0),
+            wear: Some(5.0),
+            read_err: Some(0),
+            write_err: Some(0),
+            ..Default::default()
+        }
     }
 
     #[test]

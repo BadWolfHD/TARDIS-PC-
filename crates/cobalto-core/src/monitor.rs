@@ -39,6 +39,7 @@ pub struct Monitor {
 
 /// Punto leggero per i grafici.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct HistPoint {
     pub ts_ms: i64,
     pub cpu_pct: f64,
@@ -61,6 +62,7 @@ pub struct HistPoint {
 
 /// Statistiche aggregate su una finestra di tempo.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LiveStats {
     pub samples: usize,
     pub window_secs: u64,
@@ -303,7 +305,7 @@ impl Monitor {
             nets.refresh(true);
             disks.refresh(true);
             let (mut rx, mut tx) = (0u64, 0u64);
-            for (_, n) in nets.iter() {
+            for n in nets.values() {
                 rx += n.received();
                 tx += n.transmitted();
             }
@@ -465,12 +467,7 @@ impl Monitor {
         let mut pts: Vec<HistPoint> = if use_coarse {
             let cutoff = if window_secs == 0 { 0 } else { now - window_secs as i64 * 1000 };
             let last_coarse = g.coarse.back().map(|s| s.ts_ms).unwrap_or(0);
-            g.coarse
-                .iter()
-                .filter(|s| s.ts_ms >= cutoff)
-                .map(to_point)
-                .chain(g.fine.iter().filter(|s| s.ts_ms > last_coarse && s.ts_ms >= cutoff).map(to_point))
-                .collect()
+            g.coarse.iter().filter(|s| s.ts_ms >= cutoff).map(to_point).chain(g.fine.iter().filter(|s| s.ts_ms > last_coarse && s.ts_ms >= cutoff).map(to_point)).collect()
         } else {
             let cutoff = if window_secs == 0 { 0 } else { now - window_secs as i64 * 1000 };
             g.fine.iter().filter(|s| s.ts_ms >= cutoff).map(to_point).collect()
@@ -508,8 +505,15 @@ impl Monitor {
     }
 }
 
+/// (totale, liberi) in byte del disco di sistema, letti adesso. `None` se non si riesce a leggerlo.
+pub fn system_disk() -> Option<(u64, u64)> {
+    let root = crate::winsys::windir().and_then(|w| w.ancestors().last().map(|r| r.to_path_buf())).unwrap_or_else(|| "/".into());
+    sysinfo::Disks::new_with_refreshed_list().iter().find(|d| d.mount_point() == root).map(|d| (d.total_space(), d.available_space()))
+}
+
 /// Minimo, massimo e media di una misura su una finestra, con l'ora in cui sono capitati.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Extreme {
     pub id: String,
     pub label: String,
@@ -524,6 +528,7 @@ pub struct Extreme {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Extremes {
     pub samples: usize,
     pub first_ms: Option<i64>,
@@ -664,7 +669,25 @@ mod tests {
     }
 
     fn hp(ts: i64, cpu: f64, temp: Option<f64>, gpu: Option<f64>) -> HistPoint {
-        HistPoint { ts_ms: ts, cpu_pct: cpu, cpu_temp: temp, cpu_freq: None, cpu_power: None, mem_pct: 40.0, mem_used_mb: 6400.0, swap_used_mb: 0.0, gpu_util: gpu, gpu_temp: None, gpu_mem_pct: None, gpu_power: None, gpu_clock: None, net_rx: 10.0, net_tx: 5.0, disk_r: 0.0, disk_w: 0.0 }
+        HistPoint {
+            ts_ms: ts,
+            cpu_pct: cpu,
+            cpu_temp: temp,
+            cpu_freq: None,
+            cpu_power: None,
+            mem_pct: 40.0,
+            mem_used_mb: 6400.0,
+            swap_used_mb: 0.0,
+            gpu_util: gpu,
+            gpu_temp: None,
+            gpu_mem_pct: None,
+            gpu_power: None,
+            gpu_clock: None,
+            net_rx: 10.0,
+            net_tx: 5.0,
+            disk_r: 0.0,
+            disk_w: 0.0,
+        }
     }
 
     #[test]

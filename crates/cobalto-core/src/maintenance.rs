@@ -25,7 +25,9 @@ pub const ITEMS: [(&str, &str, &str, u32); 5] = [
 pub const LAPTOP_ONLY: [&str; 1] = ["battery"];
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "MaintItem"))]
 pub struct Item {
+    #[cfg_attr(test, ts(type = "\"dust\" | \"paste\" | \"backup\" | \"updates\" | \"battery\""))]
     pub id: String,
     pub title: String,
     pub hint: String,
@@ -37,6 +39,7 @@ pub struct Item {
     /// Mesi passati dall'ultima volta.
     pub months_ago: Option<f64>,
     /// "never" (mai segnata: nessun promemoria) | "ok" | "due"
+    #[cfg_attr(test, ts(type = "\"never\" | \"ok\" | \"due\""))]
     pub state: String,
 }
 
@@ -77,7 +80,16 @@ pub fn build(get: impl Fn(&str) -> Option<String>, now_ms: i64, has_battery: Opt
                 Some(d) if now_ms >= d => "due",
                 Some(_) => "ok",
             };
-            Item { id: (*id).into(), title: (*title).into(), hint: (*hint).into(), months: *months, last_ms: last, due_ms: due, months_ago: last.map(|l| ((now_ms - l) as f64 / MONTH_MS).max(0.0)), state: state.into() }
+            Item {
+                id: (*id).into(),
+                title: (*title).into(),
+                hint: (*hint).into(),
+                months: *months,
+                last_ms: last,
+                due_ms: due,
+                months_ago: last.map(|l| ((now_ms - l) as f64 / MONTH_MS).max(0.0)),
+                state: state.into(),
+            }
         })
         .collect()
 }

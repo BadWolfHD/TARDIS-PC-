@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "overlay",
+  "description": "Indicatore in gioco: riceve i dati dal vivo e nient'altro.",
+  "windows": ["overlay"],
+  "permissions": ["core:event:default"]
+}

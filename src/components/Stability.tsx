@@ -54,7 +54,7 @@ export function BootSlowCard() {
   const r = q.data;
   if (!r.available) {
     return (
-      <Card title="Cosa rallenta l'avvio" subtitle="Windows segnala da solo i programmi, i driver e i servizi che allungano l'avvio.">
+      <Card title="Cosa rallenta l'avvio" subtitle="Segnalati da Windows: allungano l'avvio.">
         <Na why={r.reason ?? "Windows non ha segnalazioni sull'avvio in questo periodo."} />
       </Card>
     );

@@ -84,6 +84,7 @@ pub struct Registry {
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TidyFile"))]
 pub struct FileItem {
     pub id: String,
     pub name: String,
@@ -95,6 +96,7 @@ pub struct FileItem {
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TidyGroup"))]
 pub struct DupGroup {
     pub id: String,
     pub size: u64,
@@ -104,6 +106,7 @@ pub struct DupGroup {
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TidyScan"))]
 pub struct FileScan {
     pub big: Vec<FileItem>,
     pub groups: Vec<DupGroup>,
@@ -237,13 +240,16 @@ pub fn scan(roots: &Roots, limit: Duration) -> (FileScan, Registry) {
     for r in &roots.big {
         walk(r, BIG_MIN, started, limit, &mut seen, &mut stopped, &mut big);
     }
-    big.sort_by(|a, b| b.size.cmp(&a.size));
+    big.sort_by_key(|f| std::cmp::Reverse(f.size));
     big.dedup_by(|a, b| a.path == b.path);
     big.truncate(40);
-    let big_items: Vec<FileItem> = big.iter().map(|f| {
-        let id = id_of(&mut reg, f);
-        item_of(&id, &reg.items[&id], now)
-    }).collect();
+    let big_items: Vec<FileItem> = big
+        .iter()
+        .map(|f| {
+            let id = id_of(&mut reg, f);
+            item_of(&id, &reg.items[&id], now)
+        })
+        .collect();
 
     // Doppioni nelle cartelle personali.
     let mut cands: Vec<Found> = Vec::new();
@@ -293,7 +299,7 @@ pub fn scan(roots: &Roots, limit: Duration) -> (FileScan, Registry) {
             }
         }
     }
-    groups.sort_by(|a, b| b.reclaimable.cmp(&a.reclaimable));
+    groups.sort_by_key(|g| std::cmp::Reverse(g.reclaimable));
     // Gli id dei gruppi seguono l'ordine finale.
     let order: Vec<Vec<String>> = groups.iter().map(|g| g.files.iter().map(|f| f.id.clone()).collect()).collect();
     reg.groups = order;
@@ -451,11 +457,13 @@ pub fn heavy_apps(apps: &[crate::lists::AppInfo], min_mb: f64, max: usize) -> Ve
     v.sort_by(|a, b| b.size_kb.unwrap_or(0.0).partial_cmp(&a.size_kb.unwrap_or(0.0)).unwrap_or(std::cmp::Ordering::Equal));
     v.truncate(max);
     v.into_iter()
-        .map(|a| serde_json::json!({
-            "name": a.name, "publisher": a.publisher, "version": a.version,
-            "bytes": (a.size_kb.unwrap_or(0.0) * 1024.0) as u64,
-            "installed": parse_install_date(&a.install_date),
-        }))
+        .map(|a| {
+            serde_json::json!({
+                "name": a.name, "publisher": a.publisher, "version": a.version,
+                "bytes": (a.size_kb.unwrap_or(0.0) * 1024.0) as u64,
+                "installed": parse_install_date(&a.install_date),
+            })
+        })
         .collect()
 }
 

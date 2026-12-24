@@ -7,6 +7,7 @@
 use serde::Serialize;
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "CareGuide"))]
 pub struct Guide {
     pub id: &'static str,
     pub title: &'static str,
@@ -17,6 +18,7 @@ pub struct Guide {
     /// Aiuta davvero? Onesto, con i limiti.
     pub helps: &'static str,
     /// "solida" (fisica o prove solide) | "ragionevole" (pratica comune dei produttori) | "limitata" (regola pratica, dipende)
+    #[cfg_attr(test, ts(type = "\"solida\" | \"ragionevole\" | \"limitata\""))]
     pub evidence: &'static str,
     /// Cosa può e cosa non può fare Cobalto per questa cosa.
     pub cobalto: &'static str,

@@ -6,14 +6,15 @@
 
 use crate::deepclean::GameProfile;
 use crate::gametune::{Goal, Pc};
-use serde::Serialize;
 use crate::ps::{scripts, Runner};
 use anyhow::{bail, Result};
+use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Impostazione del driver che l'utente può cambiare a mano nell'app NVIDIA (Cobalto non la scrive).
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "NvManualSetting"))]
 pub struct ManualSetting {
     pub key: &'static str,
     /// Nome della voce come compare nell'app NVIDIA (Grafica → Impostazioni programma → Impostazioni driver).
@@ -53,7 +54,8 @@ pub fn is_nvidia(pc: &Pc) -> bool {
 
 /// Eseguibili del gioco da associare al profilo: quelli noti al rilevamento, senza programmi di servizio.
 pub fn likely_game_exes(g: &GameProfile) -> Vec<String> {
-    const SKIP: &[&str] = &["crash", "unins", "setup", "redist", "vc_redist", "dxsetup", "dotnet", "install", "launcher", "eac", "easyanticheat", "battleye", "beservice", "helper", "updater", "report", "client.exe"];
+    const SKIP: &[&str] =
+        &["crash", "unins", "setup", "redist", "vc_redist", "dxsetup", "dotnet", "install", "launcher", "eac", "easyanticheat", "battleye", "beservice", "helper", "updater", "report", "client.exe"];
     let mut v: Vec<String> = g
         .process_names
         .iter()

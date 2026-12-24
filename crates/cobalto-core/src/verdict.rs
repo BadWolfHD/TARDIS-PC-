@@ -23,27 +23,33 @@ pub const MIN_SESSION_S: u32 = 120;
 const OLD_YEARS: u32 = 8;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "VerdictFinding"))]
 pub struct Finding {
     pub id: String,
     pub title: String,
     pub summary: String,
     /// "critical" | "warning" | "info"
+    #[cfg_attr(test, ts(type = "\"critical\" | \"warning\" | \"info\""))]
     pub severity: String,
     /// `true`: misura diretta o stato dichiarato da Windows; `false`: indizio o inferenza.
     pub real: bool,
     pub evidence: Vec<String>,
     pub todo: Vec<String>,
     /// "salute" | "partita" | "hardware"
+    #[cfg_attr(test, ts(type = "\"salute\" | \"partita\" | \"hardware\""))]
     pub source: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "VerdictCause"))]
 pub struct Cause {
     /// "wear" | "limit" | "fixable"
+    #[cfg_attr(test, ts(type = "\"wear\" | \"limit\" | \"fixable\""))]
     pub id: String,
     pub label: String,
     pub question: String,
     /// "supported" | "possible" | "not_supported" | "unknown"
+    #[cfg_attr(test, ts(type = "\"supported\" | \"possible\" | \"not_supported\" | \"unknown\""))]
     pub status: String,
     pub summary: String,
     pub findings: Vec<Finding>,
@@ -54,8 +60,10 @@ pub struct Cause {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "VerdictComponent"))]
 pub struct Component {
     /// "cpu" | "gpu" | "ram" | "disk" | "board"
+    #[cfg_attr(test, ts(type = "\"cpu\" | \"gpu\" | \"ram\" | \"disk\" | \"board\""))]
     pub kind: String,
     pub name: String,
     pub details: Vec<String>,
@@ -65,6 +73,7 @@ pub struct Component {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "VerdictSession"))]
 pub struct SessionRef {
     pub id: String,
     pub game: String,
@@ -77,8 +86,10 @@ pub struct SessionRef {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Verdict {
     /// "fault" | "mixed" | "limit" | "fixable" | "check" | "fine" | "unknown"
+    #[cfg_attr(test, ts(type = "\"fault\" | \"mixed\" | \"limit\" | \"fixable\" | \"check\" | \"fine\" | \"unknown\""))]
     pub kind: String,
     pub headline: String,
     pub detail: String,
@@ -88,6 +99,7 @@ pub struct Verdict {
     pub notes: Vec<String>,
     /// Passi che l'utente può fare subito per avere un verdetto più completo:
     /// "stability_scan" (leggere il registro eventi di Windows) e "record_session" (registrare una partita).
+    #[cfg_attr(test, ts(type = "(\"stability_scan\" | \"record_session\")[]"))]
     pub actions: Vec<String>,
     /// «Cosa fare»: soluzioni concrete (subito, manutenzione, hardware) legate alle prove.
     pub solutions: Vec<Solution>,
@@ -110,7 +122,8 @@ pub struct VerdictInput<'a> {
 }
 
 const WEAR_IDS: [&str; 6] = ["hw_disk_health", "hw_smart_predict", "hw_ssd_wear", "hw_disk_errors", "hw_whea", "hw_crashes"];
-const FIX_IDS: [&str; 12] = ["temp_cpu", "temp_gpu", "temp_throttle", "temp_disk", "perf_power", "perf_ram", "perf_cpu", "stor_system", "stor_other", "stor_media", "sw_gpu_driver", "sw_problem_devices"];
+const FIX_IDS: [&str; 12] =
+    ["temp_cpu", "temp_gpu", "temp_throttle", "temp_disk", "perf_power", "perf_ram", "perf_cpu", "stor_system", "stor_other", "stor_media", "sw_gpu_driver", "sw_problem_devices"];
 const TEMP_IDS: [&str; 3] = ["temp_cpu", "temp_gpu", "temp_throttle"];
 
 // ───────────────────────────── età dei componenti ─────────────────────────────
@@ -380,15 +393,30 @@ fn power_hints(inv: &Inventory, comps: &[Component]) -> Vec<Finding> {
     let mut v = Vec::new();
     let real_gpus: Vec<_> = inv.gpus.iter().filter(|g| !g.name.to_lowercase().contains("basic display")).collect();
     if !real_gpus.is_empty() && real_gpus.iter().all(|g| g.is_integrated == Some(true)) {
-        v.push(hint("integrated_gpu", "Il PC usa la grafica integrata nel processore", "Le grafiche integrate sono pensate per l'uso di tutti i giorni: nei giochi 3D recenti di solito sono il limite.", real_gpus.iter().map(|g| g.name.clone()).collect()));
+        v.push(hint(
+            "integrated_gpu",
+            "Il PC usa la grafica integrata nel processore",
+            "Le grafiche integrate sono pensate per l'uso di tutti i giorni: nei giochi 3D recenti di solito sono il limite.",
+            real_gpus.iter().map(|g| g.name.clone()).collect(),
+        ));
     }
     for g in real_gpus.iter().filter(|g| g.is_integrated == Some(false)) {
         if let Some(vram) = g.vram_bytes.filter(|v| *v > 0 && *v <= 4 * 1_073_741_824) {
-            v.push(hint("low_vram", "Poca memoria video", "I giochi recenti con texture di alta qualità possono riempirla: in quel caso conviene abbassare le texture.", vec![format!("{}: {:.0} GB di memoria video", g.name, vram as f64 / 1_073_741_824.0)]));
+            v.push(hint(
+                "low_vram",
+                "Poca memoria video",
+                "I giochi recenti con texture di alta qualità possono riempirla: in quel caso conviene abbassare le texture.",
+                vec![format!("{}: {:.0} GB di memoria video", g.name, vram as f64 / 1_073_741_824.0)],
+            ));
         }
     }
     if inv.memory.total_bytes > 0 && inv.memory.total_bytes <= 8_800_000_000 {
-        v.push(hint("low_ram", "Solo 8 GB di RAM o meno", "È il minimo per molti giochi recenti, con il sistema e i programmi aperti.", vec![format!("RAM installata: {:.1} GB", inv.memory.total_bytes as f64 / 1_073_741_824.0)]));
+        v.push(hint(
+            "low_ram",
+            "Solo 8 GB di RAM o meno",
+            "È il minimo per molti giochi recenti, con il sistema e i programmi aperti.",
+            vec![format!("RAM installata: {:.1} GB", inv.memory.total_bytes as f64 / 1_073_741_824.0)],
+        ));
     }
     if let Some(t) = inv.cpu.threads.filter(|t| *t > 0 && *t <= 4) {
         v.push(hint("few_threads", "Processore con pochi thread", "Molti giochi recenti sfruttano più di quattro thread.", vec![format!("{}: {t} thread", inv.cpu.name.trim())]));
@@ -396,7 +424,12 @@ fn power_hints(inv: &Inventory, comps: &[Component]) -> Vec<Finding> {
     for c in comps.iter().filter(|c| (c.kind == "cpu" || c.kind == "gpu") && c.years_old.map(|y| y >= OLD_YEARS).unwrap_or(false)) {
         let id = if c.kind == "cpu" { "old_cpu" } else { "old_gpu" };
         let title = if c.kind == "cpu" { "Processore di molti anni fa" } else { "Scheda video di molti anni fa" };
-        v.push(hint(id, title, "L'età non è un guasto: un PC vecchio ma tenuto bene funziona. Ma i giochi nuovi sono pensati per hardware più recente.", vec![format!("{}: {}, presentata intorno al {} (circa {} anni fa)", c.name, c.age_label.clone().unwrap_or_default(), c.year.unwrap_or(0), c.years_old.unwrap_or(0))]));
+        v.push(hint(
+            id,
+            title,
+            "L'età non è un guasto: un PC vecchio ma tenuto bene funziona. Ma i giochi nuovi sono pensati per hardware più recente.",
+            vec![format!("{}: {}, presentata intorno al {} (circa {} anni fa)", c.name, c.age_label.clone().unwrap_or_default(), c.year.unwrap_or(0), c.years_old.unwrap_or(0))],
+        ));
     }
     v
 }
@@ -413,7 +446,8 @@ fn titles(c: &Cause, only_real: bool) -> String {
 pub fn build(i: &VerdictInput) -> Verdict {
     let comps = components(i.inv, i.now_ms);
     let sess = i.session.as_ref().filter(|s| s.summary.duration_s >= MIN_SESSION_S);
-    let mut notes = vec!["Cobalto non può prevedere quanto durerà un componente: mostra i segni di usura che il PC dichiara adesso (dischi, errori, temperature), non una data di fine vita.".to_string()];
+    let mut notes =
+        vec!["Cobalto non può prevedere quanto durerà un componente: mostra i segni di usura che il PC dichiara adesso (dischi, errori, temperature), non una data di fine vita.".to_string()];
 
     // 1. Guasto o usura
     let (w_f, w_ok, w_missing) = sort_checks(i.health, &WEAR_IDS, &[]);
@@ -468,14 +502,20 @@ pub fn build(i: &VerdictInput) -> Verdict {
     // Verdetto complessivo
     let (kind, headline, mut detail) = match (wear.status.as_str(), limit.status.as_str(), fixable.status.as_str()) {
         ("supported", _, _) => ("fault", "Ci sono segni di guasto o usura".to_string(), format!("{}. Da controllare per primi.", titles(&wear, true))),
-        (_, "supported", "supported") => ("mixed", "L'hardware è al limite, ma qualcosa si può migliorare".to_string(), format!("Al limite: {}. Da sistemare: {}.", titles(&limit, true), titles(&fixable, true))),
-        (_, "supported", _) => ("limit", "Il limite è la potenza dell'hardware".to_string(), format!("{}. Non è un guasto: servono impostazioni più basse o hardware più potente.", titles(&limit, true))),
+        (_, "supported", "supported") => {
+            ("mixed", "L'hardware è al limite, ma qualcosa si può migliorare".to_string(), format!("Al limite: {}. Da sistemare: {}.", titles(&limit, true), titles(&fixable, true)))
+        }
+        (_, "supported", _) => {
+            ("limit", "Il limite è la potenza dell'hardware".to_string(), format!("{}. Non è un guasto: servono impostazioni più basse o hardware più potente.", titles(&limit, true)))
+        }
         (_, _, "supported") => ("fixable", "Il PC non è rotto: si può migliorare".to_string(), format!("{}.", titles(&fixable, true))),
         ("possible", _, _) | (_, _, "possible") => {
             let t = [&wear, &fixable].iter().filter(|c| c.status == "possible").map(|c| titles(c, false)).collect::<Vec<_>>().join("; ");
             ("check", "Qualche segnale da verificare".to_string(), format!("{t}. Indizi, non prove."))
         }
-        (w, l, _) if (w == "not_supported" || !wear.ok.is_empty()) && sess.is_some() && l == "not_supported" => ("fine", "Il PC sta reggendo bene".to_string(), "Nessun guasto, nessun limite di potenza, niente da correggere.".to_string()),
+        (w, l, _) if (w == "not_supported" || !wear.ok.is_empty()) && sess.is_some() && l == "not_supported" => {
+            ("fine", "Il PC sta reggendo bene".to_string(), "Nessun guasto, nessun limite di potenza, niente da correggere.".to_string())
+        }
         (w, _, _) if w == "not_supported" || !wear.ok.is_empty() => ("fine", "Nessun segno di guasto".to_string(), "Per sapere se è la potenza, registra una partita.".to_string()),
         _ => ("unknown", "Dati insufficienti".to_string(), "Avvia Cobalto come amministratore: molti controlli lo richiedono.".to_string()),
     };
@@ -489,7 +529,12 @@ pub fn build(i: &VerdictInput) -> Verdict {
         notes.push("Gli FPS reali si misurano solo registrando una partita (Prestazioni di gioco).".into());
     }
     let mut actions = Vec::new();
-    let stability_missing = i.health.categories.iter().flat_map(|c| c.checks.iter()).any(|c| (c.id == "hw_whea" || c.id == "hw_crashes") && c.status == CheckStatus::Unavailable && c.summary.contains("analisi di stabilità"));
+    let stability_missing = i
+        .health
+        .categories
+        .iter()
+        .flat_map(|c| c.checks.iter())
+        .any(|c| (c.id == "hw_whea" || c.id == "hw_crashes") && c.status == CheckStatus::Unavailable && c.summary.contains("analisi di stabilità"));
     if stability_missing {
         actions.push("stability_scan".to_string());
     }

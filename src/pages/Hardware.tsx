@@ -33,7 +33,7 @@ export default function Hardware() {
 
   return (
     <div className="page">
-      <PageHeader title="Hardware" subtitle={`Inventario ${i.collected_ms ? `raccolto il ${dateTime(i.collected_ms)}` : ""}. Quello che Windows non espone è indicato come «non disponibile»: l'app non lo indovina.`} actions={isLocal && <Btn onClick={() => run("r", async () => { await call("inventory_refresh", {}); await inv.reload(); }, "Inventario aggiornato.")} busy={busy === "r"}>Aggiorna</Btn>} />
+      <PageHeader title="Hardware" subtitle={i.collected_ms ? `Inventario del ${dateTime(i.collected_ms)}` : "Cosa c'è dentro il tuo PC."} actions={isLocal && <Btn onClick={() => run("r", async () => { await call("inventory_refresh", {}); await inv.reload(); }, "Inventario aggiornato.")} busy={busy === "r"}>Aggiorna</Btn>} />
       {winOnly && <Notice kind="warn" title="Inventario parziale">Il dettaglio hardware completo si ottiene solo su Windows. Qui sono mostrati solo i dati disponibili.</Notice>}
       {i.notes.length > 0 && <Notice kind="info" fold title="Note sulla raccolta">{i.notes.map((n, k) => <div key={k}>{n.section}: {n.message}</div>)}</Notice>}
 

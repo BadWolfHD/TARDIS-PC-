@@ -1,7 +1,7 @@
 //! Persistenza locale (SQLite). Un'unica connessione protetta da mutex: i volumi di dati
 //! sono piccoli e le scritture rare, quindi la semplicità vince sulla concorrenza.
 
-use anyhow::{Context, Result};
+use anyhow::{bail, Context, Result};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::Path;
 use std::sync::Mutex;
@@ -10,6 +10,7 @@ pub struct Db {
     conn: Mutex<Connection>,
 }
 
+/// Struttura di partenza (versione 1). Non va più cambiata: ogni modifica successiva è una nuova voce di `MIGRATIONS`.
 const SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -52,11 +53,29 @@ CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, ts INTEGER NOT NULL, jso
 CREATE TABLE IF NOT EXISTS history (key TEXT NOT NULL, ts INTEGER NOT NULL, value REAL NOT NULL, PRIMARY KEY (key, ts));
 "#;
 
+/// Una voce per ogni versione dopo la 1, in ordine: la prima porta alla 2, la seconda alla 3, e così via. Una voce già
+/// distribuita non si modifica e non si toglie; si aggiunge in fondo.
+const MIGRATIONS: &[&str] = &[];
+
+/// Porta l'archivio all'ultima versione. Ogni passo è una transazione: o riesce tutto, o l'archivio resta com'era.
+fn migrate(conn: &mut Connection, steps: &[&str]) -> Result<()> {
+    let latest = steps.len() as i64 + 1;
+    let text: String = conn.query_row("SELECT value FROM meta WHERE key='schema_version'", [], |r| r.get(0))?;
+    let current: i64 = text.parse().with_context(|| format!("versione dell'archivio non valida: «{text}»"))?;
+    if current > latest {
+        bail!("Questo archivio è stato creato da una versione più recente di Cobalto (formato {current}, qui si arriva al {latest}). Usa la versione più recente.");
+    }
+    for v in current.max(1)..latest {
+        let tx = conn.transaction()?;
+        tx.execute_batch(steps[(v - 1) as usize]).with_context(|| format!("aggiornamento dell'archivio al formato {}", v + 1))?;
+        tx.execute("UPDATE meta SET value=?1 WHERE key='schema_version'", [(v + 1).to_string()])?;
+        tx.commit()?;
+    }
+    Ok(())
+}
+
 pub fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
 impl Db {
@@ -69,12 +88,13 @@ impl Db {
         Self::init(Connection::open_in_memory()?)
     }
 
-    fn init(conn: Connection) -> Result<Db> {
+    fn init(mut conn: Connection) -> Result<Db> {
         conn.pragma_update(None, "journal_mode", "WAL").ok();
         conn.pragma_update(None, "foreign_keys", "ON").ok();
         conn.busy_timeout(std::time::Duration::from_secs(5)).ok();
         conn.execute_batch(SCHEMA).context("creazione schema")?;
         conn.execute("INSERT OR IGNORE INTO meta(key,value) VALUES('schema_version','1')", [])?;
+        migrate(&mut conn, MIGRATIONS)?;
         Ok(Db { conn: Mutex::new(conn) })
     }
 
@@ -118,10 +138,7 @@ impl Db {
     }
     pub fn cache_set(&self, key: &str, json: &str) -> Result<()> {
         self.with(|c| {
-            c.execute(
-                "INSERT INTO cache(key,ts,json) VALUES(?1,?2,?3) ON CONFLICT(key) DO UPDATE SET ts=excluded.ts, json=excluded.json",
-                params![key, now_ms(), json],
-            )?;
+            c.execute("INSERT INTO cache(key,ts,json) VALUES(?1,?2,?3) ON CONFLICT(key) DO UPDATE SET ts=excluded.ts, json=excluded.json", params![key, now_ms(), json])?;
             Ok(())
         })
     }
@@ -130,6 +147,26 @@ impl Db {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn migrations_run_once_in_order_and_never_halfway() {
+        let version = |c: &Connection| c.query_row("SELECT value FROM meta WHERE key='schema_version'", [], |r| r.get::<_, String>(0)).unwrap();
+        let mut c = Connection::open_in_memory().unwrap();
+        c.execute_batch(SCHEMA).unwrap();
+        c.execute("INSERT INTO meta VALUES('schema_version','1')", []).unwrap();
+        c.execute("INSERT INTO settings VALUES('theme','light')", []).unwrap();
+        let two = "ALTER TABLE settings ADD COLUMN a TEXT;";
+        migrate(&mut c, &[two]).unwrap();
+        migrate(&mut c, &[two]).unwrap();
+        assert_eq!(version(&c), "2");
+        // il secondo comando è sbagliato: neanche il primo deve restare
+        assert!(migrate(&mut c, &[two, "ALTER TABLE settings ADD COLUMN b TEXT; ALTER TABLE manca ADD COLUMN x;"]).is_err());
+        assert_eq!(version(&c), "2");
+        assert!(c.prepare("SELECT b FROM settings").is_err());
+        assert_eq!(c.query_row("SELECT value FROM settings", [], |r| r.get::<_, String>(0)).unwrap(), "light");
+        // un archivio più nuovo del programma non si tocca
+        assert!(migrate(&mut c, &[]).unwrap_err().to_string().contains("più recente"));
+    }
 
     #[test]
     fn schema_and_kv_roundtrip() {

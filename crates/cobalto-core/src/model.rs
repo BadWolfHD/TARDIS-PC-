@@ -7,6 +7,7 @@ use crate::lenient::{lb, lf, li, ls, lu, lv};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum Confidence {
     High,
@@ -17,6 +18,7 @@ pub enum Confidence {
 /// Una lettura di sensore con provenienza e affidabilità. `value: None` significa
 /// "non disponibile": il motivo è in `note`.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Sensor {
     pub value: Option<f64>,
     pub source: Option<String>,
@@ -40,60 +42,62 @@ impl Sensor {
 // ───────────────────────────── Inventario hardware/software ─────────────────────────────
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct OsInfo {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub caption: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub version: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub build: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub arch: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub hostname: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub user: String,
-    #[serde(with = "li")]
+    #[serde(deserialize_with = "li::deserialize")]
     pub last_boot_ms: Option<i64>,
-    #[serde(with = "li")]
+    #[serde(deserialize_with = "li::deserialize")]
     pub install_ms: Option<i64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub manufacturer: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub model: String,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub is_laptop: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct CpuInfo {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub manufacturer: String,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub cores: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub threads: Option<u64>,
     /// Frequenza massima dichiarata dal firmware (Win32_Processor.MaxClockSpeed).
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub max_mhz: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub l2_kb: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub l3_kb: Option<u64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub socket: String,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub arch_code: Option<u64>,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub virtualization: Option<bool>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub sockets: Option<u64>,
     /// Revisione del microcode letta dal registro di Windows (testo esadecimale); vuota se non leggibile.
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub microcode: String,
 }
 
@@ -110,56 +114,58 @@ impl CpuInfo {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct GpuInfo {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub vendor: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub driver_version: String,
-    #[serde(with = "li")]
+    #[serde(deserialize_with = "li::deserialize")]
     pub driver_date_ms: Option<i64>,
     /// VRAM da registro (qwMemorySize): affidabile oltre i 4 GB.
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub vram_bytes: Option<u64>,
     /// Valore WMI AdapterRAM: saturato a 4 GB, usato solo come ripiego.
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub adapter_ram: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub h_res: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub v_res: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub refresh_hz: Option<u64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub pnp: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub status: String,
     /// Dedotto dal nome (Intel UHD/Iris/Radeon Graphics...). `None` se incerto.
     pub is_integrated: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct RamModule {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub slot: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub bank: String,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub capacity: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub speed: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub configured: Option<u64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub manufacturer: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub part: String,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub smbios_type: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub form: Option<u64>,
 }
 
@@ -183,85 +189,89 @@ impl RamModule {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct MemoryInfo {
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     pub modules: Vec<RamModule>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub slots: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub max_kb: Option<u64>,
     /// Compilato dal core con sysinfo.
     pub total_bytes: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct PhysicalDisk {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub number: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub media: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub bus: String,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub size: Option<u64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub health: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub op: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub firmware: String,
-    #[serde(with = "lf")]
+    #[serde(deserialize_with = "lf::deserialize")]
     pub temp: Option<f64>,
-    #[serde(with = "lf")]
+    #[serde(deserialize_with = "lf::deserialize")]
     pub temp_max: Option<f64>,
-    #[serde(with = "lf")]
+    #[serde(deserialize_with = "lf::deserialize")]
     pub wear: Option<f64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub poh: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub read_err: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub write_err: Option<u64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub reliability_error: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct DriveLetterMap {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub letter: String,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub disk: Option<u64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct PredictFailure {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub instance: String,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub predict: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct DisksSection {
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     pub physical: Vec<PhysicalDisk>,
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     pub letters: Vec<DriveLetterMap>,
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     pub predict: Vec<PredictFailure>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub predict_error: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Volume {
     pub mount: String,
     pub label: String,
@@ -287,62 +297,66 @@ impl Volume {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct BoardInfo {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub manufacturer: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub product: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub version: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub bios_vendor: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub bios_version: String,
-    #[serde(with = "li")]
+    #[serde(deserialize_with = "li::deserialize")]
     pub bios_date_ms: Option<i64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub bios_name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub smbios: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct NetAdapter {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub desc: String,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub speed_bps: Option<u64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub media: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub status: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct DefenderStatus {
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub enabled: Option<bool>,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub realtime: Option<bool>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub sig_age_days: Option<u64>,
-    #[serde(with = "li")]
+    #[serde(deserialize_with = "li::deserialize")]
     pub sig_updated_ms: Option<i64>,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub tamper: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct AvProduct {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub state: Option<u64>,
 }
 
@@ -373,80 +387,87 @@ impl AvProduct {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct FirewallProfile {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub enabled: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct SecurityInfo {
     pub defender: Option<DefenderStatus>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub defender_error: String,
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     pub av_products: Vec<AvProduct>,
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     pub firewall: Vec<FirewallProfile>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub uac: Option<u64>,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub secure_boot: Option<bool>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub secure_boot_error: String,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub reboot_pending: Option<bool>,
-    #[serde(with = "li")]
+    #[serde(deserialize_with = "li::deserialize")]
     pub last_update_ms: Option<i64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct PowerPlan {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub guid: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct PowerInfo {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub active_guid: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub active_name: String,
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     pub plans: Vec<PowerPlan>,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub has_battery: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct GamingSettings {
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub game_mode_auto: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub game_mode_allow: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub dvr_enabled: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub app_capture: Option<u64>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub hags: Option<u64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct CollectionNote {
     pub section: String,
     pub message: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Inventory {
     pub collected_ms: i64,
     pub is_windows: bool,
@@ -471,6 +492,7 @@ pub struct Inventory {
 // ───────────────────────────── Monitoraggio live ─────────────────────────────
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct GpuLive {
     pub name: String,
     pub vendor: String,
@@ -490,6 +512,7 @@ pub struct GpuLive {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LiveSample {
     pub ts_ms: i64,
     pub cpu_pct: f64,
@@ -529,6 +552,7 @@ impl LiveSample {
 
 /// Gruppo di processi con lo stesso nome (come «App» in Gestione attività).
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ProcInfo {
     pub name: String,
     pub count: u32,
@@ -546,6 +570,7 @@ pub struct ProcInfo {
 // ───────────────────────────── Dispositivi ─────────────────────────────
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Device {
     pub id: String,
     pub name: String,

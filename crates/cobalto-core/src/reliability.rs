@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 
 /// Che tipo di evento è, in base alla fonte che lo ha scritto. Le fonti non note finiscono in `Altro`.
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ReliabilityKind"))]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
     /// Un programma si è chiuso da solo o si è bloccato.
@@ -34,6 +35,7 @@ pub fn classify(source: &str, id: u32) -> Kind {
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ReliabilityDay"))]
 pub struct Day {
     /// Giorno locale, «AAAA-MM-GG».
     pub date: String,
@@ -46,6 +48,7 @@ pub struct Day {
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ReliabilityEvent"))]
 pub struct Event {
     pub ts: i64,
     pub date: String,
@@ -56,6 +59,7 @@ pub struct Event {
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "ReliabilityReport"))]
 pub struct Report {
     pub available: bool,
     /// Perché non ci sono dati (solo se `available` è falso).
@@ -144,7 +148,7 @@ pub fn parse(v: &Value, now_ms: i64) -> Report {
         }
         events.push(Event { ts, date: day, kind, source, product: text(&e["product"]), summary: text(&e["msg"]) });
     }
-    events.sort_by(|a, b| b.ts.cmp(&a.ts));
+    events.sort_by_key(|e| std::cmp::Reverse(e.ts));
     events.truncate(80);
     let days: Vec<Day> = by.into_values().collect();
 

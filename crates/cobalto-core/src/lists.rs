@@ -8,31 +8,32 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct StartupEntry {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub id: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub command: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub exe: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub scope: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub location: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub approved_path: String,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub enabled: Option<bool>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub publisher: String,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub exists: Option<bool>,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub size: Option<u64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub kind: String,
     // arricchimento
     pub class: String,
@@ -46,7 +47,7 @@ pub struct StartupEntry {
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct RawStartup {
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     items: Vec<StartupEntry>,
 }
 
@@ -107,23 +108,24 @@ pub fn list_startup(r: &dyn Runner) -> anyhow::Result<Vec<StartupEntry>> {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct ServiceInfo {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub display: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub state: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub start_mode: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub path: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub account: String,
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub pid: Option<u64>,
-    #[serde(with = "lb")]
+    #[serde(deserialize_with = "lb::deserialize")]
     pub delayed: Option<bool>,
     // arricchimento
     pub vendor_class: String,
@@ -135,7 +137,7 @@ pub struct ServiceInfo {
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct RawServices {
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     services: Vec<ServiceInfo>,
 }
 
@@ -147,7 +149,8 @@ pub fn enrich_service(mut s: ServiceInfo) -> ServiceInfo {
     let c = processes::classify(&exe_name(&exe), Some(&exe));
     s.third_party = !in_windows && !exe.is_empty();
     s.vendor_class = c.id.to_string();
-    let hw_vendor = ["nvidia", "intel", "amd", "advanced micro", "realtek", "qualcomm", "broadcom", "logitech", "razer", "corsair"].iter().any(|v| low.contains(v) || s.display.to_lowercase().contains(v));
+    let hw_vendor =
+        ["nvidia", "intel", "amd", "advanced micro", "realtek", "qualcomm", "broadcom", "logitech", "razer", "corsair"].iter().any(|v| low.contains(v) || s.display.to_lowercase().contains(v));
     if s.third_party && s.start_mode.eq_ignore_ascii_case("auto") && !matches!(c.id, "system" | "security" | "driver") && !hw_vendor {
         s.candidate = true;
         s.reason = "Servizio di un programma di terze parti avviato automaticamente. Impostarlo su «Manuale» lo fa partire solo quando serve; il programma potrebbe però non aggiornarsi o non sincronizzarsi in background.".into();
@@ -164,26 +167,27 @@ pub fn list_services(r: &dyn Runner) -> anyhow::Result<Vec<ServiceInfo>> {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "AppEntry"))]
 #[serde(default)]
 pub struct AppInfo {
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub name: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub version: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub publisher: String,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub install_date: String,
-    #[serde(with = "lf")]
+    #[serde(deserialize_with = "lf::deserialize")]
     pub size_kb: Option<f64>,
-    #[serde(with = "ls")]
+    #[serde(deserialize_with = "ls::deserialize")]
     pub location: String,
 }
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct RawApps {
-    #[serde(with = "lv")]
+    #[serde(deserialize_with = "lv::deserialize")]
     apps: Vec<AppInfo>,
 }
 
@@ -208,7 +212,16 @@ mod tests {
 
     #[test]
     fn startup_candidates_never_include_protected_items() {
-        let mk = |name: &str, exe: &str| StartupEntry { name: name.into(), exe: exe.into(), command: exe.into(), enabled: Some(true), exists: Some(true), kind: "registry".into(), scope: "user".into(), ..Default::default() };
+        let mk = |name: &str, exe: &str| StartupEntry {
+            name: name.into(),
+            exe: exe.into(),
+            command: exe.into(),
+            enabled: Some(true),
+            exists: Some(true),
+            kind: "registry".into(),
+            scope: "user".into(),
+            ..Default::default()
+        };
         assert!(enrich_startup(mk("Discord", r"C:\Users\x\AppData\Local\Discord\Discord.exe")).candidate);
         assert!(enrich_startup(mk("Steam", r"C:\Steam\steam.exe")).candidate);
         assert!(!enrich_startup(mk("SecurityHealth", r"C:\Windows\System32\SecurityHealthSystray.exe")).candidate);

@@ -4,24 +4,27 @@
 //! supportata» solo se i dati disponibili la escludono; in tutti gli altri casi è
 //! «sconosciuta» e si spiega che cosa manca. Nessuna causa viene attribuita senza prove.
 
-use crate::model::Inventory;
 use crate::lol::LolReport;
+use crate::model::Inventory;
 use crate::session::SessionSummary;
 use crate::stability::{count, StabilityReport};
 use crate::thermal::{self, TempState};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Hypothesis {
     pub id: String,
     pub label: String,
     /// "supported" | "not_supported" | "unknown"
+    #[cfg_attr(test, ts(type = "\"supported\" | \"not_supported\" | \"unknown\""))]
     pub status: String,
     pub evidence: Vec<String>,
     pub what_to_do: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Diagnosis {
     pub hypotheses: Vec<Hypothesis>,
     pub verdict: String,
@@ -95,7 +98,11 @@ pub fn diagnose(i: &DiagInput) -> Diagnosis {
         "unknown".into()
     };
     if hot {
-        t.what_to_do = vec!["Pulisci polvere da dissipatori e ventole e controlla il flusso d'aria del case.".into(), "Verifica che le ventole girino e che la curva non sia troppo bassa.".into(), "Se il PC ha qualche anno, la pasta termica potrebbe essere da sostituire.".into()];
+        t.what_to_do = vec![
+            "Pulisci polvere da dissipatori e ventole e controlla il flusso d'aria del case.".into(),
+            "Verifica che le ventole girino e che la curva non sia troppo bassa.".into(),
+            "Se il PC ha qualche anno, la pasta termica potrebbe essere da sostituire.".into(),
+        ];
     }
     out.push(t);
 
@@ -108,7 +115,10 @@ pub fn diagnose(i: &DiagInput) -> Diagnosis {
             if s.cpu_core_max_avg >= 90.0 && g < 85.0 {
                 c.status = "supported".into();
                 c.evidence.push("Un core è quasi saturo mentre la GPU ha margine: il gioco è limitato dal thread principale della CPU.".into());
-                c.what_to_do = vec!["Chiudi i programmi in background che usano CPU.".into(), "Abbassare la qualità grafica non aiuta se il limite è la CPU: conta di più la complessità della scena (effetti, numero di unità).".into()];
+                c.what_to_do = vec![
+                    "Chiudi i programmi in background che usano CPU.".into(),
+                    "Abbassare la qualità grafica non aiuta se il limite è la CPU: conta di più la complessità della scena (effetti, numero di unità).".into(),
+                ];
             } else if s.cpu_core_max_avg < 80.0 && s.cpu_avg < 70.0 {
                 c.status = "not_supported".into();
             }
@@ -206,7 +216,8 @@ pub fn diagnose(i: &DiagInput) -> Diagnosis {
         }
     }
     if i.game_on_hdd == Some(true) {
-        st.evidence.push("Il gioco è installato su un disco meccanico (HDD): i caricamenti e alcuni scatti possono dipendere da questo, ma gli FPS di solito no. Non è una prova sufficiente da sola.".into());
+        st.evidence
+            .push("Il gioco è installato su un disco meccanico (HDD): i caricamenti e alcuni scatti possono dipendere da questo, ma gli FPS di solito no. Non è una prova sufficiente da sola.".into());
         if st.status == "not_supported" {
             st.status = "unknown".into();
         }
@@ -273,7 +284,10 @@ pub fn diagnose(i: &DiagInput) -> Diagnosis {
         }
         if rc.status == "unknown" {
             rc.status = "not_supported".into();
-            rc.evidence.push(format!("Nessuna anomalia nel controllo parziale ({} file) né nei {} file di log recenti. Il controllo non è completo come la verifica del Riot Client.", l.integrity.checked, l.log_files_scanned));
+            rc.evidence.push(format!(
+                "Nessuna anomalia nel controllo parziale ({} file) né nei {} file di log recenti. Il controllo non è completo come la verifica del Riot Client.",
+                l.integrity.checked, l.log_files_scanned
+            ));
         } else {
             rc.what_to_do = vec!["Segui la «Riparazione guidata»: prima la riparazione dal Riot Client, la reinstallazione solo come ultima risorsa.".into()];
         }
@@ -307,7 +321,22 @@ mod tests {
     use crate::session::Drop;
 
     fn base_summary() -> SessionSummary {
-        SessionSummary { duration_s: 600, fps_available: true, frames: 100_000, avg_fps: Some(140.0), cpu_avg: 35.0, cpu_max: 60.0, cpu_core_max_avg: 60.0, gpu_util_avg: Some(55.0), gpu_util_max: Some(70.0), ram_pct_avg: 50.0, ram_pct_max: 55.0, cpu_temp_max: Some(70.0), gpu_temp_max: Some(65.0), ..Default::default() }
+        SessionSummary {
+            duration_s: 600,
+            fps_available: true,
+            frames: 100_000,
+            avg_fps: Some(140.0),
+            cpu_avg: 35.0,
+            cpu_max: 60.0,
+            cpu_core_max_avg: 60.0,
+            gpu_util_avg: Some(55.0),
+            gpu_util_max: Some(70.0),
+            ram_pct_avg: 50.0,
+            ram_pct_max: 55.0,
+            cpu_temp_max: Some(70.0),
+            gpu_temp_max: Some(65.0),
+            ..Default::default()
+        }
     }
     fn inv() -> Inventory {
         let mut i = Inventory { is_windows: true, ..Default::default() };
@@ -379,7 +408,10 @@ mod tests {
 
     #[test]
     fn background_apps_are_blamed_only_when_cpu_is_actually_busy() {
-        let bg = vec![BgProc { name: "Discord.exe".into(), label: "Comunicazione".into(), cpu_pct: 5.0, mem_mb: 600.0 }, BgProc { name: "OneDrive.exe".into(), label: "Sincronizzazione".into(), cpu_pct: 4.0, mem_mb: 100.0 }];
+        let bg = vec![
+            BgProc { name: "Discord.exe".into(), label: "Comunicazione".into(), cpu_pct: 5.0, mem_mb: 600.0 },
+            BgProc { name: "OneDrive.exe".into(), label: "Sincronizzazione".into(), cpu_pct: 4.0, mem_mb: 100.0 },
+        ];
         let idle = run(&base_summary(), &inv(), &bg);
         assert_eq!(get(&idle, "background").status, "not_supported");
         let mut s = base_summary();

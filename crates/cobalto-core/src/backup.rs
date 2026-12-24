@@ -11,12 +11,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct BackupRecord {
     pub id: String,
     pub device_id: String,
     pub ts: i64,
     pub action_id: String,
     pub title: String,
+    #[cfg_attr(test, ts(type = "unknown"))]
     pub payload: Value,
     pub restored_ms: Option<i64>,
 }
@@ -38,10 +40,7 @@ impl BackupStore {
         let ts = now_ms();
         let text = serde_json::to_string(payload)?;
         self.db.with(|c| {
-            c.execute(
-                "INSERT INTO backups(id,device_id,ts,action_id,title,payload) VALUES(?1,?2,?3,?4,?5,?6)",
-                params![id, device_id, ts, action_id, title, text],
-            )?;
+            c.execute("INSERT INTO backups(id,device_id,ts,action_id,title,payload) VALUES(?1,?2,?3,?4,?5,?6)", params![id, device_id, ts, action_id, title, text])?;
             Ok(())
         })?;
         // Copia leggibile: utile se il database venisse perso. Non è obbligatoria.

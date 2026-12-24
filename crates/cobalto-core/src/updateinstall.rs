@@ -29,16 +29,20 @@ pub fn valid_id(id: &str) -> bool {
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "InstallItem"))]
 pub struct Item {
     pub id: String,
     pub title: String,
     /// "ok" | "partial" | "failed" | "aborted" | "unknown"
+    #[cfg_attr(test, ts(type = "\"ok\" | \"partial\" | \"failed\" | \"aborted\" | \"unknown\""))]
     pub state: String,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "InstallResult"))]
 pub struct Outcome {
     /// "ok" | "problem" | "need_admin" | "error"
+    #[cfg_attr(test, ts(type = "\"ok\" | \"problem\" | \"need_admin\" | \"error\""))]
     pub state: String,
     pub headline: String,
     pub advice: Option<String>,
@@ -68,7 +72,11 @@ pub fn interpret(v: &Value) -> Outcome {
         return o;
     }
     for it in v["items"].as_array().cloned().unwrap_or_default() {
-        o.items.push(Item { id: it["id"].as_str().unwrap_or("").to_string(), title: it["title"].as_str().unwrap_or("").to_string(), state: item_state(it["result_code"].as_i64().unwrap_or(-1)).into() });
+        o.items.push(Item {
+            id: it["id"].as_str().unwrap_or("").to_string(),
+            title: it["title"].as_str().unwrap_or("").to_string(),
+            state: item_state(it["result_code"].as_i64().unwrap_or(-1)).into(),
+        });
     }
     let missing = v["missing"].as_array().map(|m| m.len()).unwrap_or(0);
     let blocked = v["blocked"].as_array().map(|m| m.len()).unwrap_or(0);
@@ -81,7 +89,14 @@ pub fn interpret(v: &Value) -> Outcome {
     let n = o.items.len();
     if n == 0 {
         o.headline = "Nessun aggiornamento è stato installato.".into();
-        o.advice = Some(if missing > 0 { "Quelli scelti non risultano più disponibili (forse già installati): cerca di nuovo." } else { "Windows non ha restituito alcun risultato: cerca di nuovo gli aggiornamenti." }.into());
+        o.advice = Some(
+            if missing > 0 {
+                "Quelli scelti non risultano più disponibili (forse già installati): cerca di nuovo."
+            } else {
+                "Windows non ha restituito alcun risultato: cerca di nuovo gli aggiornamenti."
+            }
+            .into(),
+        );
         return o;
     }
     let ok = o.items.iter().filter(|i| i.state == "ok").count();

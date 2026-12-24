@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Badge, Btn, Card, ErrorBox, Loading, PageHeader } from "../components/ui";
+import { Badge, Btn, Card, ErrorBox, Loading } from "../components/ui";
 import { call } from "../lib/api";
 import { date } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { MaintItem, OverviewItem, UpdatesOverview } from "../lib/types";
+import { PageVoice } from "../components/PageVoice";
+import { updatesVoice } from "../lib/pageVoice";
 
 const STATUS: Record<OverviewItem["status"], { kind: "ok" | "warn" | "info" | "na"; label: string }> = {
   ok: { kind: "ok", label: "A posto" },
@@ -59,15 +61,8 @@ export default function Updates() {
 
   return (
     <div className="page">
-      <PageHeader
-        title="Aggiornamenti"
-        subtitle="BIOS, driver e Windows. Qui Cobalto legge e indica: non scarica nulla."
-        actions={
-          <Btn onClick={() => run("scan", async () => { await call("drivers_scan", {}); await q.reload(); }, "Driver riletti.")} busy={busy === "scan"} disabled={!info?.is_windows}>
-            Controlla ora
-          </Btn>
-        }
-      />
+      <PageVoice title="Aggiornamenti" color="var(--t-blue)" voice={updatesVoice(d.items)}
+        extra={<button className="pill-btn" onClick={() => void run("scan", async () => { await call("drivers_scan", {}); await q.reload(); }, "Driver riletti.")} disabled={busy === "scan" || !info?.is_windows}>{busy === "scan" && <span className="spinner" aria-hidden />}Controlla ora</button>} />
 
       <Card>
         <div className="upd-list">

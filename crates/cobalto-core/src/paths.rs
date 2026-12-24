@@ -39,11 +39,7 @@ impl Paths {
                 None => (default_data_dir(), false),
             },
         };
-        let reports_dir = if portable {
-            data_dir.join("report")
-        } else {
-            documents_dir().map(|d| d.join("Cobalto").join("Report")).unwrap_or_else(|| data_dir.join("report"))
-        };
+        let reports_dir = if portable { data_dir.join("report") } else { documents_dir().map(|d| d.join("Cobalto").join("Report")).unwrap_or_else(|| data_dir.join("report")) };
         let p = Paths {
             db_file: data_dir.join("cobalto.sqlite3"),
             log_file: data_dir.join("operazioni.log"),
@@ -137,6 +133,22 @@ pub fn documents_dir() -> Option<PathBuf> {
     }
 }
 
+/// `System32`, letta da Windows e non dalle variabili d'ambiente.
+pub fn system32() -> PathBuf {
+    crate::winsys::system32().unwrap_or_else(|| windir().join("System32"))
+}
+
+/// Percorso completo di un programma di Windows. Con il solo nome Windows cercherebbe prima nella cartella di Cobalto,
+/// dove chiunque potrebbe aver messo un file con lo stesso nome.
+pub fn system_exe(name: &str) -> PathBuf {
+    let root = windir().join(name);
+    if name.eq_ignore_ascii_case("explorer.exe") {
+        root
+    } else {
+        system32().join(name)
+    }
+}
+
 /// Cartella temporanea dell'utente (`%TEMP%`).
 pub fn user_temp() -> PathBuf {
     std::env::temp_dir()
@@ -164,11 +176,11 @@ pub fn roaming_app_data() -> Option<PathBuf> {
 }
 
 pub fn program_data() -> Option<PathBuf> {
-    env_path("PROGRAMDATA")
+    crate::winsys::program_data().or_else(|| env_path("PROGRAMDATA"))
 }
 
 pub fn windir() -> PathBuf {
-    env_path("SystemRoot").or_else(|| env_path("WINDIR")).unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
+    crate::winsys::windir().or_else(|| env_path("SystemRoot")).or_else(|| env_path("WINDIR")).unwrap_or_else(|| PathBuf::from(r"C:\Windows"))
 }
 
 #[cfg(test)]
@@ -191,7 +203,7 @@ mod tests {
         let pf = d.path().join("Program Files");
         let app = pf.join("Cobalto");
         std::fs::create_dir_all(&app).unwrap();
-        assert!(portable_data_dir(&app.join("Cobalto.exe"), &[pf.clone()]).is_none());
+        assert!(portable_data_dir(&app.join("Cobalto.exe"), std::slice::from_ref(&pf)).is_none());
         assert!(!app.join(DATA_FOLDER).exists());
         // una cartella con nome simile NON è una cartella di sistema
         let other = d.path().join("Program Files Extra");

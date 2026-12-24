@@ -3,6 +3,14 @@
 use super::*;
 use crate::tidy;
 
+#[derive(Deserialize)]
+struct TidyTrashArgs {
+    #[serde(default)]
+    confirmed: bool,
+    #[serde(default)]
+    ids: Vec<String>,
+}
+
 impl Core {
     pub(super) fn cmd_tidy_scan(&self, a: &Value) -> Result<Value> {
         self.require_local(a)?;
@@ -37,11 +45,12 @@ impl Core {
     }
 
     pub(super) fn cmd_tidy_trash(&self, a: &Value) -> Result<Value> {
+        let p: TidyTrashArgs = args(a)?;
         self.require_local(a)?;
-        if !flag(a, "confirmed") {
+        if !p.confirmed {
             bail!("Serve la conferma esplicita.");
         }
-        let ids = Self::ids_arg(a, "ids", 300)?;
+        let ids = Self::ids_arg(&p.ids, 300)?;
         let plan = {
             let st = self.st();
             let reg = st.tidy.as_ref().ok_or_else(|| anyhow!("Prima fai la ricerca."))?;

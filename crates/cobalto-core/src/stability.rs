@@ -6,16 +6,18 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct EventCount {
-    #[serde(with = "lu")]
+    #[serde(deserialize_with = "lu::deserialize")]
     pub count: Option<u64>,
-    #[serde(with = "li")]
+    #[serde(deserialize_with = "li::deserialize")]
     pub last_ms: Option<i64>,
     pub sample: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct StabilityReport {
     pub scanned_ms: i64,
     pub days: u64,
@@ -62,10 +64,8 @@ mod tests {
 
     #[test]
     fn parses_counts_and_keeps_unreadable_as_none() {
-        let v: Value = serde_json::from_str(
-            r#"{"days":30,"whea":{"count":2,"last_ms":1700000000000,"sample":"Errore hardware corretto"},"disk":{"count":0},"errors":{"bugcheck":"Accesso negato"}}"#,
-        )
-        .unwrap();
+        let v: Value =
+            serde_json::from_str(r#"{"days":30,"whea":{"count":2,"last_ms":1700000000000,"sample":"Errore hardware corretto"},"disk":{"count":0},"errors":{"bugcheck":"Accesso negato"}}"#).unwrap();
         let r = StabilityReport::from_json(&v, 5);
         assert_eq!(count(&r.whea), Some(2));
         assert_eq!(count(&r.disk), Some(0));

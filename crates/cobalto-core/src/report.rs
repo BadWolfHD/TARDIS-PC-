@@ -70,14 +70,24 @@ pub fn build_html(d: &ReportData) -> String {
     h.push_str("<!doctype html><html lang=\"it\"><head><meta charset=\"utf-8\"><title>Rapporto di salute del PC</title><style>");
     h.push_str(STYLE);
     h.push_str("</style></head><body><main>");
-    h.push_str(&format!("<header><div class=\"brand\">Cobalto</div><h1>Rapporto di salute del PC</h1><p class=\"meta\">{} · generato il {} · Cobalto {}</p></header>", esc(&d.device.name), fmt_ts(d.generated_ms, tz), esc(d.app_version)));
+    h.push_str(&format!(
+        "<header><div class=\"brand\">Cobalto</div><h1>Rapporto di salute del PC</h1><p class=\"meta\">{} · generato il {} · Cobalto {}</p></header>",
+        esc(&d.device.name),
+        fmt_ts(d.generated_ms, tz),
+        esc(d.app_version)
+    ));
 
     // Riepilogo
     h.push_str("<section><h2>In sintesi</h2>");
     match d.health {
         Some(r) => {
             let total = r.total.map(|t| t.to_string()).unwrap_or_else(|| "—".into());
-            h.push_str(&format!("<div class=\"score\"><div class=\"num\">{}</div><div><strong>{}</strong><br><span class=\"dim\">su 100 · dati disponibili per il {}% dei criteri</span></div></div>", esc(&total), esc(&r.label), r.coverage_pct));
+            h.push_str(&format!(
+                "<div class=\"score\"><div class=\"num\">{}</div><div><strong>{}</strong><br><span class=\"dim\">su 100 · dati disponibili per il {}% dei criteri</span></div></div>",
+                esc(&total),
+                esc(&r.label),
+                r.coverage_pct
+            ));
             if r.factors.is_empty() {
                 h.push_str("<p>Nessun fattore ha abbassato il punteggio.</p>");
             } else {
@@ -140,7 +150,14 @@ pub fn build_html(d: &ReportData) -> String {
         }
         row("Scheda madre", format!("{} {}", i.board.manufacturer, i.board.product));
         row("BIOS", format!("{} {}", i.board.bios_vendor, i.board.bios_version));
-        row("Alimentatore", if d.device.psu_model.is_empty() && d.device.psu_watts.is_none() { "Non rilevabile via software (non inserito)".into() } else { format!("{} {}", d.device.psu_model, d.device.psu_watts.map(|w| format!("{w} W")).unwrap_or_default()) });
+        row(
+            "Alimentatore",
+            if d.device.psu_model.is_empty() && d.device.psu_watts.is_none() {
+                "Non rilevabile via software (non inserito)".into()
+            } else {
+                format!("{} {}", d.device.psu_model, d.device.psu_watts.map(|w| format!("{w} W")).unwrap_or_default())
+            },
+        );
         h.push_str("</tbody></table>");
         if !i.volumes.is_empty() {
             h.push_str("<h3>Spazio sui dischi</h3><table><thead><tr><th>Unità</th><th>Totale</th><th>Libero</th></tr></thead><tbody>");
@@ -162,7 +179,13 @@ pub fn build_html(d: &ReportData) -> String {
     // Stabilità
     if let Some(s) = d.stability {
         h.push_str(&format!("<section><h2>Stabilità (ultimi {} giorni)</h2><ul>", s.days));
-        for (label, e) in [("Errori hardware segnalati da Windows", &s.whea), ("Schermate blu", &s.bugcheck), ("Riavvii imprevisti", &s.kernel_power), ("Reset del driver video", &s.display_tdr), ("Errori disco", &s.disk)] {
+        for (label, e) in [
+            ("Errori hardware segnalati da Windows", &s.whea),
+            ("Schermate blu", &s.bugcheck),
+            ("Riavvii imprevisti", &s.kernel_power),
+            ("Reset del driver video", &s.display_tdr),
+            ("Errori disco", &s.disk),
+        ] {
             match e.as_ref().and_then(|x| x.count) {
                 Some(n) => h.push_str(&format!("<li>{}: <strong>{n}</strong></li>", esc(label))),
                 None => h.push_str(&format!("<li>{}: <span class=\"dim\">non leggibile</span></li>", esc(label))),
@@ -200,7 +223,12 @@ pub fn build_html(d: &ReportData) -> String {
     if !d.optimizations.is_empty() {
         h.push_str("<section><h2>Modifiche effettuate da Cobalto</h2><table><thead><tr><th>Quando</th><th>Che cosa</th><th>Esito</th></tr></thead><tbody>");
         for o in d.optimizations.iter().take(30) {
-            h.push_str(&format!("<tr><td>{}</td><td>{}</td><td>{}</td></tr>", fmt_ts(o["ts"].as_i64().unwrap_or(0), tz), esc(o["title"].as_str().unwrap_or("")), esc(o["status"].as_str().unwrap_or(""))));
+            h.push_str(&format!(
+                "<tr><td>{}</td><td>{}</td><td>{}</td></tr>",
+                fmt_ts(o["ts"].as_i64().unwrap_or(0), tz),
+                esc(o["title"].as_str().unwrap_or("")),
+                esc(o["status"].as_str().unwrap_or(""))
+            ));
         }
         h.push_str("</tbody></table></section>");
     }
@@ -231,7 +259,18 @@ mod tests {
         let inv = Inventory { is_windows: true, ..Default::default() };
         let stats = LiveStats::default();
         let hr = compute(&HealthInputs { inv: &inv, stats: &stats, latest: None, stability: None, drivers: None, updates: None, disk_temps: &[], now_ms: 1_000_000_000_000 }, &HealthConfig::default());
-        let html = build_html(&ReportData { device: &dev, generated_ms: 1_000_000_000_000, tz_offset_min: 0, inventory: Some(&inv), health: Some(&hr), stability: None, drivers: None, updates: None, optimizations: &[], app_version: "0.1.0" });
+        let html = build_html(&ReportData {
+            device: &dev,
+            generated_ms: 1_000_000_000_000,
+            tz_offset_min: 0,
+            inventory: Some(&inv),
+            health: Some(&hr),
+            stability: None,
+            drivers: None,
+            updates: None,
+            optimizations: &[],
+            app_version: "0.1.0",
+        });
         assert!(!html.contains("<script>alert"), "il nome del PC non deve poter iniettare HTML");
         assert!(html.contains("&lt;script&gt;"));
         assert!(html.contains("n/d"));

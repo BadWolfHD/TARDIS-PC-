@@ -27,9 +27,11 @@ struct Payload {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct AnalysisRow {
     pub ts: i64,
     pub health_total: Option<u32>,
+    #[cfg_attr(test, ts(type = "unknown"))]
     pub report: Value,
 }
 
@@ -167,7 +169,11 @@ impl Devices {
             let mut st = c.prepare("SELECT ts,health_total,report_json FROM analyses WHERE device_id=?1 ORDER BY ts DESC LIMIT ?2")?;
             let rows = st.query_map(params![id, limit.clamp(1, 500) as i64], |r| {
                 let j: String = r.get(2)?;
-                Ok(AnalysisRow { ts: r.get(0)?, health_total: r.get::<_, Option<i64>>(1)?.map(|v| v as u32), report: if with_report { serde_json::from_str(&j).unwrap_or(Value::Null) } else { Value::Null } })
+                Ok(AnalysisRow {
+                    ts: r.get(0)?,
+                    health_total: r.get::<_, Option<i64>>(1)?.map(|v| v as u32),
+                    report: if with_report { serde_json::from_str(&j).unwrap_or(Value::Null) } else { Value::Null },
+                })
             })?;
             Ok(rows.filter_map(|r| r.ok()).collect())
         })
@@ -224,7 +230,8 @@ impl Devices {
         }
         for a in &p.analyses {
             let j = serde_json::to_string(&a.report)?;
-            self.db.with(|c| Ok(c.execute("INSERT INTO analyses(device_id,ts,health_total,report_json) VALUES(?1,?2,?3,?4)", params![d.id, a.ts, a.health_total.map(|v| v as i64), j]).map(|_| ())?))?;
+            self.db
+                .with(|c| Ok(c.execute("INSERT INTO analyses(device_id,ts,health_total,report_json) VALUES(?1,?2,?3,?4)", params![d.id, a.ts, a.health_total.map(|v| v as i64), j]).map(|_| ())?))?;
         }
         self.get(&d.id)?.ok_or_else(|| anyhow!("importazione non riuscita"))
     }

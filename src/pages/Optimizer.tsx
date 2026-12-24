@@ -2,11 +2,14 @@ import { useState } from "react";
 import { ActionCard } from "../components/ActionCard";
 import { RestorePointBar } from "../components/RestorePoint";
 import { TuningCard } from "../components/TuningCard";
-import { Badge, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Na, Notice, PageHeader, Tabs } from "../components/ui";
+import { PageVoice } from "../components/PageVoice";
+import { Badge, Btn, Card, Empty, ErrorBox, Hint, Loading, Modal, Na, Notice, Tabs } from "../components/ui";
 import { call } from "../lib/api";
 import { bytes, dateTime } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { ActionInfo, AppEntry, BackupRecord, OptHistoryRow, ScanOutput, ServiceInfo, StartupEntry, StartupSigs } from "../lib/types";
+import { optimizerVoice } from "../lib/pageVoice";
+import { motionOn } from "../lib/motion";
 
 type Tab = "actions" | "startup" | "services" | "apps" | "history";
 
@@ -15,19 +18,34 @@ export default function Optimizer() {
   const [tab, setTab] = useState<Tab>("actions");
   const scan = useCall<ScanOutput>("optimizer_scan", {});
   const acts = scan.data?.actions ?? [];
+  const voice = optimizerVoice({ windows: !!info?.is_windows, loaded: !!scan.data && !scan.loading, applicable: acts.filter((a) => a.state === "applicable").length });
+  // «Mostrami il primo»: porta alla prima scheda applicabile e la fa brillare un attimo.
+  const showFirst = () => {
+    setTab("actions");
+    window.setTimeout(() => {
+      const el = document.querySelector<HTMLElement>("[data-applicable]");
+      if (!el) return;
+      el.scrollIntoView({ behavior: motionOn() ? "smooth" : "auto", block: "center" });
+      el.classList.remove("flash");
+      void el.offsetWidth;
+      el.classList.add("flash");
+      el.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    }, 60);
+  };
   return (
     <div className="page">
-      <PageHeader title="Ottimizzazione" subtitle="Ogni intervento si può annullare e parte solo con la tua conferma." actions={<Btn onClick={scan.reload} busy={scan.loading}>Ricontrolla</Btn>} />
+      <PageVoice title="Ottimizzazione" voice={voice} color="var(--t-cyan)"
+        extra={<button className="pill-btn" onClick={scan.reload} disabled={scan.loading}>Ricontrolla</button>}
+        action={voice.primary === "first" ? { label: "Mostrami il primo", onClick: showFirst } : undefined} />
       <Notice kind="info" fold title="Cosa non fa questa sezione">Non promette guadagni di FPS, non disattiva servizi di Windows in blocco, non modifica il registro senza motivo, non cancella file personali, non chiude processi di sistema o di sicurezza. <Hint id="tiers" /></Notice>
-      {info && !info.is_windows && <Notice kind="warn" title="Interventi non disponibili">Le ottimizzazioni agiscono solo su Windows.</Notice>}
       <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "actions", label: "Interventi" }, { id: "startup", label: "Avvio automatico" }, { id: "services", label: "Servizi" }, { id: "apps", label: "Programmi installati" }, { id: "history", label: "Cronologia e ripristino" }]} />
-      {tab === "actions" && <Card><RestorePointBar /></Card>}
+      {tab === "actions" && info?.is_windows && <Card><RestorePointBar /></Card>}
       {tab === "actions" && (
         scan.error && !scan.data ? <ErrorBox error={scan.error} onRetry={scan.reload} /> : !scan.data ? <Loading label="Analisi in corso: ogni voce viene riverificata sul PC…" /> : (
           <>
             {scan.data.notes.map((n, i) => <Notice key={i} kind="info">{n}</Notice>)}
             {acts.length === 0 ? <Empty title="Nessun intervento proposto">Il PC non ha nulla da ottimizzare tra le cose che l'app sa fare in sicurezza.</Empty> : (
-              <div style={{ display: "grid", gap: 12 }}>{acts.map((a) => <ActionCard key={`${a.id}:${a.target ?? ""}`} a={a} onDone={scan.reload} />)}</div>
+              <div style={{ display: "grid", gap: 12 }}>{acts.map((a) => <div key={`${a.id}:${a.target ?? ""}`} className="act-wrap" data-applicable={a.state === "applicable" || undefined}><ActionCard a={a} onDone={scan.reload} /></div>)}</div>
             )}
           </>
         )
@@ -56,7 +74,7 @@ function Startup({ actions, onDone }: { actions: ActionInfo[]; onDone: () => voi
   const sigOf = (exe: string) => sigs.data?.items.find((x) => x.path.toLowerCase() === exe.toLowerCase());
   const checked = sigs.data?.checked_ms != null;
   return (
-    <Card title="Programmi che partono con Windows" hint="startup" subtitle="Disattivare una voce NON la elimina: puoi riattivarla dalla Cronologia. Le voci di sistema, sicurezza e driver non sono mai proponibili."
+    <Card title="Programmi che partono con Windows" hint="startup" subtitle="Disattivare non elimina: si riattiva dalla Cronologia."
       actions={<Btn small busy={busy === "sig"} onClick={() => setAskSig(true)} title="Controlla se i programmi all'avvio hanno una firma digitale">{checked ? "Ricontrolla le firme" : "Controlla le firme"}</Btn>} flush>
       {checked && <div style={{ padding: "0 16px 8px" }}><p className="faint sm">Firme controllate il {dateTime(sigs.data!.checked_ms)}. «Non firmato» non vuol dire pericoloso: molti programmi piccoli e legittimi non sono firmati. Vuol solo dire che Windows non può dirti chi li ha fatti.</p></div>}
       <div className="scroll-x"><table className="t"><thead><tr><th>Programma</th><th>Tipo</th><th>Stato</th><th>Editore</th><th /></tr></thead>
@@ -72,7 +90,7 @@ function Startup({ actions, onDone }: { actions: ActionInfo[]; onDone: () => voi
             </tr>
           );
         })}</tbody></table></div>
-      {sel && <Modal title="Disattivare la voce di avvio" wide onClose={() => setSel(null)}><ActionCard a={sel} onDone={() => { setSel(null); onDone(); list.reload(); }} /></Modal>}
+      {sel && <Modal title="Disattivare la voce di avvio" wide onClose={() => setSel(null)}><ActionCard a={sel} onDone={() => { setSel(null); onDone(); void list.reload(); }} /></Modal>}
       {askSig && (
         <Modal title="Controllare le firme dei programmi?" onClose={() => setAskSig(false)} footer={<>
           <Btn onClick={() => setAskSig(false)}>Annulla</Btn>
@@ -94,7 +112,7 @@ function Services({ actions, onDone }: { actions: ActionInfo[]; onDone: () => vo
   const third = list.data.filter((s) => s.third_party);
   return (
     <>
-      <Notice kind="warn" title="Prudenza con i servizi" >I servizi di Windows non vengono mai toccati. Qui compaiono solo servizi di terze parti avviati automaticamente, e l'unico intervento possibile è portarli da «automatico» a «manuale» (si ripristina dalla Cronologia). Richiede amministratore. <Hint id="services" /></Notice>
+      <Notice kind="warn" title="Prudenza con i servizi" >Mai i servizi di Windows: solo quelli di altri programmi, da «automatico» a «manuale», annullabile. <Hint id="services" /></Notice>
       <Card title={`Servizi di terze parti (${third.length})`} flush>
         <div className="scroll-x"><table className="t"><thead><tr><th>Servizio</th><th>Stato</th><th>Avvio</th><th /></tr></thead>
           <tbody>{third.map((s) => {
@@ -104,7 +122,7 @@ function Services({ actions, onDone }: { actions: ActionInfo[]; onDone: () => vo
                 <td className="num">{a ? <Btn small onClick={() => setSel(a)}>Metti in manuale…</Btn> : <span className="faint sm" title={s.reason}>{s.candidate ? "in attesa di verifica" : "non proponibile"}</span>}</td></tr>
             );
           })}</tbody></table></div>
-        {sel && <Modal title="Servizio in avvio manuale" wide onClose={() => setSel(null)}><ActionCard a={sel} onDone={() => { setSel(null); onDone(); list.reload(); }} /></Modal>}
+        {sel && <Modal title="Servizio in avvio manuale" wide onClose={() => setSel(null)}><ActionCard a={sel} onDone={() => { setSel(null); onDone(); void list.reload(); }} /></Modal>}
       </Card>
     </>
   );
@@ -116,7 +134,7 @@ function Apps() {
   if (!list.data) return <Loading />;
   const sorted = [...list.data].sort((a, b) => (b.size_kb ?? -1) - (a.size_kb ?? -1));
   return (
-    <Card title={`Programmi installati (${sorted.length})`} subtitle="Elenco in sola lettura, per i più pesanti. Per disinstallare usa «App installate» di Windows: Cobalto non rimuove programmi." flush>
+    <Card title={`Programmi installati (${sorted.length})`} subtitle="Solo elenco: si disinstalla da «App installate»." flush>
       <div className="scroll-x"><table className="t"><thead><tr><th>Nome</th><th>Editore</th><th>Versione</th><th className="num">Dimensione</th></tr></thead>
         <tbody>{sorted.slice(0, 200).map((a, i) => <tr key={i}><td>{a.name}</td><td className="sm">{a.publisher || <Na />}</td><td className="sm">{a.version || <Na />}</td><td className="num">{a.size_kb != null ? bytes(a.size_kb * 1024) : <Na />}</td></tr>)}</tbody></table></div>
     </Card>
@@ -144,7 +162,7 @@ function History() {
         )}
       </Card>
       {conf && (
-        <Modal title="Ripristinare lo stato precedente?" onClose={() => setConf(null)} footer={<><Btn onClick={() => setConf(null)}>Annulla</Btn><Btn variant="primary" busy={busy === "restore"} onClick={() => run("restore", async () => { const r = await call<{ message?: string }>("optimizer_restore", { backup_id: conf.id }); setConf(null); backups.reload(); hist.reload(); return r; }, "Stato precedente ripristinato.")}>Ripristina</Btn></>}>
+        <Modal title="Ripristinare lo stato precedente?" onClose={() => setConf(null)} footer={<><Btn onClick={() => setConf(null)}>Annulla</Btn><Btn variant="primary" busy={busy === "restore"} onClick={() => run("restore", async () => { const r = await call<{ message?: string }>("optimizer_restore", { backup_id: conf.id }); setConf(null); void backups.reload(); void hist.reload(); return r; }, "Stato precedente ripristinato.")}>Ripristina</Btn></>}>
           <p>«{conf.title}» verrà riportato com'era prima della modifica del {dateTime(conf.ts)}.</p>
           <p className="dim sm">Il ripristino rilegge lo stato attuale, lo confronta e riscrive solo ciò che l'app aveva modificato. Resta registrato nel registro operazioni.</p>
         </Modal>

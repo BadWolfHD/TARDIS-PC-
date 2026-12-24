@@ -4,6 +4,7 @@ import { learnEntry } from "../learn/content";
 import { useApp } from "../lib/store";
 import type { CheckClass, CheckStatus, Confidence, Sensor } from "../lib/types";
 import { DASH } from "../lib/format";
+import type { Tone } from "../nav";
 import { CopyReportButton } from "./DiagnosticReport";
 
 export type Kind = "ok" | "info" | "warn" | "crit" | "na" | "accent";
@@ -55,6 +56,16 @@ export function Card({ title, subtitle, actions, children, className = "", hint,
   );
 }
 
+/** Parte secondaria di una pagina, chiusa di default: tutto resta, ma non si legge per forza. */
+export function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="fold">
+      <summary>{title}</summary>
+      <div className="fold-body">{children}</div>
+    </details>
+  );
+}
+
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
     <div className="page-head">
@@ -98,11 +109,11 @@ export function Segmented<T extends string>({ options, value, onChange, label }:
   );
 }
 
-/** Tessera della Home: icona, titolo, una riga di spiegazione. */
-export function Tile({ href, icon, title, text, badge, off }: { href: string; icon: ReactNode; title: string; text: string; badge?: ReactNode; off?: boolean }) {
+/** Tessera della Home: icona nel colore della sezione, titolo, una riga di spiegazione e, se serve, lo stato. */
+export function Tile({ href, icon, title, text, badge, off, tone = "blue", compact }: { href: string; icon: ReactNode; title: string; text: string; badge?: ReactNode; off?: boolean; tone?: Tone; compact?: boolean }) {
   return (
-    <a className={`tile ${off ? "off" : ""}`} href={href} aria-disabled={off || undefined}>
-      <span className="tile-ic">{icon}</span>
+    <a className={`tile ${compact ? "compact" : ""} ${off ? "off" : ""}`} href={href} aria-disabled={off || undefined}>
+      <span className={`tile-ic tone-ic t-${tone}`}>{icon}</span>
       <span className="tile-t">
         <strong>{title}</strong>
         <span className="dim sm">{text}</span>
@@ -112,16 +123,22 @@ export function Tile({ href, icon, title, text, badge, off }: { href: string; ic
   );
 }
 
-export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+export function Modal({ title, onClose, children, footer, wide, sheet }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean; /** Pannello che sale dal basso, largo quanto la pagina. */ sheet?: boolean }) {
+  const back = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const f = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    // Con due finestre aperte (un dettaglio sopra «Fammi vedere») Esc chiude solo quella in cima.
+    const f = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      const all = document.querySelectorAll(".modal-back");
+      if (all[all.length - 1] === back.current) onClose();
+    };
     window.addEventListener("keydown", f);
     return () => window.removeEventListener("keydown", f);
   }, [onClose]);
   // Disegnata sul <body>: le schede hanno uno sfondo sfocato che intrappola gli elementi «fixed» dei loro figli.
   return createPortal(
-    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? "wide" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
+    <div ref={back} className={`modal-back ${sheet ? "sheet-back" : ""}`} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`modal ${wide ? "wide" : ""} ${sheet ? "sheet" : ""}`} role="dialog" aria-modal="true" aria-label={title}>
         <header>
           <h3>{title}</h3>
           <button className="icon-btn" onClick={onClose} aria-label="Chiudi">
@@ -219,7 +236,12 @@ export function Na({ why, children }: { why?: string; children?: ReactNode }) {
   return (
     <span className="na-text" title={why}>
       {children ?? "Non disponibile"}
-      {why && <span className="na-why"> · {why}</span>}
+      {why && (
+        <>
+          <span className="na-sep"> · </span>
+          <span className="na-why">{why}</span>
+        </>
+      )}
     </span>
   );
 }
@@ -257,9 +279,10 @@ export function Bar({ value, max = 100, kind = "accent" }: { value: number | nul
   );
 }
 
-export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+export function Empty({ title, children, action, icon }: { title: string; children?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="empty">
+    <div className={`empty ${icon ? "with-ic" : ""}`}>
+      {icon && <span className="empty-ic" aria-hidden>{icon}</span>}
       <strong>{title}</strong>
       {children && <p className="dim">{children}</p>}
       {action}

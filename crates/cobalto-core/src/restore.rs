@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use std::time::Duration;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct RestoreStatus {
     pub readable: bool,
     pub last_ms: Option<i64>,
@@ -19,6 +20,7 @@ pub struct RestoreStatus {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct RestoreOutcome {
     /// `true` se è stato creato un punto nuovo.
     pub created: bool,
@@ -66,7 +68,12 @@ pub fn create(runner: &dyn Runner, is_admin: bool, reason: &str) -> Result<Resto
         return Ok(RestoreOutcome { created: true, already_recent: false, last_ms: ms, message: "Punto di ripristino creato.".into() });
     }
     if v["throttled"].as_bool() == Some(true) {
-        return Ok(RestoreOutcome { created: false, already_recent: true, last_ms: ms, message: "Windows crea al massimo un punto di ripristino ogni 24 ore: ne esiste già uno recente, quindi la protezione c'è.".into() });
+        return Ok(RestoreOutcome {
+            created: false,
+            already_recent: true,
+            last_ms: ms,
+            message: "Windows crea al massimo un punto di ripristino ogni 24 ore: ne esiste già uno recente, quindi la protezione c'è.".into(),
+        });
     }
     let why = v["error"].as_str().unwrap_or("motivo non indicato da Windows");
     bail!("Punto di ripristino non creato: {why}. Controlla che «Protezione sistema» sia attiva sul disco di Windows (Pannello di controllo → Ripristino → Configura ripristino configurazione di sistema).")

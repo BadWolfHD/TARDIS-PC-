@@ -1,21 +1,28 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DiagnosticReportCard } from "../components/DiagnosticReport";
 import { PawnIoHelp, PawnIoRow } from "../components/PawnIoHint";
 import { Badge, Btn, Card, Empty, ErrorBox, Kv, Loading, Na, Notice, PageHeader, Tabs } from "../components/ui";
 import { call } from "../lib/api";
 import { ago, bytes, dateTime } from "../lib/format";
-import { useAction, useApp, useCall } from "../lib/store";
+import { BackgroundSettings } from "../components/BackgroundSettings";
+import { ACCENTS, useAction, useApp, useCall, type Accent, type ThemeMode } from "../lib/store";
+
+const ACCENT_LABEL: Record<Accent, string> = { cobalto: "Cobalto", viola: "Viola", acqua: "Acqua", rosa: "Rosa" };
 import type { HealthConfig, LogEntry, ScriptInfo, SensorsStatusResp, Thresholds, Weights } from "../lib/types";
 
-type Tab = "general" | "score" | "devices" | "sensors" | "privacy";
+type Tab = "general" | "background" | "score" | "devices" | "sensors" | "privacy";
 
-export default function Settings() {
-  const [tab, setTab] = useState<Tab>("general");
+export default function Settings({ param }: { param?: string }) {
+  const [tab, setTab] = useState<Tab>(param === "background" ? "background" : "general");
+  useEffect(() => {
+    if (param === "background") setTab("background");
+  }, [param]);
   return (
     <div className="page">
       <PageHeader title="Impostazioni" />
-      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "general", label: "Generale" }, { id: "score", label: "Punteggio" }, { id: "devices", label: "Dispositivi" }, { id: "sensors", label: "Sensori" }, { id: "privacy", label: "Privacy e trasparenza" }]} />
+      <Tabs<Tab> value={tab} onChange={setTab} tabs={[{ id: "general", label: "Generale" }, { id: "background", label: "Icona e avvisi" }, { id: "score", label: "Punteggio" }, { id: "devices", label: "Dispositivi" }, { id: "sensors", label: "Sensori" }, { id: "privacy", label: "Privacy e trasparenza" }]} />
       {tab === "general" && <General />}
+      {tab === "background" && <BackgroundSettings />}
       {tab === "score" && <Score />}
       {tab === "devices" && <Devices />}
       {tab === "sensors" && <Sensors />}
@@ -25,17 +32,31 @@ export default function Settings() {
 }
 
 function General() {
-  const { theme, setTheme, anim, setAnim, hints, setHints, info, openTutorial } = useApp();
+  const { themeMode, setTheme, accent, setAccent, anim, setAnim, hints, setHints, info, openTutorial } = useApp();
   return (
     <div className="grid g2">
       <Card title="Aspetto">
-        <label className="field">Tema<select value={theme} onChange={(e) => setTheme(e.target.value as "dark" | "light")}><option value="dark">Scuro (predefinito)</option><option value="light">Chiaro</option></select></label>
+        <label className="field">Tema<select value={themeMode} onChange={(e) => setTheme(e.target.value as ThemeMode)}><option value="dark">Scuro (predefinito)</option><option value="light">Chiaro</option><option value="system">Segui Windows</option></select></label>
+        <div className="field" style={{ marginTop: 14 }}>
+          <span id="accent-lbl">Colore</span>
+          <div className="swatches" role="radiogroup" aria-labelledby="accent-lbl">
+            {ACCENTS.map((a) => (
+              <button key={a} role="radio" aria-checked={accent === a} className={`swatch sw-${a}`} onClick={() => setAccent(a)} title={ACCENT_LABEL[a]}>
+                <i aria-hidden />
+                <span>{ACCENT_LABEL[a]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="field" style={{ marginTop: 14 }}>Animazioni<select value={anim} onChange={(e) => setAnim(e.target.value as "vivid" | "calm")}><option value="vivid">Vivaci (predefinite)</option><option value="calm">Sobrie</option></select><span className="dim sm">Se in Windows hai attivato «Riduci animazioni», qui restano comunque quasi ferme.</span></label>
         <label className="switch" style={{ marginTop: 14 }}><input type="checkbox" checked={hints} onChange={(e) => setHints(e.target.checked)} /><span>Mostra i suggerimenti «?» accanto ai valori<br /><span className="dim sm">Spiegano in italiano cosa significa ogni misura («Spiegazioni»).</span></span></label>
       </Card>
       <Card title="Tutorial e aiuto">
-        <p className="dim" style={{ margin: "0 0 12px" }}>Il pulsante «?» in alto (o il tasto <kbd>?</kbd>) spiega la pagina in cui sei e cosa fa ogni pulsante. Si naviga anche con le frecce, Invio per aprire ed Esc per tornare indietro.</p>
-        <Btn onClick={openTutorial}>Rivedi il tutorial</Btn>
+        <p className="dim" style={{ margin: "0 0 12px" }}>Il pulsante «?» in alto (o il tasto <kbd>?</kbd>) spiega la pagina in cui sei e cosa fa ogni pulsante. Con <kbd>Ctrl</kbd> <kbd>K</kbd> (o <kbd>/</kbd>) cerchi qualsiasi sezione o spiegazione. Si naviga anche con le frecce, Invio per aprire ed Esc per tornare indietro.</p>
+        <div className="row">
+          <Btn onClick={openTutorial}>Rivedi il tutorial</Btn>
+          <a className="btn ghost" href="#/learn">Spiegazioni</a>
+        </div>
       </Card>
       <Card title="Informazioni">
         <Kv k="Versione">{info?.version}</Kv>
@@ -119,7 +140,7 @@ function Devices() {
   };
   return (
     <>
-      <Card title="I tuoi PC" subtitle="Ogni PC ha un nome e un identificativo propri. Cobalto non usa un server: per vedere un altro PC esporti un pacchetto da quel computer e lo importi qui (sola lettura, firmato con un'impronta per rilevare modifiche).">
+      <Card title="I tuoi PC" subtitle="Per vedere un altro PC: esporta e importa.">
         <table className="t"><thead><tr><th>Nome</th><th>Tipo</th><th>Ultima analisi</th><th className="num">Salute</th><th /></tr></thead>
           <tbody>{devices.map((d) => <tr key={d.id}><td><strong>{d.name}</strong><div className="faint sm mono" title="Identificativo univoco">{d.id.slice(0, 8)}…</div></td><td>{d.is_local ? <Badge kind="ok">questo PC</Badge> : <Badge kind="info">importato</Badge>}</td><td>{d.is_local ? ago(d.last_check_ms) : `importato ${ago(d.imported_ms)}`}</td><td className="num">{d.last_health ?? <Na />}</td>
             <td className="num"><div className="row" style={{ justifyContent: "flex-end" }}>{d.id !== deviceId && <Btn small onClick={() => setDeviceId(d.id)}>Seleziona</Btn>}<Btn small busy={busy === `exp${d.id}`} onClick={() => run(`exp${d.id}`, () => call<{ path: string }>("device_export", { id: d.id }), (r) => `Pacchetto salvato: ${r.path}`)}>Esporta</Btn>{!d.is_local && <Btn small variant="danger" onClick={() => run("del", async () => { await call("device_delete", { id: d.id }); await refreshDevices(); }, "PC rimosso dall'elenco.")}>Rimuovi</Btn>}</div></td></tr>)}</tbody></table>
@@ -156,7 +177,7 @@ function Sensors() {
   const p = s.data.cpu_profile;
   return (
     <div className="grid g2">
-      <Card title="Origine delle misure" subtitle="Più fonti sono attive, più misure sono disponibili e affidabili.">
+      <Card title="Origine delle misure" subtitle="Più fonti, più misure affidabili.">
         <Kv k="Contatori di Windows">{s.data.status.probe_running ? <Badge kind="ok">attivi</Badge> : <Badge kind="na">non attivi</Badge>}</Kv>
         <Kv k="Driver NVIDIA">{s.data.status.nvidia_smi ? <Badge kind="ok">disponibile</Badge> : <Badge kind="na">non trovato</Badge>}</Kv>
         <Kv k="LibreHardwareMonitor">{s.data.status.lhm_wmi ? <Badge kind="ok">{s.data.status.lhm_wmi}</Badge> : <Badge kind="na">non in esecuzione</Badge>}</Kv>

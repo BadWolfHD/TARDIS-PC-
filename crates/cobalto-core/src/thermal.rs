@@ -12,6 +12,7 @@ use crate::model::Confidence;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ThermalProfile {
     /// Temperatura massima di riferimento (°C).
     pub tmax: f64,
@@ -24,6 +25,7 @@ pub struct ThermalProfile {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Bands {
     /// Da qui in su: "caldo ma normale sotto carico".
     pub warm: f64,
@@ -97,9 +99,7 @@ pub fn cpu_profile(name: &str) -> ThermalProfile {
             }
             let family = series / 1000;
             return match family {
-                7 if sfx.contains("X3D") => {
-                    profile(89.0, Confidence::Medium, "Ryzen 7000 con 3D V-Cache: limite dichiarato circa 89 °C", AMD_SPECS)
-                }
+                7 if sfx.contains("X3D") => profile(89.0, Confidence::Medium, "Ryzen 7000 con 3D V-Cache: limite dichiarato circa 89 °C", AMD_SPECS),
                 9 | 7 => profile(95.0, Confidence::Medium, "Ryzen 7000/9000: Tctl massima tipica 95 °C", AMD_SPECS),
                 5 => profile(90.0, Confidence::Low, "Ryzen 5000: limite 90–95 °C a seconda del modello (usato il più prudente)", AMD_SPECS),
                 3 => profile(90.0, Confidence::Low, "Ryzen 3000: limite 90–95 °C a seconda del modello (usato il più prudente)", AMD_SPECS),

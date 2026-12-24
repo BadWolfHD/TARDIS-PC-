@@ -4,10 +4,55 @@
 use super::*;
 use crate::{battery, bootslow, history, integrity, reliability, signatures, updateinstall};
 
+#[derive(Deserialize)]
+struct HistoryClearArgs {
+    #[serde(default)]
+    confirmed: bool,
+}
+
+#[derive(Deserialize)]
+struct ReliabilityGetArgs {
+    #[serde(default)]
+    refresh: bool,
+    days: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct BootslowGetArgs {
+    #[serde(default)]
+    refresh: bool,
+    days: Option<u64>,
+}
+
+#[derive(Deserialize)]
+struct StartupSigRunArgs {
+    #[serde(default)]
+    confirmed: bool,
+}
+
+#[derive(Deserialize)]
+struct IntegrityStartArgs {
+    op: String,
+    #[serde(default)]
+    confirmed: bool,
+    #[serde(default)]
+    restore_point: bool,
+}
+
+#[derive(Deserialize)]
+struct UpdatesInstallArgs {
+    #[serde(default)]
+    ids: Vec<String>,
+    #[serde(default)]
+    confirmed: bool,
+    #[serde(default)]
+    restore_point: bool,
+}
+
 impl Core {
     /// Registra le misure lente che non vengono dal monitor: usura dei dischi e spazio libero.
     pub(super) fn record_inventory_history(&self, inv: &Inventory) {
-        history::record_inventory(&self.db, inv, now_ms());
+        self.log.warn_if_err("Storico non salvato", history::record_inventory(&self.db, inv, now_ms()));
     }
 
     pub(super) fn has_battery(&self) -> Option<bool> {
@@ -24,18 +69,18 @@ impl Core {
                 Ok(v) => {
                     let b = battery::parse(&v);
                     if b.present {
-                        history::record_battery(&self.db, b.health_pct, b.cycles, now_ms());
-                        let _ = self.db.cache_set("battery", &serde_json::to_string(&b).unwrap_or_default());
+                        self.log.warn_if_err("Storico non salvato", history::record_battery(&self.db, b.health_pct, b.cycles, now_ms()));
+                        self.log.warn_if_err("Risultato non salvato", self.db.cache_set("battery", &serde_json::to_string(&b).unwrap_or_default()));
                     }
                 }
                 Err(e) => self.log.info("sistema", &format!("Batteria non letta: {e:#}")),
             }
         }
         match self.ps.run_json(&scripts::BOOT, None, Duration::from_secs(60)) {
-            Ok(v) => history::record_boots(&self.db, &history::parse_boots(&v)),
+            Ok(v) => self.log.warn_if_err("Storico degli avvii non salvato", history::record_boots(&self.db, &history::parse_boots(&v))),
             Err(e) => self.log.info("sistema", &format!("Tempi di avvio non letti: {e:#}")),
         }
-        let _ = history::prune(&self.db, now_ms());
+        self.log.warn_if_err("Storico non ripulito", history::prune(&self.db, now_ms()));
     }
 
     pub(super) fn cmd_history_get(&self, a: &Value) -> Result<Value> {
@@ -48,8 +93,9 @@ impl Core {
     }
 
     pub(super) fn cmd_history_clear(&self, a: &Value) -> Result<Value> {
+        let p: HistoryClearArgs = args(a)?;
         self.require_local(a)?;
-        if !flag(a, "confirmed") {
+        if !p.confirmed {
             bail!("Serve la conferma esplicita.");
         }
         history::clear(&self.db)?;
@@ -65,7 +111,7 @@ impl Core {
         let v = self.ps.run_json(&scripts::BATTERY, None, Duration::from_secs(60))?;
         let b = battery::parse(&v);
         if b.present {
-            history::record_battery(&self.db, b.health_pct, b.cycles, now_ms());
+            self.log.warn_if_err("Storico non salvato", history::record_battery(&self.db, b.health_pct, b.cycles, now_ms()));
         }
         let mut out = serde_json::to_value(&b)?;
         out["available"] = json!(true);
@@ -84,13 +130,14 @@ impl Core {
     }
 
     pub(super) fn cmd_reliability_get(&self, a: &Value) -> Result<Value> {
+        let p: ReliabilityGetArgs = args(a)?;
         self.require_local(a)?;
         if !self.ps.available() {
             return Ok(serde_json::to_value(reliability::unavailable("Questi dati li tiene Windows: su questo sistema non ci sono.", now_ms()))?);
         }
-        let days = a["days"].as_u64().unwrap_or(30).clamp(7, 90);
+        let days = p.days.unwrap_or(30).clamp(7, 90);
         let key = format!("reliability:{days}");
-        if !flag(a, "refresh") {
+        if !p.refresh {
             if let Some(v) = self.fresh_cache(&key, 30 * 60 * 1000) {
                 return Ok(v);
             }
@@ -102,31 +149,38 @@ impl Core {
         let out = serde_json::to_value(&rep)?;
         // Un errore non si memorizza: la volta dopo si riprova.
         if rep.available {
-            let _ = self.db.cache_set(&key, &out.to_string());
+            self.log.warn_if_err("Risultato non salvato", self.db.cache_set(&key, &out.to_string()));
         }
         Ok(out)
     }
 
     pub(super) fn cmd_bootslow_get(&self, a: &Value) -> Result<Value> {
+        let p: BootslowGetArgs = args(a)?;
         self.require_local(a)?;
         if !self.ps.available() {
             let r = bootslow::BootSlow { available: false, reason: Some("Questi dati li tiene Windows: su questo sistema non ci sono.".into()), generated_ms: now_ms(), ..Default::default() };
             return Ok(serde_json::to_value(r)?);
         }
-        let days = a["days"].as_u64().unwrap_or(60).clamp(7, 180);
+        let days = p.days.unwrap_or(60).clamp(7, 180);
         let key = format!("bootslow:{days}");
-        if !flag(a, "refresh") {
+        if !p.refresh {
             if let Some(v) = self.fresh_cache(&key, 30 * 60 * 1000) {
                 return Ok(v);
             }
         }
         let rep = match self.ps.run_json(&scripts::BOOTSLOW, Some(&json!({ "days": days })), Duration::from_secs(90)) {
             Ok(v) => bootslow::parse(&v, now_ms()),
-            Err(e) => bootslow::BootSlow { available: false, reason: Some(format!("Non sono riuscito a leggere i rallentamenti all'avvio: {e:#}")), window_days: days as u32, generated_ms: now_ms(), ..Default::default() },
+            Err(e) => bootslow::BootSlow {
+                available: false,
+                reason: Some(format!("Non sono riuscito a leggere i rallentamenti all'avvio: {e:#}")),
+                window_days: days as u32,
+                generated_ms: now_ms(),
+                ..Default::default()
+            },
         };
         let out = serde_json::to_value(&rep)?;
         if rep.available {
-            let _ = self.db.cache_set(&key, &out.to_string());
+            self.log.warn_if_err("Risultato non salvato", self.db.cache_set(&key, &out.to_string()));
         }
         Ok(out)
     }
@@ -147,8 +201,9 @@ impl Core {
     /// Controlla le firme dei programmi all'avvio. Windows può contattare i server dei certificati per farlo:
     /// per questo parte solo con la conferma esplicita dell'utente.
     pub(super) fn cmd_startup_sig_run(&self, a: &Value) -> Result<Value> {
+        let p: StartupSigRunArgs = args(a)?;
         self.require_local(a)?;
-        if !flag(a, "confirmed") {
+        if !p.confirmed {
             bail!("Serve la conferma esplicita: per controllare le firme Windows può contattare i server dei certificati.");
         }
         if !self.ps.available() {
@@ -178,7 +233,6 @@ impl Core {
 
     pub(super) fn cmd_integrity_get(&self, a: &Value) -> Result<Value> {
         self.require_local(a)?;
-        let running: BTreeMap<String, i64> = self.integrity_running.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let ops: Vec<Value> = integrity::OPS
             .iter()
             .copied()
@@ -186,7 +240,7 @@ impl Core {
             .map(|o| {
                 json!({
                     "id": o.id, "title": o.title, "blurb": o.blurb, "how_long": o.how_long, "repair": o.repair,
-                    "running_since_ms": running.get(o.id), "last": self.integrity_last(o.id),
+                    "running_since_ms": self.jobs.since(o.id), "last": self.integrity_last(o.id),
                 })
             })
             .collect();
@@ -194,11 +248,12 @@ impl Core {
     }
 
     pub(super) fn cmd_integrity_start(&self, a: &Value) -> Result<Value> {
+        let p: IntegrityStartArgs = args(a)?;
         self.require_local(a)?;
-        let id = s(a, "op")?.to_string();
+        let id = p.op.clone();
         let op = integrity::op(&id).ok_or_else(|| anyhow!("Controllo sconosciuto."))?;
         if op.repair {
-            if !flag(a, "confirmed") {
+            if !p.confirmed {
                 bail!("Una riparazione parte solo con la tua conferma esplicita.");
             }
             // La riparazione è consentita solo se un controllo precedente ha davvero segnalato qualcosa da riparare.
@@ -212,32 +267,33 @@ impl Core {
         if !self.is_admin {
             bail!("Serve l'avvio come amministratore: Windows permette questi controlli solo agli amministratori.");
         }
-        if self.job_running() {
-            bail!("C'è già un controllo in corso: aspetta che finisca.");
-        }
+        // Il posto si occupa prima del punto di ripristino, che può durare minuti: un secondo clic intanto viene rifiutato.
+        let job = self.jobs.reserve(&id)?;
         // Se l'utente lo ha chiesto, il punto di ripristino si crea PRIMA: se non riesce, la riparazione non parte.
-        let rp = if op.repair { self.restore_point_if(a, "prima di una riparazione di Windows")? } else { None };
-        self.integrity_running.lock().unwrap_or_else(|e| e.into_inner()).insert(id.clone(), now_ms());
+        let rp = if op.repair { self.restore_point_if(p.restore_point, "prima di una riparazione di Windows")? } else { None };
         self.log.info("azione", &format!("Avviato «{}»", op.title));
-        let (ps, log, db, running) = (self.ps.clone(), self.log.clone(), self.db.clone(), self.integrity_running.clone());
+        let (ps, log, db) = (self.ps.clone(), self.log.clone(), self.db.clone());
         std::thread::spawn(move || {
             let script = if op.repair { &scripts::ACT_INTEGRITY } else { &scripts::INTEGRITY };
             let r = ps.run_json(script, Some(&json!({ "op": op.id })), Duration::from_secs(op.timeout_secs));
             let outcome = match r {
                 Ok(v) => integrity::interpret(op.id, &v),
-                Err(e) => integrity::Outcome { op: op.id.into(), state: "error".into(), headline: "Il controllo non si è concluso.".into(), advice: Some("Riprova più tardi. Se continua, il motivo è nel registro dei comandi (Impostazioni).".into()), windows_text: format!("{e:#}"), code: None, repair: None },
+                Err(e) => integrity::Outcome {
+                    op: op.id.into(),
+                    state: "error".into(),
+                    headline: "Il controllo non si è concluso.".into(),
+                    advice: Some("Riprova più tardi. Se continua, il motivo è nel registro dei comandi (Impostazioni).".into()),
+                    windows_text: format!("{e:#}"),
+                    code: None,
+                    repair: None,
+                },
             };
             let level = if outcome.state == "ok" { "info" } else { "warn" };
             log.record(level, "azione", &format!("«{}»: {}", op.title, outcome.headline), "");
-            let _ = db.cache_set(&format!("integrity:{}", op.id), &serde_json::to_string(&outcome).unwrap_or_default());
-            running.lock().unwrap_or_else(|e| e.into_inner()).remove(op.id);
+            log.warn_if_err("Risultato non salvato", db.cache_set(&format!("integrity:{}", op.id), &serde_json::to_string(&outcome).unwrap_or_default()));
+            drop(job);
         });
         Ok(json!({ "started": true, "op": id, "restore_point": rp.map(|r| r.message) }))
-    }
-
-    /// C'è un lavoro lungo in corso (controllo di Windows o installazione di aggiornamenti)? Se ne fa uno alla volta.
-    fn job_running(&self) -> bool {
-        !self.integrity_running.lock().unwrap_or_else(|e| e.into_inner()).is_empty()
     }
 
     fn install_last(&self) -> Option<Value> {
@@ -249,17 +305,18 @@ impl Core {
 
     pub(super) fn cmd_updates_install_get(&self, a: &Value) -> Result<Value> {
         self.require_local(a)?;
-        let running = self.integrity_running.lock().unwrap_or_else(|e| e.into_inner()).get(UPDATE_JOB).copied();
-        Ok(json!({ "running_since_ms": running, "busy_with_other": self.job_running() && running.is_none(), "last": self.install_last(), "is_admin": self.is_admin, "available": self.ps.available() }))
+        let running = self.jobs.since(UPDATE_JOB);
+        Ok(json!({ "running_since_ms": running, "busy_with_other": self.jobs.busy() && running.is_none(), "last": self.install_last(), "is_admin": self.is_admin, "available": self.ps.available() }))
     }
 
     /// Installa gli aggiornamenti scelti. Solo con conferma, solo ciò che l'ultima ricerca ha mostrato, solo da Windows Update.
     pub(super) fn cmd_updates_install(&self, a: &Value) -> Result<Value> {
+        let p: UpdatesInstallArgs = args(a)?;
         self.require_local(a)?;
-        if !flag(a, "confirmed") {
+        if !p.confirmed {
             bail!("L'installazione parte solo con la tua conferma esplicita.");
         }
-        let mut ids: Vec<String> = a["ids"].as_array().map(|x| x.iter().filter_map(|i| i.as_str().map(|t| t.to_lowercase())).collect()).unwrap_or_default();
+        let mut ids: Vec<String> = p.ids.iter().map(|t| t.to_lowercase()).collect();
         ids.sort();
         ids.dedup();
         if ids.is_empty() || ids.len() > updateinstall::MAX_IDS {
@@ -284,23 +341,27 @@ impl Core {
         if !self.is_admin {
             bail!("Serve l'avvio come amministratore: Windows permette di installare aggiornamenti solo agli amministratori.");
         }
-        if self.job_running() {
-            bail!("C'è già un lavoro in corso: aspetta che finisca.");
-        }
-        let rp = self.restore_point_if(a, "prima di installare aggiornamenti")?;
-        self.integrity_running.lock().unwrap_or_else(|e| e.into_inner()).insert(UPDATE_JOB.into(), now_ms());
+        let job = self.jobs.reserve(UPDATE_JOB)?;
+        let rp = self.restore_point_if(p.restore_point, "prima di installare aggiornamenti")?;
         self.log.info("azione", &format!("Installazione di {} aggiornamenti scelti da Windows Update", ids.len()));
-        let (ps, log, db, running) = (self.ps.clone(), self.log.clone(), self.db.clone(), self.integrity_running.clone());
+        let (ps, log, db) = (self.ps.clone(), self.log.clone(), self.db.clone());
         let n = ids.len();
         std::thread::spawn(move || {
             let r = ps.run_json(&scripts::ACT_WINUPDATE, Some(&json!({ "ids": ids })), Duration::from_secs(7200));
             let outcome = match r {
                 Ok(v) => updateinstall::interpret(&v),
-                Err(e) => updateinstall::Outcome { state: "error".into(), headline: "L'installazione non si è conclusa.".into(), advice: Some("Riprova più tardi. Se continua, il motivo è nel registro dei comandi (Impostazioni).".into()), items: vec![], reboot_required: false, windows_text: format!("{e:#}") },
+                Err(e) => updateinstall::Outcome {
+                    state: "error".into(),
+                    headline: "L'installazione non si è conclusa.".into(),
+                    advice: Some("Riprova più tardi. Se continua, il motivo è nel registro dei comandi (Impostazioni).".into()),
+                    items: vec![],
+                    reboot_required: false,
+                    windows_text: format!("{e:#}"),
+                },
             };
             log.record(if outcome.state == "ok" { "info" } else { "warn" }, "azione", &format!("Aggiornamenti ({n} scelti): {}", outcome.headline), "");
-            let _ = db.cache_set("winupdate:install", &serde_json::to_string(&outcome).unwrap_or_default());
-            running.lock().unwrap_or_else(|e| e.into_inner()).remove(UPDATE_JOB);
+            log.warn_if_err("Risultato non salvato", db.cache_set("winupdate:install", &serde_json::to_string(&outcome).unwrap_or_default()));
+            drop(job);
         });
         Ok(json!({ "started": true, "restore_point": rp.map(|r| r.message) }))
     }

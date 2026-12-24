@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct SettingRow {
     pub source: String,
     pub section: String,
@@ -26,6 +27,7 @@ pub struct SettingRow {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LolSettings {
     pub rows: Vec<SettingRow>,
     pub width: Option<u32>,
@@ -41,6 +43,7 @@ pub struct LolSettings {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LogFinding {
     pub id: String,
     pub meaning: String,
@@ -50,6 +53,7 @@ pub struct LogFinding {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "LolIntegrity"))]
 pub struct Integrity {
     pub checked: u32,
     pub problems: Vec<String>,
@@ -59,6 +63,7 @@ pub struct Integrity {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct LolReport {
     pub found: bool,
     pub install_dir: String,
@@ -74,6 +79,7 @@ pub struct LolReport {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct RepairStep {
     pub id: String,
     pub title: String,
@@ -181,7 +187,11 @@ struct Pattern {
 }
 
 const PATTERNS: &[Pattern] = &[
-    Pattern { id: "gpu_device_lost", needles: &["device lost", "device removed", "device_removed", "dxgi_error_device"], meaning: "Il driver video ha perso il contatto con la scheda (di solito dopo un blocco o un reset del driver)." },
+    Pattern {
+        id: "gpu_device_lost",
+        needles: &["device lost", "device removed", "device_removed", "dxgi_error_device"],
+        meaning: "Il driver video ha perso il contatto con la scheda (di solito dopo un blocco o un reset del driver).",
+    },
     Pattern { id: "out_of_memory", needles: &["out of memory", "outofmemory", "bad_alloc", "not enough memory"], meaning: "È stata segnalata memoria esaurita." },
     Pattern { id: "corruption", needles: &["checksum mismatch", "hash mismatch", "corrupt", "invalid signature"], meaning: "Sono segnalati file danneggiati o non corrispondenti." },
     Pattern { id: "crash", needles: &["unhandled exception", "access violation", "fatal error", "crash report", "minidump"], meaning: "Sono registrati arresti anomali del gioco o del client." },
@@ -210,7 +220,7 @@ fn recent_files(dir: &Path, depth: u32, out: &mut Vec<(PathBuf, SystemTime)>) {
 pub fn scan_logs(install: &Path, max_files: usize) -> (u32, Vec<LogFinding>) {
     let mut files = Vec::new();
     recent_files(&install.join("Logs"), 0, &mut files);
-    files.sort_by(|a, b| b.1.cmp(&a.1));
+    files.sort_by_key(|f| std::cmp::Reverse(f.1));
     files.truncate(max_files);
     let mut found: BTreeMap<&'static str, LogFinding> = BTreeMap::new();
     let scanned = files.len() as u32;
@@ -224,7 +234,13 @@ pub fn scan_logs(install: &Path, max_files: usize) -> (u32, Vec<LogFinding>) {
             let low = line.to_lowercase();
             for p in PATTERNS {
                 if p.needles.iter().any(|n| low.contains(n)) {
-                    let e = found.entry(p.id).or_insert_with(|| LogFinding { id: p.id.into(), meaning: p.meaning.into(), count: 0, sample: line.trim().chars().take(200).collect(), file: path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default() });
+                    let e = found.entry(p.id).or_insert_with(|| LogFinding {
+                        id: p.id.into(),
+                        meaning: p.meaning.into(),
+                        count: 0,
+                        sample: line.trim().chars().take(200).collect(),
+                        file: path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+                    });
                     e.count += 1;
                 }
             }
@@ -236,7 +252,10 @@ pub fn scan_logs(install: &Path, max_files: usize) -> (u32, Vec<LogFinding>) {
 // ───────────────────────────── Integrità parziale ─────────────────────────────
 
 pub fn check_integrity(install: &Path, max_files: u32, limit: Duration) -> Integrity {
-    let mut i = Integrity { note: "Controllo PARZIALE: cerca file vuoti o con intestazione non valida. Non sostituisce la verifica del Riot Client, che confronta ogni file con il server.".into(), ..Default::default() };
+    let mut i = Integrity {
+        note: "Controllo PARZIALE: cerca file vuoti o con intestazione non valida. Non sostituisce la verifica del Riot Client, che confronta ogni file con il server.".into(),
+        ..Default::default()
+    };
     for key in ["LeagueClient.exe", "Game/League of Legends.exe"] {
         if !install.join(key).is_file() {
             i.missing_key_files.push(key.into());
@@ -324,7 +343,17 @@ pub struct RiotProcs {
 }
 
 pub fn check_processes(running: &[(String, u32)]) -> RiotProcs {
-    let names = ["riotclientservices.exe", "riotclientux.exe", "riotclientuxrender.exe", "leagueclient.exe", "leagueclientux.exe", "leagueclientuxrender.exe", "league of legends.exe", "vgc.exe", "vgtray.exe"];
+    let names = [
+        "riotclientservices.exe",
+        "riotclientux.exe",
+        "riotclientuxrender.exe",
+        "leagueclient.exe",
+        "leagueclientux.exe",
+        "leagueclientuxrender.exe",
+        "league of legends.exe",
+        "vgc.exe",
+        "vgtray.exe",
+    ];
     let mut p = RiotProcs::default();
     for (n, c) in running {
         if names.contains(&n.to_lowercase().as_str()) {
@@ -345,25 +374,79 @@ pub fn check_processes(running: &[(String, u32)]) -> RiotProcs {
 /// Piano di riparazione in ordine di invasività crescente. Non esegue nulla.
 pub fn repair_plan(r: &LolReport, procs: &RiotProcs, game_running: bool) -> Vec<RepairStep> {
     let mut steps: Vec<RepairStep> = Vec::new();
-    let step = |id: &str, title: &str, status: &str, detail: String, action: Option<&str>| RepairStep { id: id.into(), title: title.into(), status: status.into(), detail, in_app_action: action.map(String::from), next: false };
+    let step = |id: &str, title: &str, status: &str, detail: String, action: Option<&str>| RepairStep {
+        id: id.into(),
+        title: title.into(),
+        status: status.into(),
+        detail,
+        in_app_action: action.map(String::from),
+        next: false,
+    };
     if !r.found {
         return vec![step("install", "Installazione non trovata", "unknown", "Apri il Riot Client almeno una volta: Cobalto cerca l'installazione dai suoi file.".into(), None)];
     }
-    steps.push(step("diagnose", "1. Diagnosi iniziale", "ok", "Esegui il registratore di sessione durante una partita: i risultati indicano se il problema è termico, di carico o di software.".into(), None));
+    steps.push(step(
+        "diagnose",
+        "1. Diagnosi iniziale",
+        "ok",
+        "Esegui il registratore di sessione durante una partita: i risultati indicano se il problema è termico, di carico o di software.".into(),
+        None,
+    ));
     let dup = procs.notes.iter().any(|n| n.contains("istanze"));
-    steps.push(step("processes", "2. Controllo dei processi Riot", if dup { "attention" } else { "ok" }, if procs.running.is_empty() { "Nessun processo Riot in esecuzione ora.".into() } else { format!("In esecuzione: {}.{}", procs.running.iter().map(|(n, c)| format!("{n} ×{c}")).collect::<Vec<_>>().join(", "), procs.notes.iter().map(|n| format!(" {n}")).collect::<String>()) }, None));
+    steps.push(step(
+        "processes",
+        "2. Controllo dei processi Riot",
+        if dup { "attention" } else { "ok" },
+        if procs.running.is_empty() {
+            "Nessun processo Riot in esecuzione ora.".into()
+        } else {
+            format!("In esecuzione: {}.{}", procs.running.iter().map(|(n, c)| format!("{n} ×{c}")).collect::<Vec<_>>().join(", "), procs.notes.iter().map(|n| format!(" {n}")).collect::<String>())
+        },
+        None,
+    ));
     let cfg_bad = !r.settings.parse_errors.is_empty();
-    steps.push(step("config", "3. Controllo delle impostazioni", if cfg_bad { "attention" } else if r.settings.sources_found.is_empty() { "unknown" } else { "ok" }, if cfg_bad { r.settings.parse_errors.join("; ") } else { format!("Letti: {}. Nulla viene modificato o cancellato.", r.settings.sources_found.join(", ")) }, None));
+    steps.push(step(
+        "config",
+        "3. Controllo delle impostazioni",
+        if cfg_bad {
+            "attention"
+        } else if r.settings.sources_found.is_empty() {
+            "unknown"
+        } else {
+            "ok"
+        },
+        if cfg_bad { r.settings.parse_errors.join("; ") } else { format!("Letti: {}. Nulla viene modificato o cancellato.", r.settings.sources_found.join(", ")) },
+        None,
+    ));
     let integ_bad = !r.integrity.problems.is_empty() || !r.integrity.missing_key_files.is_empty();
     steps.push(step(
         "integrity",
         "4. Verifica dei file",
         if integ_bad { "attention" } else { "ok" },
-        if integ_bad { format!("{} problemi su {} file controllati. {}", r.integrity.problems.len() + r.integrity.missing_key_files.len(), r.integrity.checked, r.integrity.problems.iter().chain(r.integrity.missing_key_files.iter()).take(3).cloned().collect::<Vec<_>>().join("; ")) } else { format!("Nessuna anomalia su {} file controllati{}. {}", r.integrity.checked, if r.integrity.truncated { " (controllo interrotto per limite di tempo)" } else { "" }, r.integrity.note) },
+        if integ_bad {
+            format!(
+                "{} problemi su {} file controllati. {}",
+                r.integrity.problems.len() + r.integrity.missing_key_files.len(),
+                r.integrity.checked,
+                r.integrity.problems.iter().chain(r.integrity.missing_key_files.iter()).take(3).cloned().collect::<Vec<_>>().join("; ")
+            )
+        } else {
+            format!("Nessuna anomalia su {} file controllati{}. {}", r.integrity.checked, if r.integrity.truncated { " (controllo interrotto per limite di tempo)" } else { "" }, r.integrity.note)
+        },
         None,
     ));
     steps.push(step("client_repair", "5. Riparazione dal Riot Client", if integ_bad || r.log_findings.iter().any(|f| f.id == "corruption") { "attention" } else { "manual" }, "Apri il Riot Client > icona del tuo profilo > Impostazioni > League of Legends > «Avvia riparazione completa». È la verifica ufficiale: confronta i file con il server e riscarica solo quelli danneggiati. Cobalto può aprire il client, ma il comando di riparazione si dà da lì.".into(), Some("open_riot_client")));
-    steps.push(step("clean_logs", "6. Pulizia dei soli log vecchi", if r.old_logs_bytes > 0 { "manual" } else { "ok" }, format!("Log più vecchi di 14 giorni: {} KB. Vengono eliminati solo quelli; mai configurazioni, account o impostazioni di gioco.{}", r.old_logs_bytes / 1024, if game_running { " Chiudi prima il gioco." } else { "" }), if r.old_logs_bytes > 0 { Some("clean_logs") } else { None }));
+    steps.push(step(
+        "clean_logs",
+        "6. Pulizia dei soli log vecchi",
+        if r.old_logs_bytes > 0 { "manual" } else { "ok" },
+        format!(
+            "Log più vecchi di 14 giorni: {} KB. Vengono eliminati solo quelli; mai configurazioni, account o impostazioni di gioco.{}",
+            r.old_logs_bytes / 1024,
+            if game_running { " Chiudi prima il gioco." } else { "" }
+        ),
+        if r.old_logs_bytes > 0 { Some("clean_logs") } else { None },
+    ));
     steps.push(step("reinstall", "7. Reinstallazione completa (ultima risorsa)", "manual", "Solo se i passi precedenti non bastano e le prove indicano file o client danneggiati. Cobalto non disinstalla nulla: si fa da Impostazioni di Windows > App, dopo aver salvato eventuali impostazioni personalizzate.".into(), None));
     if let Some(first) = steps.iter_mut().find(|s| s.status == "attention") {
         first.next = true;
@@ -381,8 +464,14 @@ pub fn riot_client_path(program_data: &Path) -> Option<PathBuf> {
 }
 
 /// Apre il Riot Client sul prodotto League of Legends (non avvia la riparazione).
-pub fn open_riot_client(program_data: &Path) -> anyhow::Result<()> {
+pub fn open_riot_client(program_data: &Path, is_admin: bool) -> anyhow::Result<()> {
     let exe = riot_client_path(program_data).ok_or_else(|| anyhow::anyhow!("Riot Client non trovato nei file di installazione di Riot."))?;
+    if is_admin {
+        // Il percorso viene da un file che non è protetto: non si avvia con i diritti di amministratore. Esplora file lo apre
+        // con quelli normali dell'utente (senza opzioni: si apre la pagina iniziale del client).
+        std::process::Command::new(crate::paths::system_exe("explorer.exe")).arg(exe).spawn()?;
+        return Ok(());
+    }
     let mut c = std::process::Command::new(exe);
     c.arg("--launch-product=league_of_legends").arg("--launch-patchline=live");
     crate::ps::hide_window(&mut c);

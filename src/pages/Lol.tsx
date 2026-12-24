@@ -5,6 +5,7 @@ import { call } from "../lib/api";
 import { bytes, dateTime, duration, num } from "../lib/format";
 import { useAction, useApp, useCall } from "../lib/store";
 import type { Diagnosis, GameSession, LolAnalysis, RecorderStatus, RepairStep } from "../lib/types";
+import { PAGE_SUB } from "../lib/copy";
 
 interface SessionRow { id: string; game: string; process: string; label: string; started_ms: number; summary: GameSession["summary"] }
 const STEP: Record<string, { label: string; kind: "ok" | "warn" | "na" | "info" }> = { ok: { label: "A posto", kind: "ok" }, attention: { label: "Da controllare", kind: "warn" }, manual: { label: "Azione tua", kind: "info" }, unknown: { label: "Non verificabile", kind: "na" } };
@@ -34,10 +35,10 @@ export default function Lol() {
 
   return (
     <div className="page">
-      <PageHeader title="League of Legends" subtitle="Trova la causa dei cali di FPS e ripara dal passo meno invasivo. Non reinstalla mai da solo." actions={<Btn onClick={an.reload} busy={an.loading}>Rianalizza</Btn>} />
+      <PageHeader title="League of Legends" subtitle={PAGE_SUB.lol} actions={<Btn onClick={an.reload} busy={an.loading}>Rianalizza</Btn>} />
       {!r.found && <Notice kind="warn" title="Installazione non trovata">L'app cerca League of Legends nei file del Riot Client e in <span className="mono">C:\Riot Games</span>. {info && !info.is_windows ? "Questo non è un PC Windows." : "Apri il Riot Client almeno una volta, oppure verifica l'installazione."}</Notice>}
 
-      <Card title="Come si trova il problema" subtitle="I cali a metà partita che ti costringono a reinstallare hanno cause diverse: l'app le distingue invece di indovinare.">
+      <Card title="Come si trova il problema" subtitle="Cause diverse, distinte con le misure.">
         <ol className="mini-list" style={{ listStyle: "none" }}>
           <li><b>1.</b> Registra una partita: l'app misura FPS, frame time, carico, temperature e memoria secondo per secondo.</li>
           <li><b>2.</b> Al termine valuta 10 ipotesi (temperature, limiti di CPU o GPU, RAM, driver, programmi in background, disco, piano energetico, impostazioni, Riot Client) e indica solo quelle con prove.</li>
@@ -52,7 +53,7 @@ export default function Lol() {
 
       {r.found && (
         <>
-          <Card title="Percorso di riparazione" subtitle="Dal meno invasivo al più invasivo. Il passo consigliato è evidenziato.">
+          <Card title="Percorso di riparazione" subtitle="Dal meno al più invasivo.">
             <div className="steps">
               {an.data.plan.map((s) => (
                 <div key={s.id} className={`step ${s.next ? "next" : ""}`}>

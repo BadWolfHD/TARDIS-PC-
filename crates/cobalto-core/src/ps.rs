@@ -15,10 +15,13 @@ use serde_json::Value;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::Arc;
+use std::sync::{mpsc, Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const COMMON: &str = include_str!("scripts/_common.ps1");
+/// Prima riga degli script da amministratore: PowerShell cerca i comandi solo tra i moduli di Windows e non, per primi,
+/// tra quelli in `Documenti\WindowsPowerShell\Modules`, che qualunque programma dell'utente può scrivere.
+const SYSTEM_MODULES_ONLY: &str = "$env:PSModulePath = \"$PSHOME\\Modules\"\n";
 const MAX_OUTPUT: usize = 48 * 1024 * 1024;
 
 #[derive(Clone, Copy)]
@@ -52,7 +55,12 @@ pub mod scripts {
     script!(ACT_POWER, "act_power", true, "Cambia il piano di alimentazione attivo, con backup");
     script!(ACT_GROUP, "act_group", true, "Aggiunge/rimuove l'utente dal gruppo Performance Log Users");
     script!(FILEVER, "filever", true, "Versione di file eseguibili (sola lettura)");
-    script!(ACT_CLEAN, "act_clean", true, "Pulizie di sistema che richiedono comandi di Windows: Cestino, cache di Ottimizzazione recapito, archivio componenti (la misura del Cestino è di sola lettura)");
+    script!(
+        ACT_CLEAN,
+        "act_clean",
+        true,
+        "Pulizie di sistema che richiedono comandi di Windows: Cestino, cache di Ottimizzazione recapito, archivio componenti (la misura del Cestino è di sola lettura)"
+    );
     script!(ACT_RESTOREPOINT, "act_restorepoint", true, "Punto di ripristino di Windows: lettura dell'ultimo e creazione di uno nuovo");
     script!(CRASHES, "crashes", true, "Dettaglio degli arresti anomali dal registro eventi (sola lettura)");
     script!(DISPLAYS, "displays", true, "Schermi collegati e frequenze di aggiornamento supportate (sola lettura)");
@@ -94,12 +102,7 @@ pub fn hide_window(cmd: &mut Command) {
 pub fn hide_window(_cmd: &mut Command) {}
 
 pub fn powershell_exe() -> PathBuf {
-    let sys = crate::paths::windir().join("System32").join("WindowsPowerShell").join("v1.0").join("powershell.exe");
-    if sys.exists() {
-        sys
-    } else {
-        PathBuf::from("powershell.exe")
-    }
+    crate::paths::system32().join("WindowsPowerShell").join("v1.0").join("powershell.exe")
 }
 
 /// Astrazione per eseguire script: permette di testare la logica di backup/ripristino con un
@@ -113,11 +116,36 @@ pub trait Runner: Send + Sync {
 pub struct Ps {
     scripts_dir: PathBuf,
     log: Arc<OpLog>,
+    /// Cobalto è amministratore: gli script stanno nella cartella protetta e non ereditano ciò che un programma senza
+    /// privilegi può aver preparato (moduli PowerShell dell'utente, variabili d'ambiente).
+    hardened: bool,
 }
 
 impl Ps {
     pub fn new(scripts_dir: PathBuf, log: Arc<OpLog>) -> Ps {
-        Ps { scripts_dir, log }
+        Ps { scripts_dir, log, hardened: false }
+    }
+
+    /// Come `new`, per un Cobalto amministratore: `scripts_dir` è dentro la cartella protetta (vedi `secure`).
+    pub fn new_hardened(scripts_dir: PathBuf, log: Arc<OpLog>) -> Ps {
+        Ps { scripts_dir, log, hardened: true }
+    }
+
+    fn command(&self, script: &Path) -> Command {
+        let mut cmd = Command::new(powershell_exe());
+        cmd.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]).arg(script);
+        if self.hardened {
+            let (win, sys) = (crate::paths::windir(), crate::paths::system32());
+            let mut path = sys.clone().into_os_string();
+            path.push(";");
+            path.push(&win);
+            path.push(";");
+            path.push(sys.join("Wbem"));
+            cmd.env("SystemRoot", &win).env("windir", &win).env("PATH", path);
+            // `Add-Type` compila nella cartella temporanea e poi carica il risultato: anche quella dev'essere protetta.
+            cmd.env("TEMP", &self.scripts_dir).env("TMP", &self.scripts_dir);
+        }
+        cmd
     }
 
     pub fn available(&self) -> bool {
@@ -127,6 +155,9 @@ impl Ps {
     fn materialize(&self, s: &Script) -> Result<PathBuf> {
         let path = self.scripts_dir.join(format!("{}.ps1", s.name));
         let mut content = String::new();
+        if self.hardened {
+            content.push_str(SYSTEM_MODULES_ONLY);
+        }
         if s.common {
             content.push_str(COMMON);
             content.push('\n');
@@ -136,7 +167,10 @@ impl Ps {
         let wanted = format!("\u{feff}{}", content.replace("\r\n", "\n").replace('\n', "\r\n"));
         let needs_write = std::fs::read_to_string(&path).map(|cur| cur != wanted).unwrap_or(true);
         if needs_write {
-            std::fs::create_dir_all(&self.scripts_dir)?;
+            // La cartella protetta non si ricrea mai da qui: nascerebbe con i permessi normali.
+            if !self.hardened {
+                std::fs::create_dir_all(&self.scripts_dir)?;
+            }
             std::fs::write(&path, wanted).with_context(|| format!("scrittura script {}", path.display()))?;
         }
         Ok(path)
@@ -149,8 +183,7 @@ impl Ps {
             bail!("PowerShell non disponibile: il sistema operativo non è Windows");
         }
         let path = self.materialize(s)?;
-        let mut cmd = Command::new(powershell_exe());
-        cmd.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]).arg(&path);
+        let mut cmd = self.command(&path);
         if let Some(p) = params {
             cmd.env("COBALTO_PARAMS", p.to_string());
         }
@@ -179,8 +212,7 @@ impl Ps {
             bail!("PowerShell non disponibile: il sistema operativo non è Windows");
         }
         let path = self.materialize(s)?;
-        let mut cmd = Command::new(powershell_exe());
-        cmd.args(["-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File"]).arg(&path);
+        let mut cmd = self.command(&path);
         hide_window(&mut cmd);
         cmd.env("COBALTO_PARENT_PID", std::process::id().to_string());
         cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null());
@@ -228,22 +260,34 @@ pub fn parse_json_output(text: &str) -> Result<Value> {
     }
 }
 
-/// Esegue un comando con timeout, finestra nascosta e output limitato.
+/// Dopo la fine del programma, quanto aspettare che i suoi canali di uscita si chiudano: un programma avviato da lui e
+/// ancora attivo può tenerli aperti anche per ore.
+const DRAIN: Duration = Duration::from_secs(3);
+
+/// Esegue un comando con timeout, finestra nascosta e output limitato. Allo scadere del tempo chiude il programma **e
+/// tutti quelli che ha avviato**; in ogni caso ritorna entro `timeout` più un breve margine.
 pub fn exec(mut cmd: Command, timeout: Duration) -> Result<ExecOut> {
     hide_window(&mut cmd);
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
     cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let started = Instant::now();
     let mut child = cmd.spawn().context("avvio del comando")?;
-    let mut so = child.stdout.take().ok_or_else(|| anyhow!("stdout non disponibile"))?;
-    let mut se = child.stderr.take().ok_or_else(|| anyhow!("stderr non disponibile"))?;
-    let t_out = std::thread::spawn(move || read_capped(&mut so));
-    let t_err = std::thread::spawn(move || read_capped(&mut se));
+    let tree = crate::winsys::ProcessTree::attach(&child);
+    let out = Capture::start(child.stdout.take().ok_or_else(|| anyhow!("stdout non disponibile"))?);
+    let err = Capture::start(child.stderr.take().ok_or_else(|| anyhow!("stderr non disponibile"))?);
     let mut timed_out = false;
     let status = loop {
         match child.try_wait() {
             Ok(Some(st)) => break Some(st),
             Ok(None) => {
                 if started.elapsed() >= timeout {
+                    if let Some(t) = &tree {
+                        t.kill();
+                    }
                     let _ = child.kill();
                     let _ = child.wait();
                     timed_out = true;
@@ -254,8 +298,9 @@ pub fn exec(mut cmd: Command, timeout: Duration) -> Result<ExecOut> {
             Err(e) => return Err(anyhow!(e)),
         }
     };
-    let stdout = t_out.join().unwrap_or_default();
-    let stderr = t_err.join().unwrap_or_default();
+    let deadline = Instant::now() + DRAIN;
+    let stdout = out.finish(deadline);
+    let stderr = err.finish(deadline);
     Ok(ExecOut {
         code: status.and_then(|s| s.code()),
         stdout: String::from_utf8_lossy(&stdout).into_owned(),
@@ -265,20 +310,42 @@ pub fn exec(mut cmd: Command, timeout: Duration) -> Result<ExecOut> {
     })
 }
 
-fn read_capped(r: &mut impl Read) -> Vec<u8> {
-    let mut buf = Vec::new();
-    let mut chunk = [0u8; 16384];
-    loop {
-        match r.read(&mut chunk) {
-            Ok(0) | Err(_) => break,
-            Ok(n) => {
-                if buf.len() + n <= MAX_OUTPUT {
-                    buf.extend_from_slice(&chunk[..n]);
+/// Lettura di un canale di uscita in un thread a parte. Non si aspetta mai il thread senza un limite di tempo.
+struct Capture {
+    buf: Arc<Mutex<Vec<u8>>>,
+    done: mpsc::Receiver<()>,
+}
+
+impl Capture {
+    fn start(mut r: impl Read + Send + 'static) -> Capture {
+        let buf = Arc::new(Mutex::new(Vec::new()));
+        let (tx, done) = mpsc::channel();
+        let shared = buf.clone();
+        std::thread::spawn(move || {
+            let mut chunk = [0u8; 16384];
+            loop {
+                match r.read(&mut chunk) {
+                    Ok(0) => break,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(_) => break,
+                    Ok(n) => {
+                        let mut b = shared.lock().unwrap_or_else(|e| e.into_inner());
+                        if b.len() + n <= MAX_OUTPUT {
+                            b.extend_from_slice(&chunk[..n]);
+                        }
+                    }
                 }
             }
-        }
+            let _ = tx.send(());
+        });
+        Capture { buf, done }
     }
-    buf
+
+    /// Ciò che è arrivato alla chiusura del canale o, al più tardi, alla scadenza.
+    fn finish(self, deadline: Instant) -> Vec<u8> {
+        let _ = self.done.recv_timeout(deadline.saturating_duration_since(Instant::now()));
+        std::mem::take(&mut *self.buf.lock().unwrap_or_else(|e| e.into_inner()))
+    }
 }
 
 /// `true` se il processo corrente ha un token amministrativo elevato.
@@ -288,7 +355,7 @@ pub fn is_elevated() -> bool {
     if !cfg!(windows) {
         return false;
     }
-    let mut cmd = Command::new("whoami");
+    let mut cmd = Command::new(if cfg!(windows) { crate::paths::system_exe("whoami.exe") } else { "whoami".into() });
     cmd.args(["/groups", "/fo", "csv", "/nh"]);
     match exec(cmd, Duration::from_secs(8)) {
         Ok(o) if o.ok() => o.stdout.contains("S-1-16-12288") || o.stdout.contains("S-1-16-16384"),
@@ -336,5 +403,61 @@ mod tests {
         c.args(["-c", "sleep 5"]);
         let o = exec(c, Duration::from_millis(200)).unwrap();
         assert!(o.timed_out);
+    }
+
+    /// Il programma avviato ne avvia un altro che tiene aperta l'uscita (come PowerShell con sfc): il timeout vale per tutti.
+    #[cfg(unix)]
+    #[test]
+    fn timeout_also_stops_the_programs_started_by_the_command() {
+        let d = tempfile::tempdir().unwrap();
+        let mark = d.path().join("vivo");
+        let mut c = Command::new("sh");
+        c.args(["-c", "echo prima; (sleep 2; touch \"$1\") ; true", "sh"]).arg(&mark);
+        let t = Instant::now();
+        let o = exec(c, Duration::from_millis(300)).unwrap();
+        assert!(o.timed_out);
+        assert_eq!(o.stdout.trim(), "prima", "ciò che era già stato scritto non si perde");
+        assert!(t.elapsed() < Duration::from_millis(1500), "{:?}", t.elapsed());
+        std::thread::sleep(Duration::from_millis(2300));
+        assert!(!mark.exists(), "anche il secondo programma va chiuso");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_left_open_does_not_block_a_finished_command() {
+        let mut c = Command::new("sh");
+        c.args(["-c", "echo fatto; sleep 20 &"]);
+        let t = Instant::now();
+        let o = exec(c, Duration::from_secs(60)).unwrap();
+        assert!(o.ok());
+        assert_eq!(o.stdout.trim(), "fatto");
+        assert!(t.elapsed() < Duration::from_secs(8), "{:?}", t.elapsed());
+    }
+
+    /// Stesso caso su Windows, con programmi di sistema innocui.
+    #[cfg(windows)]
+    #[test]
+    fn timeout_also_stops_the_programs_started_by_the_command() {
+        let mut c = Command::new(crate::paths::system_exe("cmd.exe"));
+        c.args(["/c", "ping -n 20 127.0.0.1 & rem"]);
+        let t = Instant::now();
+        let o = exec(c, Duration::from_millis(1500)).unwrap();
+        assert!(o.timed_out);
+        // Senza il gruppo di processi si aspetterebbe tutto DRAIN, perché ping terrebbe aperta l'uscita.
+        assert!(t.elapsed() < Duration::from_secs(4), "{:?}", t.elapsed());
+    }
+
+    #[test]
+    fn hardened_scripts_use_only_windows_modules_and_never_recreate_the_folder() {
+        let d = tempfile::tempdir().unwrap();
+        let log = Arc::new(OpLog::new(Arc::new(crate::db::Db::open_in_memory().unwrap()), d.path().join("op.log")));
+        let ps = Ps::new_hardened(d.path().to_path_buf(), log.clone());
+        let text = std::fs::read_to_string(ps.materialize(&scripts::PROBE).unwrap()).unwrap();
+        assert!(text.starts_with("\u{feff}$env:PSModulePath = \"$PSHOME\\Modules\"\r\n"), "{}", &text[..80]);
+        let gone = d.path().join("sparita");
+        assert!(Ps::new_hardened(gone.clone(), log.clone()).materialize(&scripts::PROBE).is_err());
+        assert!(!gone.exists());
+        let normal = Ps::new(d.path().join("normale"), log).materialize(&scripts::PROBE).unwrap();
+        assert!(!std::fs::read_to_string(normal).unwrap().contains("PSModulePath"));
     }
 }

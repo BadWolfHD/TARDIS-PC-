@@ -21,6 +21,7 @@ use crate::thermal::{self, TempState};
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct Weights {
     pub hardware: f64,
@@ -38,6 +39,7 @@ impl Default for Weights {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct Thresholds {
     pub disk_free_warn_pct: f64,
@@ -78,6 +80,7 @@ impl Default for Thresholds {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(default)]
 pub struct HealthConfig {
     pub weights: Weights,
@@ -94,6 +97,7 @@ impl Default for HealthConfig {
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum CheckStatus {
     Ok,
@@ -107,6 +111,7 @@ pub enum CheckStatus {
 /// `Possible`: inferenza o lettura a bassa affidabilità: può essere un falso allarme.
 /// `Unavailable`: il dato non c'è (non è un problema).
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "snake_case")]
 pub enum CheckClass {
     Real,
@@ -115,6 +120,7 @@ pub enum CheckClass {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Check {
     pub id: String,
     pub category: String,
@@ -130,6 +136,7 @@ pub struct Check {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct CategoryScore {
     pub id: String,
     pub name: String,
@@ -142,6 +149,7 @@ pub struct CategoryScore {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Factor {
     pub check_id: String,
     pub title: String,
@@ -154,6 +162,7 @@ pub struct Factor {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct HealthReport {
     pub generated_ms: i64,
     pub total: Option<u32>,
@@ -245,11 +254,7 @@ pub fn compute(inp: &HealthInputs, cfg: &HealthConfig) -> HealthReport {
     }
     let w_all: f64 = categories.iter().map(|c| c.weight).sum();
     let w_av: f64 = categories.iter().filter(|c| c.score.is_some()).map(|c| c.weight).sum();
-    let total = if w_av > 0.0 {
-        Some((categories.iter().filter_map(|c| c.score.map(|s| s as f64 * c.weight)).sum::<f64>() / w_av).round() as u32)
-    } else {
-        None
-    };
+    let total = if w_av > 0.0 { Some((categories.iter().filter_map(|c| c.score.map(|s| s as f64 * c.weight)).sum::<f64>() / w_av).round() as u32) } else { None };
     let coverage = if w_all > 0.0 { (w_av * 100.0 / w_all).round() as u32 } else { 0 };
     let mut factors: Vec<Factor> = Vec::new();
     for c in &categories {
@@ -314,10 +319,32 @@ fn hardware(b: &mut Builder, i: &HealthInputs) {
         let bad: Vec<&&PhysicalDisk> = known.iter().filter(|d| !d.health.eq_ignore_ascii_case("healthy")).collect();
         let crit = bad.iter().any(|d| d.health.eq_ignore_ascii_case("unhealthy"));
         if bad.is_empty() {
-            b.add(cat, "hw_disk_health", "Stato dei dischi", CheckStatus::Ok, CheckClass::Real, format!("{} disco/i dichiarato/i «sani» da Windows (stato «Healthy»).", known.len()), vec![], 1.0, Some("smart"), None);
+            b.add(
+                cat,
+                "hw_disk_health",
+                "Stato dei dischi",
+                CheckStatus::Ok,
+                CheckClass::Real,
+                format!("{} disco/i dichiarato/i «sani» da Windows (stato «Healthy»).", known.len()),
+                vec![],
+                1.0,
+                Some("smart"),
+                None,
+            );
         } else {
             let ev = bad.iter().map(|d| format!("{}: {} ({})", d.name, d.health, d.op)).collect();
-            b.add(cat, "hw_disk_health", "Stato dei dischi", if crit { CheckStatus::Critical } else { CheckStatus::Warning }, CheckClass::Real, "Windows segnala un problema di salute su almeno un disco.", ev, 1.5, Some("smart"), Some("Esegui subito un backup dei dati importanti e verifica il disco con lo strumento del produttore."));
+            b.add(
+                cat,
+                "hw_disk_health",
+                "Stato dei dischi",
+                if crit { CheckStatus::Critical } else { CheckStatus::Warning },
+                CheckClass::Real,
+                "Windows segnala un problema di salute su almeno un disco.",
+                ev,
+                1.5,
+                Some("smart"),
+                Some("Esegui subito un backup dei dati importanti e verifica il disco con lo strumento del produttore."),
+            );
         }
     }
     // Previsione guasto (SMART predittivo)
@@ -326,10 +353,25 @@ fn hardware(b: &mut Builder, i: &HealthInputs) {
         if failing.is_empty() {
             b.add(cat, "hw_smart_predict", "Previsione di guasto (SMART)", CheckStatus::Ok, CheckClass::Real, "Nessun disco prevede un guasto imminente.", vec![], 1.0, Some("smart"), None);
         } else {
-            b.add(cat, "hw_smart_predict", "Previsione di guasto (SMART)", CheckStatus::Critical, CheckClass::Real, "Un disco segnala un guasto imminente.", failing, 1.5, Some("smart"), Some("Copia subito i dati su un altro disco: la previsione di guasto è un'allerta seria."));
+            b.add(
+                cat,
+                "hw_smart_predict",
+                "Previsione di guasto (SMART)",
+                CheckStatus::Critical,
+                CheckClass::Real,
+                "Un disco segnala un guasto imminente.",
+                failing,
+                1.5,
+                Some("smart"),
+                Some("Copia subito i dati su un altro disco: la previsione di guasto è un'allerta seria."),
+            );
         }
     } else {
-        let why = if i.inv.predict_error.is_empty() { "Windows non espone lo stato SMART predittivo su questo sistema.".to_string() } else { "Per leggere lo SMART predittivo servono privilegi di amministratore.".to_string() };
+        let why = if i.inv.predict_error.is_empty() {
+            "Windows non espone lo stato SMART predittivo su questo sistema.".to_string()
+        } else {
+            "Per leggere lo SMART predittivo servono privilegi di amministratore.".to_string()
+        };
         b.unavailable(cat, "hw_smart_predict", "Previsione di guasto (SMART)", why, Some("smart"));
     }
     // Usura SSD
@@ -361,9 +403,31 @@ fn hardware(b: &mut Builder, i: &HealthInputs) {
     if !have_err_counters {
         b.unavailable(cat, "hw_disk_errors", "Errori di lettura/scrittura dei dischi", "Contatori non esposti da questi dischi.", Some("smart"));
     } else if errs.is_empty() {
-        b.add(cat, "hw_disk_errors", "Errori di lettura/scrittura dei dischi", CheckStatus::Ok, CheckClass::Real, "Nessun errore registrato dai contatori dei dischi.", vec![], 1.0, Some("smart"), None);
+        b.add(
+            cat,
+            "hw_disk_errors",
+            "Errori di lettura/scrittura dei dischi",
+            CheckStatus::Ok,
+            CheckClass::Real,
+            "Nessun errore registrato dai contatori dei dischi.",
+            vec![],
+            1.0,
+            Some("smart"),
+            None,
+        );
     } else {
-        b.add(cat, "hw_disk_errors", "Errori di lettura/scrittura dei dischi", CheckStatus::Warning, CheckClass::Possible, "I contatori dei dischi riportano errori (possono includere errori già corretti).", errs, 1.0, Some("smart"), None);
+        b.add(
+            cat,
+            "hw_disk_errors",
+            "Errori di lettura/scrittura dei dischi",
+            CheckStatus::Warning,
+            CheckClass::Possible,
+            "I contatori dei dischi riportano errori (possono includere errori già corretti).",
+            errs,
+            1.0,
+            Some("smart"),
+            None,
+        );
     }
     // Eventi di stabilità
     match i.stability {
@@ -375,7 +439,18 @@ fn hardware(b: &mut Builder, i: &HealthInputs) {
             let t = &b.cfg.thresholds;
             match count(&s.whea) {
                 None => b.unavailable(cat, "hw_whea", "Errori hardware segnalati da Windows (WHEA)", "Registro eventi non leggibile (potrebbero servire privilegi di amministratore).", Some("whea")),
-                Some(0) => b.add(cat, "hw_whea", "Errori hardware segnalati da Windows (WHEA)", CheckStatus::Ok, CheckClass::Real, format!("Nessun errore hardware negli ultimi {} giorni.", s.days), vec![], 1.0, Some("whea"), None),
+                Some(0) => b.add(
+                    cat,
+                    "hw_whea",
+                    "Errori hardware segnalati da Windows (WHEA)",
+                    CheckStatus::Ok,
+                    CheckClass::Real,
+                    format!("Nessun errore hardware negli ultimi {} giorni.", s.days),
+                    vec![],
+                    1.0,
+                    Some("whea"),
+                    None,
+                ),
                 Some(n) => {
                     let st = if n >= t.stability_crit_events { CheckStatus::Critical } else { CheckStatus::Warning };
                     let mut ev = vec![format!("{n} eventi negli ultimi {} giorni", s.days)];
@@ -384,7 +459,18 @@ fn hardware(b: &mut Builder, i: &HealthInputs) {
                             ev.push(format!("Ultimo: {}", e.sample));
                         }
                     }
-                    b.add(cat, "hw_whea", "Errori hardware segnalati da Windows (WHEA)", st, CheckClass::Real, "Windows ha registrato errori hardware (CPU, RAM, bus PCIe...). Possono essere errori corretti, ma se ripetuti indicano un componente instabile.", ev, 1.5, Some("whea"), Some("Controlla temperature, eventuali overclock/XMP instabili e aggiorna BIOS e driver dal sito del produttore."));
+                    b.add(
+                        cat,
+                        "hw_whea",
+                        "Errori hardware segnalati da Windows (WHEA)",
+                        st,
+                        CheckClass::Real,
+                        "Windows ha registrato errori hardware (CPU, RAM, bus PCIe...). Possono essere errori corretti, ma se ripetuti indicano un componente instabile.",
+                        ev,
+                        1.5,
+                        Some("whea"),
+                        Some("Controlla temperature, eventuali overclock/XMP instabili e aggiorna BIOS e driver dal sito del produttore."),
+                    );
                 }
             }
             let bug = count(&s.bugcheck);
@@ -405,10 +491,32 @@ fn hardware(b: &mut Builder, i: &HealthInputs) {
                     ev.push(format!("{n} reset del driver video (TDR)"));
                 }
                 if total == 0 {
-                    b.add(cat, "hw_crashes", "Arresti anomali e riavvii imprevisti", CheckStatus::Ok, CheckClass::Real, format!("Nessun arresto anomalo negli ultimi {} giorni.", s.days), vec![], 1.0, Some("crash"), None);
+                    b.add(
+                        cat,
+                        "hw_crashes",
+                        "Arresti anomali e riavvii imprevisti",
+                        CheckStatus::Ok,
+                        CheckClass::Real,
+                        format!("Nessun arresto anomalo negli ultimi {} giorni.", s.days),
+                        vec![],
+                        1.0,
+                        Some("crash"),
+                        None,
+                    );
                 } else {
                     let st = if bug.unwrap_or(0) >= 3 || total >= t.stability_crit_events * 2 { CheckStatus::Critical } else { CheckStatus::Warning };
-                    b.add(cat, "hw_crashes", "Arresti anomali e riavvii imprevisti", st, if bug.unwrap_or(0) > 0 { CheckClass::Real } else { CheckClass::Possible }, "Windows ha registrato arresti anomali o reset del driver video.", ev, 1.0, Some("crash"), Some("Annota quando succede (gioco? carico?). Controlla temperature e alimentazione e aggiorna il driver video."));
+                    b.add(
+                        cat,
+                        "hw_crashes",
+                        "Arresti anomali e riavvii imprevisti",
+                        st,
+                        if bug.unwrap_or(0) > 0 { CheckClass::Real } else { CheckClass::Possible },
+                        "Windows ha registrato arresti anomali o reset del driver video.",
+                        ev,
+                        1.0,
+                        Some("crash"),
+                        Some("Annota quando succede (gioco? carico?). Controlla temperature e alimentazione e aggiorna il driver video."),
+                    );
                 }
             }
         }
@@ -428,7 +536,10 @@ fn temperature(b: &mut Builder, i: &HealthInputs) {
             let class = if conf_low { CheckClass::Possible } else { CheckClass::Real };
             let ev = vec![
                 format!("Picco {peak:.0} °C, 90° percentile {p90:.0} °C negli ultimi {} minuti", (st.window_secs / 60).max(1)),
-                format!("Soglie per questo modello: calda ≥ {:.0} °C, alta ≥ {:.0} °C, vicina al limite ≥ {:.0} °C (massimo di riferimento {:.0} °C)", prof.bands.warm, prof.bands.high, prof.bands.critical, prof.tmax),
+                format!(
+                    "Soglie per questo modello: calda ≥ {:.0} °C, alta ≥ {:.0} °C, vicina al limite ≥ {:.0} °C (massimo di riferimento {:.0} °C)",
+                    prof.bands.warm, prof.bands.high, prof.bands.critical, prof.tmax
+                ),
                 format!("Origine soglia: {}", prof.source),
             ];
             let state_peak = prof.bands.classify(peak);
@@ -444,12 +555,22 @@ fn temperature(b: &mut Builder, i: &HealthInputs) {
             };
             b.add(cat, "temp_cpu", "Temperatura CPU", status, class, msg, ev, 1.0, Some("cpu_temp"), Some("Verifica la polvere nel dissipatore, il flusso d'aria nel case e la pasta termica."));
         }
-        _ => b.unavailable(cat, "temp_cpu", "Temperatura CPU", "Sensore non disponibile: Windows non espone la temperatura dei core senza un driver di sensori. Non è un problema del PC.", Some("cpu_temp")),
+        _ => b.unavailable(
+            cat,
+            "temp_cpu",
+            "Temperatura CPU",
+            "Sensore non disponibile: Windows non espone la temperatura dei core senza un driver di sensori. Non è un problema del PC.",
+            Some("cpu_temp"),
+        ),
     }
     // GPU
     match st.gpu_temp_peak {
         Some(peak) => {
-            let (slow, maxop) = i.latest.and_then(|l| l.gpus.iter().find(|g| g.temp_slowdown_c.is_some() || g.temp_max_operating_c.is_some())).map(|g| (g.temp_slowdown_c, g.temp_max_operating_c)).unwrap_or((None, None));
+            let (slow, maxop) = i
+                .latest
+                .and_then(|l| l.gpus.iter().find(|g| g.temp_slowdown_c.is_some() || g.temp_max_operating_c.is_some()))
+                .map(|g| (g.temp_slowdown_c, g.temp_max_operating_c))
+                .unwrap_or((None, None));
             let prof = thermal::gpu_profile(slow, maxop);
             let p90 = st.gpu_temp_p90.unwrap_or(peak);
             let class = if prof.confidence == Confidence::Low { CheckClass::Possible } else { CheckClass::Real };
@@ -465,20 +586,65 @@ fn temperature(b: &mut Builder, i: &HealthInputs) {
             } else {
                 (CheckStatus::Ok, "Temperatura della scheda video nella norma.")
             };
-            b.add(cat, "temp_gpu", "Temperatura scheda video", status, class, msg, ev, 1.0, Some("gpu_temp"), Some("Controlla ventole, polvere e flusso d'aria; valuta una curva ventole più aggressiva."));
+            b.add(
+                cat,
+                "temp_gpu",
+                "Temperatura scheda video",
+                status,
+                class,
+                msg,
+                ev,
+                1.0,
+                Some("gpu_temp"),
+                Some("Controlla ventole, polvere e flusso d'aria; valuta una curva ventole più aggressiva."),
+            );
         }
-        None => b.unavailable(cat, "temp_gpu", "Temperatura scheda video", "Sensore non disponibile per questa scheda senza i sensori avanzati (le schede NVIDIA la espongono tramite il driver).", Some("gpu_temp")),
+        None => b.unavailable(
+            cat,
+            "temp_gpu",
+            "Temperatura scheda video",
+            "Sensore non disponibile per questa scheda senza i sensori avanzati (le schede NVIDIA la espongono tramite il driver).",
+            Some("gpu_temp"),
+        ),
     }
     // Throttling dichiarato dal driver
     if i.latest.map(|l| l.gpus.iter().any(|g| g.source.contains("nvidia"))).unwrap_or(false) {
         let thermal_seen: Vec<&String> = st.gpu_throttle_seen.iter().filter(|r| r.contains("termico")).collect();
         if thermal_seen.is_empty() {
-            b.add(cat, "temp_throttle", "Rallentamento termico della scheda video", CheckStatus::Ok, CheckClass::Real, "Il driver non ha segnalato rallentamenti per temperatura.", vec![], 1.0, Some("throttling"), None);
+            b.add(
+                cat,
+                "temp_throttle",
+                "Rallentamento termico della scheda video",
+                CheckStatus::Ok,
+                CheckClass::Real,
+                "Il driver non ha segnalato rallentamenti per temperatura.",
+                vec![],
+                1.0,
+                Some("throttling"),
+                None,
+            );
         } else {
-            b.add(cat, "temp_throttle", "Rallentamento termico della scheda video", CheckStatus::Warning, CheckClass::Real, "Il driver NVIDIA ha dichiarato un rallentamento per temperatura.", thermal_seen.iter().map(|s| s.to_string()).collect(), 1.0, Some("throttling"), Some("La scheda sta riducendo la frequenza per scaldare meno: migliora il raffreddamento."));
+            b.add(
+                cat,
+                "temp_throttle",
+                "Rallentamento termico della scheda video",
+                CheckStatus::Warning,
+                CheckClass::Real,
+                "Il driver NVIDIA ha dichiarato un rallentamento per temperatura.",
+                thermal_seen.iter().map(|s| s.to_string()).collect(),
+                1.0,
+                Some("throttling"),
+                Some("La scheda sta riducendo la frequenza per scaldare meno: migliora il raffreddamento."),
+            );
         }
     } else {
-        b.unavailable(cat, "temp_throttle", "Rallentamento termico della scheda video", "Il rilevamento diretto del throttling è disponibile solo per le schede NVIDIA con driver ufficiale.", Some("throttling"));
+        b.unavailable(
+            cat,
+            "temp_throttle",
+            "Rallentamento termico della scheda video",
+            "Il rilevamento diretto del throttling è disponibile solo per le schede NVIDIA con driver ufficiale.",
+            Some("throttling"),
+        );
     }
     // Dischi
     let mut temps: Vec<(String, f64, thermal::ThermalProfile)> = Vec::new();
@@ -520,15 +686,48 @@ fn performance(b: &mut Builder, i: &HealthInputs) {
     } else {
         let ev = vec![format!("Media {:.0}%, picco {:.0}% su {} campioni", st.cpu_avg, st.cpu_peak, st.samples)];
         if st.cpu_avg >= t.cpu_avg_warn_pct {
-            b.add(cat, "perf_cpu", "Carico medio della CPU", CheckStatus::Warning, CheckClass::Possible, "Il carico medio recente è alto: può essere lavoro legittimo (gioco, rendering) o un programma in background.", ev, 1.0, Some("cpu_usage"), Some("Guarda in «Ottimizzazione» quali processi consumano di più."));
+            b.add(
+                cat,
+                "perf_cpu",
+                "Carico medio della CPU",
+                CheckStatus::Warning,
+                CheckClass::Possible,
+                "Il carico medio recente è alto: può essere lavoro legittimo (gioco, rendering) o un programma in background.",
+                ev,
+                1.0,
+                Some("cpu_usage"),
+                Some("Guarda in «Ottimizzazione» quali processi consumano di più."),
+            );
         } else {
             b.add(cat, "perf_cpu", "Carico medio della CPU", CheckStatus::Ok, CheckClass::Real, "Carico CPU nella norma.", ev, 1.0, Some("cpu_usage"), None);
         }
         let ev = vec![format!("Media {:.0}%, picco {:.0}%, minimo disponibile {:.0} MB", st.mem_pct_avg, st.mem_pct_peak, st.mem_avail_min_mb)];
         if st.mem_pct_avg >= t.ram_crit_pct {
-            b.add(cat, "perf_ram", "Memoria RAM", CheckStatus::Critical, CheckClass::Real, "La RAM è quasi esaurita: Windows userà il disco come memoria e tutto rallenterà.", ev, 1.0, Some("ram_usage"), Some("Chiudi i programmi pesanti o valuta di aggiungere RAM."));
+            b.add(
+                cat,
+                "perf_ram",
+                "Memoria RAM",
+                CheckStatus::Critical,
+                CheckClass::Real,
+                "La RAM è quasi esaurita: Windows userà il disco come memoria e tutto rallenterà.",
+                ev,
+                1.0,
+                Some("ram_usage"),
+                Some("Chiudi i programmi pesanti o valuta di aggiungere RAM."),
+            );
         } else if st.mem_pct_avg >= t.ram_warn_pct {
-            b.add(cat, "perf_ram", "Memoria RAM", CheckStatus::Warning, CheckClass::Real, "La RAM è molto utilizzata.", ev, 1.0, Some("ram_usage"), Some("Chiudi i programmi che non usi (browser con molte schede, launcher)."));
+            b.add(
+                cat,
+                "perf_ram",
+                "Memoria RAM",
+                CheckStatus::Warning,
+                CheckClass::Real,
+                "La RAM è molto utilizzata.",
+                ev,
+                1.0,
+                Some("ram_usage"),
+                Some("Chiudi i programmi che non usi (browser con molte schede, launcher)."),
+            );
         } else {
             b.add(cat, "perf_ram", "Memoria RAM", CheckStatus::Ok, CheckClass::Real, "Uso della RAM nella norma.", ev, 1.0, Some("ram_usage"), None);
         }
@@ -540,19 +739,63 @@ fn performance(b: &mut Builder, i: &HealthInputs) {
     } else if p.active_guid == "a1841308-3541-4fab-bc81-f71556f20b4a" {
         let laptop_on_bat = p.has_battery == Some(true);
         if laptop_on_bat {
-            b.add(cat, "perf_power", "Piano di alimentazione", CheckStatus::Info, CheckClass::Real, "Risparmio energia attivo: normale su un portatile a batteria, ma limita le prestazioni.", vec![format!("Piano attivo: {}", p.active_name)], 1.0, Some("power_plan"), None);
+            b.add(
+                cat,
+                "perf_power",
+                "Piano di alimentazione",
+                CheckStatus::Info,
+                CheckClass::Real,
+                "Risparmio energia attivo: normale su un portatile a batteria, ma limita le prestazioni.",
+                vec![format!("Piano attivo: {}", p.active_name)],
+                1.0,
+                Some("power_plan"),
+                None,
+            );
         } else {
-            b.add(cat, "perf_power", "Piano di alimentazione", CheckStatus::Warning, CheckClass::Real, "Il piano «Risparmio energia» limita la CPU anche su un PC fisso.", vec![format!("Piano attivo: {}", p.active_name)], 1.0, Some("power_plan"), Some("Passa a «Bilanciato» o «Prestazioni elevate» da «Ottimizzazione» (modifica reversibile)."));
+            b.add(
+                cat,
+                "perf_power",
+                "Piano di alimentazione",
+                CheckStatus::Warning,
+                CheckClass::Real,
+                "Il piano «Risparmio energia» limita la CPU anche su un PC fisso.",
+                vec![format!("Piano attivo: {}", p.active_name)],
+                1.0,
+                Some("power_plan"),
+                Some("Passa a «Bilanciato» o «Prestazioni elevate» da «Ottimizzazione» (modifica reversibile)."),
+            );
         }
     } else {
-        b.add(cat, "perf_power", "Piano di alimentazione", CheckStatus::Ok, CheckClass::Real, "Piano di alimentazione adeguato.", vec![format!("Piano attivo: {}", p.active_name)], 1.0, Some("power_plan"), None);
+        b.add(
+            cat,
+            "perf_power",
+            "Piano di alimentazione",
+            CheckStatus::Ok,
+            CheckClass::Real,
+            "Piano di alimentazione adeguato.",
+            vec![format!("Piano attivo: {}", p.active_name)],
+            1.0,
+            Some("power_plan"),
+            None,
+        );
     }
     // Uptime
     match i.inv.os.last_boot_ms {
         Some(boot) => {
             let days = (i.now_ms - boot) as f64 / DAY_MS;
             if days >= t.uptime_info_days {
-                b.add(cat, "perf_uptime", "Tempo dall'ultimo riavvio", CheckStatus::Info, CheckClass::Possible, format!("Il PC è acceso da {days:.0} giorni: un riavvio libera memoria e applica gli aggiornamenti."), vec![], 1.0, Some("uptime"), Some("Riavvia quando puoi."));
+                b.add(
+                    cat,
+                    "perf_uptime",
+                    "Tempo dall'ultimo riavvio",
+                    CheckStatus::Info,
+                    CheckClass::Possible,
+                    format!("Il PC è acceso da {days:.0} giorni: un riavvio libera memoria e applica gli aggiornamenti."),
+                    vec![],
+                    1.0,
+                    Some("uptime"),
+                    Some("Riavvia quando puoi."),
+                );
             } else {
                 b.add(cat, "perf_uptime", "Tempo dall'ultimo riavvio", CheckStatus::Ok, CheckClass::Real, format!("Ultimo riavvio {days:.1} giorni fa."), vec![], 1.0, Some("uptime"), None);
             }
@@ -600,14 +843,36 @@ fn storage(b: &mut Builder, i: &HealthInputs) {
         if low.is_empty() {
             b.add(cat, "stor_other", "Spazio libero sugli altri dischi", CheckStatus::Ok, CheckClass::Real, "Spazio sufficiente sugli altri volumi.", vec![], 0.5, Some("disk_space"), None);
         } else {
-            b.add(cat, "stor_other", "Spazio libero sugli altri dischi", if crit { CheckStatus::Critical } else { CheckStatus::Warning }, CheckClass::Real, "Uno o più volumi stanno finendo lo spazio.", low, 0.5, Some("disk_space"), None);
+            b.add(
+                cat,
+                "stor_other",
+                "Spazio libero sugli altri dischi",
+                if crit { CheckStatus::Critical } else { CheckStatus::Warning },
+                CheckClass::Real,
+                "Uno o più volumi stanno finendo lo spazio.",
+                low,
+                0.5,
+                Some("disk_space"),
+                None,
+            );
         }
     }
     // Tipo di supporto del disco di sistema
     if let Some(v) = sys {
         let kind = v.disk_number.and_then(|n| i.inv.disks.iter().find(|d| d.number == n.to_string())).map(|d| d.media.to_lowercase());
         match kind.as_deref() {
-            Some("hdd") => b.add(cat, "stor_media", "Tipo di disco di sistema", CheckStatus::Info, CheckClass::Real, "Windows è installato su un disco meccanico (HDD): un SSD migliorerebbe molto avvio e reattività.", vec![], 1.0, Some("hdd_ssd"), None),
+            Some("hdd") => b.add(
+                cat,
+                "stor_media",
+                "Tipo di disco di sistema",
+                CheckStatus::Info,
+                CheckClass::Real,
+                "Windows è installato su un disco meccanico (HDD): un SSD migliorerebbe molto avvio e reattività.",
+                vec![],
+                1.0,
+                Some("hdd_ssd"),
+                None,
+            ),
             Some("ssd") => b.add(cat, "stor_media", "Tipo di disco di sistema", CheckStatus::Ok, CheckClass::Real, "Windows è su un SSD.", vec![], 1.0, Some("hdd_ssd"), None),
             _ => b.unavailable(cat, "stor_media", "Tipo di disco di sistema", "Tipo di supporto non rilevato.", Some("hdd_ssd")),
         }
@@ -624,7 +889,18 @@ fn software(b: &mut Builder, i: &HealthInputs) {
     if real_gpus.is_empty() {
         b.unavailable(cat, "sw_gpu_driver", "Driver della scheda video", if i.inv.is_windows { "Nessuna scheda video rilevata da Windows." } else { "Disponibile solo su Windows." }, Some("driver"));
     } else if real_gpus.iter().any(|g| g.name.to_lowercase().contains("microsoft basic")) {
-        b.add(cat, "sw_gpu_driver", "Driver della scheda video", CheckStatus::Critical, CheckClass::Real, "Windows sta usando il driver video generico: le prestazioni grafiche saranno molto ridotte.", vec![], 1.0, Some("driver"), Some("Installa il driver dal sito del produttore della scheda video."));
+        b.add(
+            cat,
+            "sw_gpu_driver",
+            "Driver della scheda video",
+            CheckStatus::Critical,
+            CheckClass::Real,
+            "Windows sta usando il driver video generico: le prestazioni grafiche saranno molto ridotte.",
+            vec![],
+            1.0,
+            Some("driver"),
+            Some("Installa il driver dal sito del produttore della scheda video."),
+        );
     } else {
         let old: Vec<String> = real_gpus
             .iter()
@@ -633,9 +909,31 @@ fn software(b: &mut Builder, i: &HealthInputs) {
             .map(|(g, age)| format!("{}: driver {} del {:.0} giorni fa", g.name, g.driver_version, age))
             .collect();
         if old.is_empty() {
-            b.add(cat, "sw_gpu_driver", "Driver della scheda video", CheckStatus::Ok, CheckClass::Real, "Driver video installato e non troppo datato.", real_gpus.iter().map(|g| format!("{}: {} ", g.name, g.driver_version)).collect(), 1.0, Some("driver"), None);
+            b.add(
+                cat,
+                "sw_gpu_driver",
+                "Driver della scheda video",
+                CheckStatus::Ok,
+                CheckClass::Real,
+                "Driver video installato e non troppo datato.",
+                real_gpus.iter().map(|g| format!("{}: {} ", g.name, g.driver_version)).collect(),
+                1.0,
+                Some("driver"),
+                None,
+            );
         } else {
-            b.add(cat, "sw_gpu_driver", "Driver della scheda video", CheckStatus::Warning, CheckClass::Possible, "Il driver video ha più di un anno e mezzo: non è per forza un problema, ma potrebbero esistere versioni più recenti.", old, 1.0, Some("driver"), Some("Controlla la pagina ufficiale del produttore (vedi Driver & Windows)."));
+            b.add(
+                cat,
+                "sw_gpu_driver",
+                "Driver della scheda video",
+                CheckStatus::Warning,
+                CheckClass::Possible,
+                "Il driver video ha più di un anno e mezzo: non è per forza un problema, ma potrebbero esistere versioni più recenti.",
+                old,
+                1.0,
+                Some("driver"),
+                Some("Controlla la pagina ufficiale del produttore (vedi Driver & Windows)."),
+            );
         }
     }
     // Dispositivi con errori
@@ -647,7 +945,18 @@ fn software(b: &mut Builder, i: &HealthInputs) {
                 b.add(cat, "sw_problem_devices", "Dispositivi con errori", CheckStatus::Ok, CheckClass::Real, "Gestione dispositivi non segnala errori.", vec![], 1.0, Some("driver"), None);
             } else {
                 let ev = real.iter().map(|p| format!("{} (codice {}): {}", p.name, p.code.unwrap_or(0), p.explanation)).collect();
-                b.add(cat, "sw_problem_devices", "Dispositivi con errori", if real.len() >= 3 { CheckStatus::Critical } else { CheckStatus::Warning }, CheckClass::Real, format!("{} dispositivo/i con errore in Gestione dispositivi.", real.len()), ev, 1.0, Some("driver"), Some("Reinstalla o aggiorna il driver dal sito del produttore."));
+                b.add(
+                    cat,
+                    "sw_problem_devices",
+                    "Dispositivi con errori",
+                    if real.len() >= 3 { CheckStatus::Critical } else { CheckStatus::Warning },
+                    CheckClass::Real,
+                    format!("{} dispositivo/i con errore in Gestione dispositivi.", real.len()),
+                    ev,
+                    1.0,
+                    Some("driver"),
+                    Some("Reinstalla o aggiorna il driver dal sito del produttore."),
+                );
             }
         }
     }
@@ -658,23 +967,67 @@ fn software(b: &mut Builder, i: &HealthInputs) {
             let age = (i.now_ms - ms) as f64 / DAY_MS;
             let ev = vec![format!("Ultimo aggiornamento riuscito {age:.0} giorni fa")];
             if age > t.update_age_crit_days {
-                b.add(cat, "sw_windows_update", "Ultimo aggiornamento di Windows", CheckStatus::Critical, CheckClass::Real, "Windows non si aggiorna da molto tempo: mancano correzioni di sicurezza.", ev, 1.0, Some("windows_update"), Some("Apri Windows Update e installa gli aggiornamenti."));
+                b.add(
+                    cat,
+                    "sw_windows_update",
+                    "Ultimo aggiornamento di Windows",
+                    CheckStatus::Critical,
+                    CheckClass::Real,
+                    "Windows non si aggiorna da molto tempo: mancano correzioni di sicurezza.",
+                    ev,
+                    1.0,
+                    Some("windows_update"),
+                    Some("Apri Windows Update e installa gli aggiornamenti."),
+                );
             } else if age > t.update_age_warn_days {
-                b.add(cat, "sw_windows_update", "Ultimo aggiornamento di Windows", CheckStatus::Warning, CheckClass::Real, "Aggiornamenti di Windows in ritardo.", ev, 1.0, Some("windows_update"), Some("Apri Windows Update."));
+                b.add(
+                    cat,
+                    "sw_windows_update",
+                    "Ultimo aggiornamento di Windows",
+                    CheckStatus::Warning,
+                    CheckClass::Real,
+                    "Aggiornamenti di Windows in ritardo.",
+                    ev,
+                    1.0,
+                    Some("windows_update"),
+                    Some("Apri Windows Update."),
+                );
             } else {
                 b.add(cat, "sw_windows_update", "Ultimo aggiornamento di Windows", CheckStatus::Ok, CheckClass::Real, "Windows aggiornato di recente.", ev, 1.0, Some("windows_update"), None);
             }
         }
     }
     match i.inv.security.reboot_pending {
-        Some(true) => b.add(cat, "sw_reboot", "Riavvio in sospeso", CheckStatus::Info, CheckClass::Real, "Windows attende un riavvio per completare un aggiornamento.", vec![], 1.0, Some("windows_update"), Some("Riavvia il PC.")),
+        Some(true) => b.add(
+            cat,
+            "sw_reboot",
+            "Riavvio in sospeso",
+            CheckStatus::Info,
+            CheckClass::Real,
+            "Windows attende un riavvio per completare un aggiornamento.",
+            vec![],
+            1.0,
+            Some("windows_update"),
+            Some("Riavvia il PC."),
+        ),
         Some(false) => b.add(cat, "sw_reboot", "Riavvio in sospeso", CheckStatus::Ok, CheckClass::Real, "Nessun riavvio in sospeso.", vec![], 1.0, Some("windows_update"), None),
         None => {}
     }
     if let Some(u) = i.updates {
         if u.error.is_none() {
             let drv = u.items.iter().filter(|x| x.kind == "driver").count();
-            b.add(cat, "sw_pending_updates", "Aggiornamenti in attesa (Windows Update)", CheckStatus::Info, CheckClass::Real, format!("{} aggiornamenti disponibili, di cui {} driver, verificati da Windows Update.", u.items.len(), drv), vec![], 1.0, Some("windows_update"), None);
+            b.add(
+                cat,
+                "sw_pending_updates",
+                "Aggiornamenti in attesa (Windows Update)",
+                CheckStatus::Info,
+                CheckClass::Real,
+                format!("{} aggiornamenti disponibili, di cui {} driver, verificati da Windows Update.", u.items.len(), drv),
+                vec![],
+                1.0,
+                Some("windows_update"),
+                None,
+            );
         }
     }
 }
@@ -695,9 +1048,31 @@ fn security(b: &mut Builder, i: &HealthInputs) {
     if defender_on == Some(true) {
         b.add(cat, "sec_av", "Protezione antivirus", CheckStatus::Ok, CheckClass::Real, "Microsoft Defender è attivo con protezione in tempo reale.", vec![], 1.0, Some("antivirus"), None);
     } else if !third_party.is_empty() {
-        b.add(cat, "sec_av", "Protezione antivirus", CheckStatus::Ok, CheckClass::Real, "Un antivirus di terze parti risulta attivo.", third_party.iter().map(|p| p.name.clone()).collect(), 1.0, Some("antivirus"), None);
+        b.add(
+            cat,
+            "sec_av",
+            "Protezione antivirus",
+            CheckStatus::Ok,
+            CheckClass::Real,
+            "Un antivirus di terze parti risulta attivo.",
+            third_party.iter().map(|p| p.name.clone()).collect(),
+            1.0,
+            Some("antivirus"),
+            None,
+        );
     } else if defender_on == Some(false) {
-        b.add(cat, "sec_av", "Protezione antivirus", CheckStatus::Critical, CheckClass::Real, "Nessuna protezione antivirus in tempo reale risulta attiva.", vec![], 1.0, Some("antivirus"), Some("Attiva Sicurezza di Windows (Defender) o installa un antivirus affidabile."));
+        b.add(
+            cat,
+            "sec_av",
+            "Protezione antivirus",
+            CheckStatus::Critical,
+            CheckClass::Real,
+            "Nessuna protezione antivirus in tempo reale risulta attiva.",
+            vec![],
+            1.0,
+            Some("antivirus"),
+            Some("Attiva Sicurezza di Windows (Defender) o installa un antivirus affidabile."),
+        );
     } else {
         b.unavailable(cat, "sec_av", "Protezione antivirus", "Stato non leggibile da Windows (servono permessi o Defender gestito da un criterio).", Some("antivirus"));
     }
@@ -705,7 +1080,18 @@ fn security(b: &mut Builder, i: &HealthInputs) {
         Some(age) if defender_on == Some(true) => {
             let ev = vec![format!("Firme aggiornate {age} giorni fa")];
             if (age as f64) > t.av_signature_warn_days {
-                b.add(cat, "sec_signatures", "Aggiornamento delle firme antivirus", CheckStatus::Warning, CheckClass::Real, "Le definizioni antivirus non sono recenti.", ev, 1.0, Some("antivirus"), Some("Apri Sicurezza di Windows e aggiorna le definizioni."));
+                b.add(
+                    cat,
+                    "sec_signatures",
+                    "Aggiornamento delle firme antivirus",
+                    CheckStatus::Warning,
+                    CheckClass::Real,
+                    "Le definizioni antivirus non sono recenti.",
+                    ev,
+                    1.0,
+                    Some("antivirus"),
+                    Some("Apri Sicurezza di Windows e aggiorna le definizioni."),
+                );
             } else {
                 b.add(cat, "sec_signatures", "Aggiornamento delle firme antivirus", CheckStatus::Ok, CheckClass::Real, "Firme antivirus aggiornate.", ev, 1.0, Some("antivirus"), None);
             }
@@ -721,17 +1107,50 @@ fn security(b: &mut Builder, i: &HealthInputs) {
         if off.is_empty() {
             b.add(cat, "sec_firewall", "Firewall di Windows", CheckStatus::Ok, CheckClass::Real, "Firewall attivo su tutti i profili.", vec![], 1.0, Some("firewall"), None);
         } else {
-            b.add(cat, "sec_firewall", "Firewall di Windows", CheckStatus::Warning, CheckClass::Real, "Il firewall è disattivato su almeno un profilo di rete.", off, 1.0, Some("firewall"), Some("Riattivalo da Sicurezza di Windows, salvo che un altro firewall lo sostituisca."));
+            b.add(
+                cat,
+                "sec_firewall",
+                "Firewall di Windows",
+                CheckStatus::Warning,
+                CheckClass::Real,
+                "Il firewall è disattivato su almeno un profilo di rete.",
+                off,
+                1.0,
+                Some("firewall"),
+                Some("Riattivalo da Sicurezza di Windows, salvo che un altro firewall lo sostituisca."),
+            );
         }
     }
     match s.uac {
-        Some(0) => b.add(cat, "sec_uac", "Controllo account utente (UAC)", CheckStatus::Warning, CheckClass::Real, "UAC è disattivato: i programmi possono modificare il sistema senza chiedere conferma.", vec![], 1.0, Some("uac"), Some("Riattiva UAC dal Pannello di controllo.")),
+        Some(0) => b.add(
+            cat,
+            "sec_uac",
+            "Controllo account utente (UAC)",
+            CheckStatus::Warning,
+            CheckClass::Real,
+            "UAC è disattivato: i programmi possono modificare il sistema senza chiedere conferma.",
+            vec![],
+            1.0,
+            Some("uac"),
+            Some("Riattiva UAC dal Pannello di controllo."),
+        ),
         Some(_) => b.add(cat, "sec_uac", "Controllo account utente (UAC)", CheckStatus::Ok, CheckClass::Real, "UAC attivo.", vec![], 1.0, Some("uac"), None),
         None => b.unavailable(cat, "sec_uac", "Controllo account utente (UAC)", "Impostazione non leggibile.", Some("uac")),
     }
     match s.secure_boot {
         Some(true) => b.add(cat, "sec_secureboot", "Avvio protetto (Secure Boot)", CheckStatus::Ok, CheckClass::Real, "Secure Boot attivo.", vec![], 1.0, Some("secure_boot"), None),
-        Some(false) => b.add(cat, "sec_secureboot", "Avvio protetto (Secure Boot)", CheckStatus::Info, CheckClass::Real, "Secure Boot è disattivato: non è un guasto, ma alcuni giochi con anti-cheat lo richiedono.", vec![], 1.0, Some("secure_boot"), None),
+        Some(false) => b.add(
+            cat,
+            "sec_secureboot",
+            "Avvio protetto (Secure Boot)",
+            CheckStatus::Info,
+            CheckClass::Real,
+            "Secure Boot è disattivato: non è un guasto, ma alcuni giochi con anti-cheat lo richiedono.",
+            vec![],
+            1.0,
+            Some("secure_boot"),
+            None,
+        ),
         None => b.unavailable(cat, "sec_secureboot", "Avvio protetto (Secure Boot)", "Stato non leggibile (serve amministratore o il PC usa BIOS legacy).", Some("secure_boot")),
     }
 }
@@ -743,7 +1162,17 @@ mod tests {
     fn healthy_inv() -> Inventory {
         let mut inv = Inventory { is_windows: true, ..Default::default() };
         inv.cpu.name = "12th Gen Intel(R) Core(TM) i7-12700K".into();
-        inv.disks = vec![PhysicalDisk { number: "0".into(), name: "SSD".into(), media: "SSD".into(), health: "Healthy".into(), temp: Some(40.0), wear: Some(5.0), read_err: Some(0), write_err: Some(0), ..Default::default() }];
+        inv.disks = vec![PhysicalDisk {
+            number: "0".into(),
+            name: "SSD".into(),
+            media: "SSD".into(),
+            health: "Healthy".into(),
+            temp: Some(40.0),
+            wear: Some(5.0),
+            read_err: Some(0),
+            write_err: Some(0),
+            ..Default::default()
+        }];
         inv.volumes = vec![Volume { mount: "C:\\".into(), total_bytes: 500_000_000_000, free_bytes: 300_000_000_000, disk_number: Some(0), ..Default::default() }];
         inv.power = PowerInfo { active_guid: "381b4222-f694-41f0-9685-ff5bb260df2e".into(), active_name: "Bilanciato".into(), ..Default::default() };
         inv.security.defender = Some(DefenderStatus { enabled: Some(true), realtime: Some(true), sig_age_days: Some(1), ..Default::default() });

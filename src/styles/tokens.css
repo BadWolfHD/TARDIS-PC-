@@ -1,89 +1,188 @@
-/* Cobalto – design tokens. Tema scuro di default, chiaro opzionale (attributo data-theme). */
+/* Cobalto – design system «Cobalto in vetro».
+   Una finestra profonda color inchiostro-cobalto; sopra galleggiano pannelli di vetro satinato.
+   Il colore viene dalla luce dietro il vetro, non dalle superfici.
+   Tema scuro di default, chiaro opzionale (attributo data-theme sull'elemento radice). */
+
 :root,
 :root[data-theme="dark"] {
-  --bg-0: #101014;
-  --bg-1: #1c1c20;
-  --bg-2: #25252a;
-  --surface: rgba(28, 28, 32, 0.92);
-  --pill-on-bg: #f5f5f7;
-  --pill-on-fg: #101014;
-  --surface-strong: #2c2c2e;
-  --pop-bg: #2c2c2e;
-  --border: rgba(255, 255, 255, 0.09);
-  --border-strong: rgba(255, 255, 255, 0.22);
-  --text: #f5f5f7;
-  --text-dim: #a1a1a6;
-  --text-faint: #94949a;
-  --accent: #0a84ff;
-  --accent-2: #64b5ff;
-  --accent-soft: rgba(10, 132, 255, 0.16);
-  --ok: #30d158;
-  --info: #64b5ff;
-  --warn: #ffd60a;
-  --crit: #ff6961;
-  --na: #98989d;
-  --seg-bg: rgba(118, 118, 128, 0.24);
-  --seg-on: #636366;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 28px rgba(0, 0, 0, 0.28);
-  --radius: 18px;
-  --radius-sm: 12px;
-  --blur: saturate(160%) blur(20px);
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --mono: "SF Mono", "Cascadia Mono", "Consolas", ui-monospace, monospace;
-  --ease: cubic-bezier(0.22, 0.8, 0.2, 1);
+  color-scheme: dark;
+
+  /* Fondo e luce */
+  --abyss: #060914;
+  --bg-0: #060914;
+  --bg-1: #10162a;
+  --bg-2: #18203a;
+  --backdrop:
+    radial-gradient(900px 620px at 8% -8%, rgba(47, 107, 255, 0.34), transparent 62%),
+    radial-gradient(760px 560px at 100% 18%, rgba(110, 86, 255, 0.16), transparent 66%),
+    radial-gradient(900px 700px at 70% 120%, rgba(23, 168, 160, 0.12), transparent 64%),
+    #060914;
+
+  /* Testo */
+  --text: #f3f6fc;
+  --text-dim: #a7b0c4;
+  --text-faint: #8a93a8;
+
+  /* Accento */
+  --accent: #2f6bff;
+  --accent-2: #8db8ff;
+  --accent-soft: rgba(47, 107, 255, 0.18);
+  --on-accent: #ffffff;
+
+  /* Stati (significato invariato) */
+  --ok: #34d399;
+  --info: #8db8ff;
+  --warn: #fbbf24;
+  --crit: #ff6b6b;
+  --na: #959db0;
+
+  /* Materiali: vetro simulato per pannelli e schede (niente sfocatura reale: costa troppo in WebView2) */
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.04));
+  --glass-solid: #121a30;
+  --glass-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.055));
+  --glass-inset: rgba(255, 255, 255, 0.045);
+  --glass-line: rgba(255, 255, 255, 0.085);
+  --glass-edge: rgba(255, 255, 255, 0.16);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.35), 0 20px 44px -18px rgba(0, 0, 0, 0.6);
+  --glass-lift: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 4px rgba(0, 0, 0, 0.3), 0 34px 70px -20px rgba(0, 0, 0, 0.7);
+  /* Vetro vero, solo per gli elementi flottanti (barra laterale, finestre, ricerca, aiuto, notifiche) */
+  --float: rgba(20, 27, 48, 0.62);
+  --float-strong: rgba(22, 30, 54, 0.86);
+  --float-blur: blur(36px) saturate(180%);
+  --float-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 30px 80px -10px rgba(0, 0, 0, 0.65);
+  --scrim: rgba(3, 6, 16, 0.5);
+
+  /* Controlli */
+  --control: rgba(255, 255, 255, 0.07);
+  --control-hover: rgba(255, 255, 255, 0.12);
+  --control-on: rgba(255, 255, 255, 0.16);
+  --field: rgba(0, 0, 0, 0.25);
+
+  /* Compatibilità con i nomi usati dai componenti */
+  --surface: rgba(255, 255, 255, 0.055);
+  --surface-strong: #1a2340;
+  --pop-bg: #18203a;
+  --border: rgba(255, 255, 255, 0.085);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  --seg-bg: rgba(255, 255, 255, 0.07);
+  --seg-on: rgba(255, 255, 255, 0.16);
+  --pill-on-bg: #f3f6fc;
+  --pill-on-fg: #0b1230;
+  --shadow: var(--glass-shadow);
+  --lift-shadow: var(--glass-lift);
+  --depth: var(--glass-shadow);
+
+  /* Forme: quattro raggi, legati alla gerarchia */
+  --r-window: 28px;
+  --r-card: 20px;
+  --r-control: 12px;
+  --r-pill: 999px;
+  --radius: var(--r-card);
+  --radius-sm: var(--r-control);
+
+  /* Spazi (multipli di 4) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-10: 40px;
+  --s-12: 48px;
+
+  /* Tipografia: caratteri di sistema (nessun download, l'app resta locale).
+     Segoe UI Variable su Windows è il parente più vicino di San Francisco. */
+  --font: "Segoe UI Variable Text", "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", "SF Mono", Consolas, ui-monospace, monospace;
+  --fs-large: 34px;
+  --fs-title1: 28px;
+  --fs-title2: 22px;
+  --fs-headline: 17px;
+  --fs-body: 15px;
+  --fs-footnote: 13px;
+  --fs-caption: 11.5px;
+
+  /* Movimento: una curva «a molla», due durate */
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --t-fast: 180ms;
+  --t-panel: 320ms;
+  --blur: var(--float-blur);
+
+  /* Colori di categoria (icone delle sezioni) */
+  --t-blue: #2f6bff;
+  --t-indigo: #5e5ce6;
+  --t-purple: #a05cf0;
+  --t-pink: #ff375f;
+  --t-red: #ff453a;
+  --t-orange: #ff8a1f;
+  --t-gold: #e8a400;
+  --t-green: #28b84c;
+  --t-teal: #17a8a0;
+  --t-cyan: #1aa3d9;
+  --t-gray: #7c8396;
 }
 
 :root[data-theme="light"] {
-  --bg-0: #f5f5f7;
-  --bg-1: #ffffff;
+  color-scheme: light;
+  --abyss: #e8edf5;
+  --bg-0: #e8edf5;
+  --bg-1: #f7f9fd;
   --bg-2: #ffffff;
-  --surface: rgba(255, 255, 255, 0.92);
+  --backdrop:
+    radial-gradient(900px 620px at 8% -8%, rgba(47, 107, 255, 0.2), transparent 62%),
+    radial-gradient(760px 560px at 100% 18%, rgba(140, 110, 255, 0.12), transparent 66%),
+    radial-gradient(900px 700px at 70% 120%, rgba(23, 168, 160, 0.1), transparent 64%),
+    #e8edf5;
+
+  --text: #0d1426;
+  --text-dim: #4c566c;
+  --text-faint: #5d6679;
+
+  --accent: #1f5bf0;
+  --accent-2: #1a4fd0;
+  --accent-soft: rgba(31, 91, 240, 0.1);
+
+  --ok: #0f7a4a;
+  --info: #1a4fd0;
+  --warn: #9a5800;
+  --crit: #c21d2b;
+  --na: #5d6679;
+
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.64));
+  --glass-solid: #f7f9fd;
+  --glass-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0.78));
+  --glass-inset: rgba(13, 20, 38, 0.04);
+  --glass-line: rgba(13, 20, 38, 0.08);
+  --glass-edge: rgba(255, 255, 255, 0.95);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(20, 35, 80, 0.06), 0 18px 40px -20px rgba(20, 35, 80, 0.22);
+  --glass-lift: inset 0 1px 0 rgba(255, 255, 255, 1), 0 2px 4px rgba(20, 35, 80, 0.06), 0 30px 60px -20px rgba(20, 35, 80, 0.3);
+  --float: rgba(255, 255, 255, 0.62);
+  --float-strong: rgba(250, 252, 255, 0.9);
+  --float-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 30px 70px -14px rgba(20, 35, 80, 0.28);
+  --scrim: rgba(40, 55, 90, 0.22);
+
+  --control: rgba(13, 20, 38, 0.055);
+  --control-hover: rgba(13, 20, 38, 0.09);
+  --control-on: #ffffff;
+  --field: rgba(255, 255, 255, 0.8);
+
+  --surface: rgba(255, 255, 255, 0.7);
   --surface-strong: #ffffff;
   --pop-bg: #ffffff;
-  --border: rgba(0, 0, 0, 0.09);
-  --border-strong: rgba(0, 0, 0, 0.24);
-  --text: #1d1d1f;
-  --text-dim: #5f5f66;
-  --text-faint: #6e6e73;
-  --accent: #0071e3;
-  --accent-2: #0062c4;
-  --accent-soft: rgba(0, 113, 227, 0.1);
-  --ok: #1e7a34;
-  --info: #0062c4;
-  --warn: #9a5200;
-  --crit: #c4001a;
-  --na: #6e6e73;
-  --seg-bg: rgba(118, 118, 128, 0.12);
+  --border: rgba(13, 20, 38, 0.09);
+  --border-strong: rgba(13, 20, 38, 0.2);
+  --seg-bg: rgba(13, 20, 38, 0.06);
   --seg-on: #ffffff;
   --pill-on-bg: #ffffff;
-  --pill-on-fg: #1d1d1f;
-  --shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.06);
+  --pill-on-fg: #0d1426;
 }
 
-* {
-  box-sizing: border-box;
-}
-
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-}
-
-body {
-  font-family: var(--font);
-  color: var(--text);
-  background: var(--bg-0);
-  font-size: 15px;
-  line-height: 1.47;
-  letter-spacing: -0.003em;
-  -webkit-font-smoothing: antialiased;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.001ms !important;
-    transition-duration: 0.001ms !important;
-  }
-}
+/* Colore d'accento scelto in Impostazioni (Cobalto resta il predefinito). */
+[data-accent="viola"] { --accent: #8b5cf6; --accent-2: #c4b5fd; --accent-soft: rgba(139, 92, 246, 0.18); --hero: #6a3fe0; }
+[data-accent="acqua"] { --accent: #0ea5c4; --accent-2: #7fdcef; --accent-soft: rgba(14, 165, 196, 0.18); --hero: #0b8aa8; }
+[data-accent="rosa"] { --accent: #ec4899; --accent-2: #f9a8d4; --accent-soft: rgba(236, 72, 153, 0.18); --hero: #d0367f; }
+[data-theme="light"][data-accent="viola"] { --accent: #7c3aed; --accent-2: #6d28d9; --accent-soft: rgba(124, 58, 237, 0.1); }
+[data-theme="light"][data-accent="acqua"] { --accent: #0889a6; --accent-2: #06748d; --accent-soft: rgba(8, 137, 166, 0.1); }
+[data-theme="light"][data-accent="rosa"] { --accent: #db2777; --accent-2: #be185d; --accent-soft: rgba(219, 39, 119, 0.1); }

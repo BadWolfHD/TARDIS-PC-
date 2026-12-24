@@ -3,10 +3,10 @@
 //! PowerShell serializza in JSON in modo poco prevedibile: un numero può diventare
 //! stringa, un array di un solo elemento diventa un oggetto, un valore mancante diventa
 //! `null`. Un singolo campo inatteso non deve far fallire l'intera sezione di inventario,
-//! quindi ogni campo "sporco" usa uno di questi moduli con `#[serde(default, with = "...")]`.
+//! quindi ogni campo "sporco" usa uno di questi moduli con `#[serde(default, deserialize_with = "...")]`.
 
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 /// Stringa: accetta null / numeri / bool e li converte in testo.
@@ -19,9 +19,6 @@ pub mod ls {
             Value::String(s) => s.trim().to_string(),
             other => other.to_string(),
         })
-    }
-    pub fn serialize<S: Serializer>(v: &str, s: S) -> Result<S::Ok, S::Error> {
-        s.serialize_str(v)
     }
 }
 
@@ -41,12 +38,6 @@ pub mod lf {
         let v = Value::deserialize(d)?;
         Ok(value_to_f64(&v).filter(|x| x.is_finite()))
     }
-    pub fn serialize<S: Serializer>(v: &Option<f64>, s: S) -> Result<S::Ok, S::Error> {
-        match v {
-            Some(x) => s.serialize_f64(*x),
-            None => s.serialize_none(),
-        }
-    }
 }
 
 /// Option<u64> da numero o stringa numerica (i negativi diventano None).
@@ -56,12 +47,6 @@ pub mod lu {
         let v = Value::deserialize(d)?;
         Ok(value_to_f64(&v).filter(|x| x.is_finite() && *x >= 0.0).map(|x| x as u64))
     }
-    pub fn serialize<S: Serializer>(v: &Option<u64>, s: S) -> Result<S::Ok, S::Error> {
-        match v {
-            Some(x) => s.serialize_u64(*x),
-            None => s.serialize_none(),
-        }
-    }
 }
 
 /// Option<i64> (usato per timestamp in ms).
@@ -70,12 +55,6 @@ pub mod li {
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<i64>, D::Error> {
         let v = Value::deserialize(d)?;
         Ok(value_to_f64(&v).filter(|x| x.is_finite()).map(|x| x as i64))
-    }
-    pub fn serialize<S: Serializer>(v: &Option<i64>, s: S) -> Result<S::Ok, S::Error> {
-        match v {
-            Some(x) => s.serialize_i64(*x),
-            None => s.serialize_none(),
-        }
     }
 }
 
@@ -95,12 +74,6 @@ pub mod lb {
             _ => None,
         })
     }
-    pub fn serialize<S: Serializer>(v: &Option<bool>, s: S) -> Result<S::Ok, S::Error> {
-        match v {
-            Some(x) => s.serialize_bool(*x),
-            None => s.serialize_none(),
-        }
-    }
 }
 
 /// Vec<T>: accetta null (vuoto), un oggetto singolo (vettore di uno) oppure un array.
@@ -118,13 +91,6 @@ pub mod lv {
             Value::Array(a) => a.into_iter().filter_map(|x| serde_json::from_value(x).ok()).collect(),
             other => serde_json::from_value(other).map(|x| vec![x]).unwrap_or_default(),
         })
-    }
-    pub fn serialize<S, T>(v: &[T], s: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-        T: Serialize,
-    {
-        v.serialize(s)
     }
 }
 
@@ -148,13 +114,13 @@ mod tests {
     #[derive(Deserialize, Default, Debug)]
     #[serde(default)]
     struct T {
-        #[serde(with = "ls")]
+        #[serde(deserialize_with = "ls::deserialize")]
         name: String,
-        #[serde(with = "lf")]
+        #[serde(deserialize_with = "lf::deserialize")]
         x: Option<f64>,
-        #[serde(with = "lb")]
+        #[serde(deserialize_with = "lb::deserialize")]
         flag: Option<bool>,
-        #[serde(with = "lv")]
+        #[serde(deserialize_with = "lv::deserialize")]
         items: Vec<u32>,
     }
 

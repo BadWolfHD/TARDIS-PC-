@@ -83,6 +83,19 @@ Secure Boot e Windows Update e lo spiega; se non riesce a leggerlo dice «non di
 - Il sensore avanzato (sidecar) è avviato solo se l'app è già amministratore; espone i dati su una named pipe locale in
   **sola lettura** per gli utenti interattivi, non accetta comandi e si chiude con l'app. Per CPU e scheda madre serve PawnIO,
   installato dall'utente (vedi «Driver dei sensori» sopra).
+- **Cartella protetta da amministratore** (`secure.rs`): quando Cobalto è elevato, script PowerShell e componenti opzionali non
+  si eseguono dalla cartella dati, dove un altro programma dell'utente potrebbe sostituirli, ma da una cartella nuova in
+  `ProgramData` scrivibile solo da SYSTEM e Administrators; si cancella all'uscita. I programmi di Windows si avviano con il
+  percorso completo, ricavato dalle API e non dalle variabili d'ambiente, e i moduli PowerShell si caricano solo da quelli di Windows.
+- **Rischio che resta**: `Cobalto.exe` e la sua cartella sono modificabili dall'utente. Un programma malevolo già attivo nel suo
+  account può sostituire l'exe prima che venga avviato come amministratore. Lo riduce solo un'installazione in Program Files o
+  la firma del codice.
+- **Indicatore in gioco**: è una normale finestra trasparente sempre in primo piano, che il mouse attraversa. Non entra nel gioco e
+  non ne legge la memoria. Può usare solo i comandi di lettura elencati in `desktop.rs`. La scorciatoia globale è spenta di base.
+- **Modalità gioco**: chiude solo programmi di classi note scelti dall'utente (mai Windows, sicurezza, driver, browser, giochi o
+  programmi sconosciuti), con conferma. La chiusura è forzata: ciò che non è salvato si perde, e l'interfaccia deve dirlo.
+- **Avvisi**: locali, senza rete. Per mostrarne il nome Cobalto scrive `HKCU\Software\Classes\AppUserModelId\app.cobalto.desktop`
+  al primo avviso e lo cancella all'uscita normale.
 
 ## Aree ancora da verificare
 Vedi `STATO_PROGETTO.md` §2: gli script PowerShell, il sidecar e l'installer non sono stati eseguiti su Windows.

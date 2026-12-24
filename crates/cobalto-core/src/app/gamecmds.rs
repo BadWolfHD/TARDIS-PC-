@@ -32,13 +32,51 @@ fn exe_names_of(g: &GameProfile) -> Vec<String> {
     v
 }
 
+#[derive(Deserialize)]
+struct TuneCtxArgs {
+    game_id: String,
+    goal: Option<String>,
+    display: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GametuneApplyArgs {
+    #[serde(default)]
+    confirmed: bool,
+    #[serde(default)]
+    restore_point: bool,
+    #[serde(default)]
+    ids: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct NvidiaAppArgs {
+    op: String,
+}
+
+#[derive(Deserialize)]
+struct GpuPrefApplyArgs {
+    #[serde(default)]
+    confirmed: bool,
+    #[serde(default)]
+    exes: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct GametuneRestoreAllArgs {
+    game_id: String,
+    #[serde(default)]
+    confirmed: bool,
+}
+
 impl Core {
     fn tune_ctx(&self, a: &Value) -> Result<TuneCtx> {
+        let p: TuneCtxArgs = args(a)?;
         self.require_local(a)?;
-        let id = s(a, "game_id")?;
+        let id = p.game_id.as_str();
         let g = self.game_profiles().into_iter().find(|g| g.id == id).ok_or_else(|| anyhow!("Gioco non trovato."))?;
         let env = self.clean_env();
-        let goal = Goal::parse(a["goal"].as_str().unwrap_or("balanced")).ok_or_else(|| anyhow!("Obiettivo non riconosciuto."))?;
+        let goal = Goal::parse(p.goal.as_deref().unwrap_or("balanced")).ok_or_else(|| anyhow!("Obiettivo non riconosciuto."))?;
         let inv = self.inventory()?;
         let (displays, display_error) = if self.ps.available() && !cfg!(test) {
             match self.ps.run_json(&scripts::DISPLAYS, None, Duration::from_secs(60)) {
@@ -49,7 +87,7 @@ impl Core {
             (vec![], None)
         };
         let loc = Locations { local_app_data: env.local.clone(), steam_roots: games::steam_libraries(&Roots::from_env(self.volume_roots())) };
-        let pc = gametune::pc_from(&inv, &displays, a["display"].as_str());
+        let pc = gametune::pc_from(&inv, &displays, p.display.as_deref());
         let targets = gametune::recommend(&pc, goal);
         let plan = gametune::plan(&g, &loc, &pc, &targets);
         Ok(TuneCtx { g, env, loc, pc, goal, displays, display_error, targets, plan })
@@ -146,7 +184,17 @@ impl Core {
         let caps = nvtech::gpu_caps(&pc.gpu_name, &pc.gpu_vendor);
         let gpu = inv.gpus.iter().find(|g| g.name == pc.gpu_name);
         let driver = gpu.map(|g| g.driver_version.clone()).filter(|v| !v.is_empty());
-        let cards = nvtech::techs(&nvtech::TechInput { caps: &caps, has_game: false, scan: &nvtech::Scan::default(), versions: &Default::default(), listed: &[], goal: Goal::Balanced, width: pc.width, height: pc.height, hz: pc.hz });
+        let cards = nvtech::techs(&nvtech::TechInput {
+            caps: &caps,
+            has_game: false,
+            scan: &nvtech::Scan::default(),
+            versions: &Default::default(),
+            listed: &[],
+            goal: Goal::Balanced,
+            width: pc.width,
+            height: pc.height,
+            hz: pc.hz,
+        });
         Ok(json!({
             "gpu": { "name": pc.gpu_name, "vendor": pc.gpu_vendor, "vram_gb": pc.vram_gb, "driver_version": driver, "driver_public": driver.as_deref().and_then(nvtech::driver_public_version), "driver_date_ms": gpu.and_then(|g| g.driver_date_ms) },
             "caps": caps, "cards": cards,
@@ -174,8 +222,8 @@ impl Core {
         Ok(json!({ "games": games, "nvidia": caps.is_nvidia }))
     }
 
-    pub(super) fn ids_arg(a: &Value, key: &str, max: usize) -> Result<Vec<String>> {
-        let mut v: Vec<String> = a[key].as_array().map(|x| x.iter().filter_map(|i| i.as_str().map(String::from)).collect()).unwrap_or_default();
+    pub(super) fn ids_arg(ids: &[String], max: usize) -> Result<Vec<String>> {
+        let mut v = ids.to_vec();
         v.sort();
         v.dedup();
         if v.is_empty() || v.len() > max {
@@ -185,14 +233,15 @@ impl Core {
     }
 
     pub(super) fn cmd_gametune_apply(&self, a: &Value) -> Result<Value> {
-        if !flag(a, "confirmed") {
+        let p: GametuneApplyArgs = args(a)?;
+        if !p.confirmed {
             bail!("Serve la conferma esplicita.");
         }
         let c = self.tune_ctx(a)?;
         if let Some(p) = self.game_running(&c.g) {
             bail!("Chiudi il gioco ({p}) prima di cambiare le sue impostazioni: lo riscriverebbe all'uscita e le modifiche andrebbero perse.");
         }
-        let ids = Self::ids_arg(a, "ids", 200)?;
+        let ids = Self::ids_arg(&p.ids, 200)?;
         let known: Vec<&str> = c.plan.files.iter().flat_map(|f| f.changes.iter().map(|x| x.id.as_str())).collect();
         if let Some(bad) = ids.iter().find(|i| !known.contains(&i.as_str())) {
             bail!("Modifica non riconosciuta: {bad}. Riapri la scheda e riprova.");
@@ -203,8 +252,9 @@ impl Core {
             bail!("Nessun file da modificare.");
         }
         let title = format!("Impostazioni video di {}", c.g.name);
-        let rp = self.restore_point_if(a, &format!("prima di cambiare le impostazioni di {}", c.g.name))?;
-        let files_json: Vec<Value> = prepared.iter().map(|p| json!({ "path": p.path, "adapter": p.adapter, "enc": p.enc.as_str(), "original": p.original, "written": p.updated, "keys": p.keys })).collect();
+        let rp = self.restore_point_if(p.restore_point, &format!("prima di cambiare le impostazioni di {}", c.g.name))?;
+        let files_json: Vec<Value> =
+            prepared.iter().map(|p| json!({ "path": p.path, "adapter": p.adapter, "enc": p.enc.as_str(), "original": p.original, "written": p.updated, "keys": p.keys })).collect();
         let payload = json!({ "kind": "game_files", "game_id": c.g.id, "game_name": c.g.name, "install_dir": c.g.install_dir, "goal": c.goal, "files": files_json });
         // Il backup viene salvato PRIMA: se non riesce, non si scrive nulla.
         let backup_id = self.backups.create(&self.local.id, "game_tune", &title, &payload)?;
@@ -228,10 +278,11 @@ impl Core {
 
     /// App NVIDIA: `find` = cerca tra le app del menu Start (sola lettura); `open` = la apre, solo su richiesta dell'utente.
     pub(super) fn cmd_nvidia_app(&self, a: &Value) -> Result<Value> {
+        let p: NvidiaAppArgs = args(a)?;
         if !cfg!(windows) {
             bail!("Disponibile solo su Windows.");
         }
-        match s(a, "op")? {
+        match p.op.as_str() {
             "find" => Ok(json!({ "found": nvidia::app_find(&self.ps)? })),
             "open" => {
                 if !nvidia::app_find(&self.ps)? {
@@ -246,10 +297,11 @@ impl Core {
     }
 
     pub(super) fn cmd_gpu_pref_apply(&self, a: &Value) -> Result<Value> {
+        let p: GpuPrefApplyArgs = args(a)?;
         if !cfg!(windows) {
             bail!("Disponibile solo su Windows.");
         }
-        if !flag(a, "confirmed") {
+        if !p.confirmed {
             bail!("Serve la conferma esplicita.");
         }
         let c = self.tune_ctx(a)?;
@@ -259,7 +311,7 @@ impl Core {
         if !(deepclean::is_safe_game_root(&c.g.install_dir, &c.env) && c.g.install_dir.is_dir()) {
             bail!("La cartella del gioco non è accettabile per Cobalto.");
         }
-        let exes = Self::ids_arg(a, "exes", 12)?;
+        let exes = Self::ids_arg(&p.exes, 12)?;
         let paths: Vec<PathBuf> = exes.iter().map(PathBuf::from).collect();
         for p in &paths {
             nvidia::validate_game_exe(p, &c.g.install_dir)?;
@@ -302,11 +354,12 @@ impl Core {
     /// (file, preferenza della scheda video, profilo NVIDIA). Per i file scrive una sola volta il contenuto più vecchio salvato.
     /// Se un file è stato cambiato dopo Cobalto (dal gioco o da te), prima ne salva una copia di sicurezza ripristinabile.
     pub(super) fn cmd_gametune_restore_all(&self, a: &Value) -> Result<Value> {
+        let p: GametuneRestoreAllArgs = args(a)?;
         self.require_local(a)?;
-        if !flag(a, "confirmed") {
+        if !p.confirmed {
             bail!("Serve la conferma esplicita.");
         }
-        let game_id = s(a, "game_id")?;
+        let game_id = p.game_id.as_str();
         let g = self.game_profiles().into_iter().find(|g| g.id == game_id).ok_or_else(|| anyhow!("Gioco non trovato."))?;
         if let Some(p) = self.game_running(&g) {
             bail!("Chiudi il gioco ({p}) prima di ripristinarlo: lo riscriverebbe all'uscita.");
@@ -316,7 +369,12 @@ impl Core {
             .backups
             .list(&self.local.id, 500)?
             .into_iter()
-            .filter(|b| b.restored_ms.is_none() && matches!(b.payload["kind"].as_str(), Some("game_files" | "nvidia_profile" | "gpu_pref")) && b.payload["game_id"].as_str() == Some(game_id) && b.payload["rescue"].as_bool() != Some(true))
+            .filter(|b| {
+                b.restored_ms.is_none()
+                    && matches!(b.payload["kind"].as_str(), Some("game_files" | "nvidia_profile" | "gpu_pref"))
+                    && b.payload["game_id"].as_str() == Some(game_id)
+                    && b.payload["rescue"].as_bool() != Some(true)
+            })
             .collect();
         if active.is_empty() {
             bail!("Non ci sono modifiche di Cobalto da annullare per questo gioco.");
@@ -362,7 +420,11 @@ impl Core {
                         self.optimizer.record_with_backup(&b.action_id, &b.title, "ripristinata", Some(&b.id), "Ripristino completo del gioco.");
                         restored += 1;
                     }
-                    let msg = if rescue_id.is_some() { "File riportati com'erano prima di Cobalto. Le versioni che avevi dopo Cobalto sono salvate: puoi rimetterle da «Annulla le modifiche»." } else { "File riportati com'erano prima di Cobalto." };
+                    let msg = if rescue_id.is_some() {
+                        "File riportati com'erano prima di Cobalto. Le versioni che avevi dopo Cobalto sono salvate: puoi rimetterle da «Annulla le modifiche»."
+                    } else {
+                        "File riportati com'erano prima di Cobalto."
+                    };
                     steps.push(json!({ "what": "files", "ok": true, "message": msg }));
                 }
                 Err(e) => steps.push(json!({ "what": "files", "ok": false, "message": format!("{e:#}") })),
@@ -423,7 +485,14 @@ impl Core {
                 let env = self.clean_env();
                 let loc = Locations { local_app_data: env.local.clone(), steam_roots: games::steam_libraries(&Roots::from_env(self.volume_roots())) };
                 let install = game.as_ref().map(|g| g.install_dir.clone()).unwrap_or_else(|| PathBuf::from(p["install_dir"].as_str().unwrap_or("")));
-                let allowed = AllowedRoots { roots: { let mut r = vec![install]; r.extend(loc.local_app_data.clone()); r.extend(loc.steam_roots.iter().map(|x| x.join("userdata"))); r } };
+                let allowed = AllowedRoots {
+                    roots: {
+                        let mut r = vec![install];
+                        r.extend(loc.local_app_data.clone());
+                        r.extend(loc.steam_roots.iter().map(|x| x.join("userdata")));
+                        r
+                    },
+                };
                 let mut modified = Vec::new();
                 for f in p["files"].as_array().ok_or_else(|| anyhow!("Backup non valido."))? {
                     let enc = gametune::Enc::parse(f["enc"].as_str().unwrap_or("")).ok_or_else(|| anyhow!("Backup non valido."))?;
@@ -433,7 +502,10 @@ impl Core {
                     }
                 }
                 if !modified.is_empty() {
-                    note = format!("Attenzione: dopo le modifiche di Cobalto questi file erano cambiati (di solito il gioco li riscrive): {}. Sono stati riportati comunque allo stato salvato.", modified.join(", "));
+                    note = format!(
+                        "Attenzione: dopo le modifiche di Cobalto questi file erano cambiati (di solito il gioco li riscrive): {}. Sono stati riportati comunque allo stato salvato.",
+                        modified.join(", ")
+                    );
                 }
             }
             "nvidia_profile" => {
@@ -468,7 +540,9 @@ fn restore_jobs(backups_newest_first: &[&BackupRecord]) -> Vec<RestoreJob> {
     let mut jobs: Vec<RestoreJob> = Vec::new();
     for b in backups_newest_first {
         for f in b.payload["files"].as_array().into_iter().flatten() {
-            let (Some(path), Some(enc), Some(orig), Some(written)) = (f["path"].as_str(), gametune::Enc::parse(f["enc"].as_str().unwrap_or("")), f["original"].as_str(), f["written"].as_str()) else { continue };
+            let (Some(path), Some(enc), Some(orig), Some(written)) = (f["path"].as_str(), gametune::Enc::parse(f["enc"].as_str().unwrap_or("")), f["original"].as_str(), f["written"].as_str()) else {
+                continue;
+            };
             let path = PathBuf::from(path);
             match jobs.iter_mut().find(|j| j.path == path) {
                 Some(j) => {
@@ -496,9 +570,9 @@ mod tests {
         let oldest = rec("o", json!({ "files": [{ "path": "/g/a.ini", "enc": "utf16le", "original": "A", "written": "B" }] }));
         let jobs = restore_jobs(&[&newest, &oldest]);
         assert_eq!(jobs.len(), 2);
-        let a = jobs.iter().find(|j| j.path == PathBuf::from("/g/a.ini")).unwrap();
+        let a = jobs.iter().find(|j| j.path == *"/g/a.ini").unwrap();
         assert_eq!((a.original.as_str(), a.written.as_str(), a.enc.as_str()), ("A", "C", "utf16le"));
-        let b = jobs.iter().find(|j| j.path == PathBuf::from("/g/b.ini")).unwrap();
+        let b = jobs.iter().find(|j| j.path == *"/g/b.ini").unwrap();
         assert_eq!((b.original.as_str(), b.written.as_str()), ("x1", "x2"));
     }
 }

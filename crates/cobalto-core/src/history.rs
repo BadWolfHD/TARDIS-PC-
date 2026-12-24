@@ -180,43 +180,47 @@ impl ThermalRecorder {
 }
 
 /// Scrive le misure di temperatura (al massimo una all'ora per chiave).
-pub fn store_temps(db: &Db, ts: i64, items: &[(&'static str, f64)]) {
+pub fn store_temps(db: &Db, ts: i64, items: &[(&'static str, f64)]) -> Result<()> {
     for (k, v) in items {
-        let _ = add_spaced(db, k, ts, *v, TEMP_GAP_MS);
+        add_spaced(db, k, ts, *v, TEMP_GAP_MS)?;
     }
+    Ok(())
 }
 
 // ───────────────────────────── misure lente (a ogni controllo) ─────────────────────────────
 
 /// Usura dei dischi e spazio libero dei volumi fissi.
-pub fn record_inventory(db: &Db, inv: &Inventory, ts: i64) {
+pub fn record_inventory(db: &Db, inv: &Inventory, ts: i64) -> Result<()> {
     for d in &inv.disks {
         if let Some(w) = d.wear.filter(|w| (0.0..=100.0).contains(w)) {
-            let _ = add_spaced(db, &format!("{DISK_WEAR}{}:{}", d.number, d.name), ts, w, SLOW_GAP_MS);
+            add_spaced(db, &format!("{DISK_WEAR}{}:{}", d.number, d.name), ts, w, SLOW_GAP_MS)?;
         }
     }
     for v in inv.volumes.iter().filter(|v| !v.removable && v.total_bytes > 0) {
         let pct = v.free_bytes as f64 * 100.0 / v.total_bytes as f64;
-        let _ = add_spaced(db, &format!("{VOL_FREE}{}", v.mount), ts, pct, SLOW_GAP_MS);
+        add_spaced(db, &format!("{VOL_FREE}{}", v.mount), ts, pct, SLOW_GAP_MS)?;
     }
+    Ok(())
 }
 
-pub fn record_battery(db: &Db, health_pct: Option<f64>, cycles: Option<u32>, ts: i64) {
+pub fn record_battery(db: &Db, health_pct: Option<f64>, cycles: Option<u32>, ts: i64) -> Result<()> {
     if let Some(h) = health_pct {
-        let _ = add_spaced(db, BAT_HEALTH, ts, h, SLOW_GAP_MS);
+        add_spaced(db, BAT_HEALTH, ts, h, SLOW_GAP_MS)?;
     }
     if let Some(c) = cycles {
-        let _ = add_spaced(db, BAT_CYCLES, ts, c as f64, SLOW_GAP_MS);
+        add_spaced(db, BAT_CYCLES, ts, c as f64, SLOW_GAP_MS)?;
     }
+    Ok(())
 }
 
 /// Ogni avvio ha il suo orario: lo stesso avvio letto due volte non crea un doppione.
-pub fn record_boots(db: &Db, boots: &[(i64, f64)]) {
+pub fn record_boots(db: &Db, boots: &[(i64, f64)]) -> Result<()> {
     for (ts, secs) in boots {
         if *secs > 0.0 && *secs < 3600.0 {
-            let _ = add(db, BOOT_SECS, *ts, *secs);
+            add(db, BOOT_SECS, *ts, *secs)?;
         }
     }
+    Ok(())
 }
 
 /// Legge l'uscita di `boot.ps1`: (orario dell'evento in ms, durata dell'avvio in secondi).
@@ -232,12 +236,14 @@ pub fn parse_boots(v: &serde_json::Value) -> Vec<(i64, f64)> {
 // ───────────────────────────── lettura e giudizio ─────────────────────────────
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrendPoint"))]
 pub struct Point {
     pub ts: i64,
     pub v: f64,
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrendMetric"))]
 pub struct Metric {
     pub id: String,
     pub title: String,
@@ -245,12 +251,14 @@ pub struct Metric {
     pub points: Vec<Point>,
     pub latest: Option<f64>,
     /// "ok" | "watch" | "waiting" (pochi dati: nessun giudizio) | "info"
+    #[cfg_attr(test, ts(type = "\"ok\" | \"watch\" | \"waiting\" | \"info\""))]
     pub state: String,
     pub summary: String,
     pub caveat: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(rename = "TrendsData"))]
 pub struct Trends {
     pub metrics: Vec<Metric>,
     /// Cosa non si sta registrando e perché (sensore assente, solo portatili…).
@@ -308,7 +316,10 @@ fn temp_metric(id: &str, title: &str, pts: Vec<(i64, f64)>, now: i64, judge: boo
             ("ok", format!("Stabile: {:.0} °C a riposo, come prima ({:.0} °C).", r, b))
         }
     } else {
-        ("info", format!("Ultima misura a riposo: {:.0} °C. Per dire se è cambiato servono misure di due periodi diversi (ultimi 30 giorni e i 90 prima): continua a usare Cobalto.", latest.unwrap_or(0.0)))
+        (
+            "info",
+            format!("Ultima misura a riposo: {:.0} °C. Per dire se è cambiato servono misure di due periodi diversi (ultimi 30 giorni e i 90 prima): continua a usare Cobalto.", latest.unwrap_or(0.0)),
+        )
     };
     Metric { id: id.into(), title: title.into(), unit: "°C".into(), points: downsample(&pts, 120), latest, state: state.into(), summary, caveat: Some(SEASON.into()) }
 }
@@ -324,12 +335,27 @@ fn wear_metric(id: &str, title: String, pts: Vec<(i64, f64)>, now: i64) -> Metri
         let rise = last_v - first_v;
         let per_month = rise / span as f64 * 30.4;
         if per_month >= 1.0 {
-            ("watch", format!("L'usura è salita da {:.0}% a {:.0}% in {} giorni (circa {:.1} punti al mese). Non è un guasto: tieni una copia aggiornata dei dati importanti.", first_v, last_v, span, per_month))
+            (
+                "watch",
+                format!(
+                    "L'usura è salita da {:.0}% a {:.0}% in {} giorni (circa {:.1} punti al mese). Non è un guasto: tieni una copia aggiornata dei dati importanti.",
+                    first_v, last_v, span, per_month
+                ),
+            )
         } else {
             ("ok", format!("Usura {:.0}%, cambiata di poco in {} giorni (da {:.0}%).", last_v, span, first_v))
         }
     };
-    Metric { id: id.into(), title, unit: "%".into(), points: downsample(&pts, 120), latest, state: state.into(), summary, caveat: Some("L'usura è quella dichiarata dal disco stesso: Cobalto non la ricalcola e non prevede quando smetterà di funzionare.".into()) }
+    Metric {
+        id: id.into(),
+        title,
+        unit: "%".into(),
+        points: downsample(&pts, 120),
+        latest,
+        state: state.into(),
+        summary,
+        caveat: Some("L'usura è quella dichiarata dal disco stesso: Cobalto non la ricalcola e non prevede quando smetterà di funzionare.".into()),
+    }
 }
 
 fn free_metric(id: &str, mount: &str, pts: Vec<(i64, f64)>) -> Metric {
@@ -361,7 +387,16 @@ fn battery_metric(pts: Vec<(i64, f64)>, now: i64) -> Metric {
     if pts.len() >= 2 && span >= 30 && first.1 > v {
         summary.push_str(&format!(" Era {:.0}% {} giorni fa.", first.1, span));
     }
-    Metric { id: BAT_HEALTH.into(), title: "Salute della batteria".into(), unit: "%".into(), points: downsample(&pts, 120), latest, state: level.0.into(), summary, caveat: Some("Le fasce (80% e 60%) sono scelte di Cobalto, non del produttore. La capacità è quella che Windows legge dalla batteria.".into()) }
+    Metric {
+        id: BAT_HEALTH.into(),
+        title: "Salute della batteria".into(),
+        unit: "%".into(),
+        points: downsample(&pts, 120),
+        latest,
+        state: level.0.into(),
+        summary,
+        caveat: Some("Le fasce (80% e 60%) sono scelte di Cobalto, non del produttore. La capacità è quella che Windows legge dalla batteria.".into()),
+    }
 }
 
 fn boot_metric(pts: Vec<(i64, f64)>, now: i64) -> Metric {
@@ -377,7 +412,16 @@ fn boot_metric(pts: Vec<(i64, f64)>, now: i64) -> Metric {
         }
         _ => ("info", format!("Ultimo avvio: circa {:.0} secondi. Per confrontare servono almeno tre avvii recenti e tre più vecchi.", latest.unwrap_or(0.0))),
     };
-    Metric { id: BOOT_SECS.into(), title: "Tempo di avvio di Windows".into(), unit: "s".into(), points: downsample(&pts, 120), latest, state: state.into(), summary, caveat: Some("Il tempo lo misura Windows stesso e lo scrive nel suo registro eventi: Cobalto lo legge soltanto.".into()) }
+    Metric {
+        id: BOOT_SECS.into(),
+        title: "Tempo di avvio di Windows".into(),
+        unit: "s".into(),
+        points: downsample(&pts, 120),
+        latest,
+        state: state.into(),
+        summary,
+        caveat: Some("Il tempo lo misura Windows stesso e lo scrive nel suo registro eventi: Cobalto lo legge soltanto.".into()),
+    }
 }
 
 /// Costruisce la pagina «Nel tempo» da quello che c'è nel database.
@@ -411,7 +455,7 @@ pub fn build(db: &Db, now: i64, has_battery: Option<bool>, cpu_temp_available: b
     for key in keys_with_prefix(db, DISK_WEAR)? {
         let p = series(db, &key, since)?;
         note_first(&p);
-        let name = key.strip_prefix(DISK_WEAR).unwrap_or(&key).splitn(2, ':').nth(1).unwrap_or("disco").to_string();
+        let name = key.strip_prefix(DISK_WEAR).unwrap_or(&key).split_once(':').map(|x| x.1).unwrap_or("disco").to_string();
         metrics.push(wear_metric(&key, format!("Usura del disco «{name}»"), p, now));
     }
     for key in keys_with_prefix(db, VOL_FREE)? {
@@ -426,7 +470,16 @@ pub fn build(db: &Db, now: i64, has_battery: Option<bool>, cpu_temp_available: b
         metrics.push(battery_metric(bat, now));
         let cyc = series(db, BAT_CYCLES, since)?;
         if let Some(c) = cyc.last() {
-            metrics.push(Metric { id: BAT_CYCLES.into(), title: "Cicli di carica della batteria".into(), unit: "cicli".into(), points: downsample(&cyc, 120), latest: Some(c.1), state: "info".into(), summary: format!("{:.0} cicli di carica completi finora.", c.1), caveat: Some("Non tutte le batterie dichiarano i cicli a Windows.".into()) });
+            metrics.push(Metric {
+                id: BAT_CYCLES.into(),
+                title: "Cicli di carica della batteria".into(),
+                unit: "cicli".into(),
+                points: downsample(&cyc, 120),
+                latest: Some(c.1),
+                state: "info".into(),
+                summary: format!("{:.0} cicli di carica completi finora.", c.1),
+                caveat: Some("Non tutte le batterie dichiarano i cicli a Windows.".into()),
+            });
         }
     } else if has_battery == Some(true) {
         missing.push("Batteria: Windows non ha dato capacità e capacità di progetto, quindi non posso calcolarne la salute.".to_string());
@@ -613,12 +666,12 @@ mod tests {
     fn battery_levels_and_boot_time() {
         let now = 1_800_000_000_000;
         let db = Db::open_in_memory().unwrap();
-        record_battery(&db, Some(91.0), Some(120), now);
+        record_battery(&db, Some(91.0), Some(120), now).unwrap();
         let t = build(&db, now, Some(true), true).unwrap();
         assert_eq!(t.metrics.iter().find(|m| m.id == BAT_HEALTH).unwrap().state, "ok");
         assert!(t.metrics.iter().any(|m| m.id == BAT_CYCLES));
         let db = Db::open_in_memory().unwrap();
-        record_battery(&db, Some(55.0), None, now);
+        record_battery(&db, Some(55.0), None, now).unwrap();
         let m = build(&db, now, Some(true), true).unwrap().metrics.into_iter().find(|m| m.id == BAT_HEALTH).unwrap();
         assert_eq!(m.state, "watch");
         assert!(m.summary.contains("sostituzione"));
@@ -633,13 +686,13 @@ mod tests {
         // Avvio più lento: da 30 s a 50 s.
         let db = Db::open_in_memory().unwrap();
         let boots: Vec<(i64, f64)> = (0..5).map(|i| (now - (60 + i * 5) * DAY_MS, 30.0)).chain((0..5).map(|i| (now - (3 + i * 4) * DAY_MS, 50.0))).collect();
-        record_boots(&db, &boots);
-        record_boots(&db, &boots);
+        record_boots(&db, &boots).unwrap();
+        record_boots(&db, &boots).unwrap();
         assert_eq!(series(&db, BOOT_SECS, 0).unwrap().len(), 10, "lo stesso avvio letto due volte non si duplica");
         let m = build(&db, now, None, true).unwrap().metrics.into_iter().find(|m| m.id == BOOT_SECS).unwrap();
         assert_eq!(m.state, "watch", "{}", m.summary);
         // Valori impossibili si scartano.
-        record_boots(&db, &[(now, 0.0), (now + 1, 99999.0)]);
+        record_boots(&db, &[(now, 0.0), (now + 1, 99999.0)]).unwrap();
         assert_eq!(series(&db, BOOT_SECS, 0).unwrap().len(), 10);
     }
 
@@ -666,18 +719,21 @@ mod tests {
     fn inventory_snapshot_records_wear_and_free_space() {
         use crate::model::{PhysicalDisk, Volume};
         let mut inv = Inventory::default();
-        inv.disks = vec![PhysicalDisk { number: "0".into(), name: "Disco A".into(), wear: Some(4.0), ..Default::default() }, PhysicalDisk { number: "1".into(), name: "Disco B".into(), wear: None, ..Default::default() }];
+        inv.disks = vec![
+            PhysicalDisk { number: "0".into(), name: "Disco A".into(), wear: Some(4.0), ..Default::default() },
+            PhysicalDisk { number: "1".into(), name: "Disco B".into(), wear: None, ..Default::default() },
+        ];
         inv.volumes = vec![
             Volume { mount: "C:".into(), total_bytes: 1000, free_bytes: 250, removable: false, ..Default::default() },
             Volume { mount: "E:".into(), total_bytes: 1000, free_bytes: 500, removable: true, ..Default::default() },
         ];
         let db = Db::open_in_memory().unwrap();
-        record_inventory(&db, &inv, 1_800_000_000_000);
+        record_inventory(&db, &inv, 1_800_000_000_000).unwrap();
         assert_eq!(keys_with_prefix(&db, DISK_WEAR).unwrap(), vec!["disk.wear:0:Disco A".to_string()]);
         assert_eq!(keys_with_prefix(&db, VOL_FREE).unwrap(), vec!["vol.free:C:".to_string()]);
         assert_eq!(series(&db, "vol.free:C:", 0).unwrap()[0].1, 25.0);
         // Due controlli a distanza di minuti: una sola misura al giorno.
-        record_inventory(&db, &inv, 1_800_000_000_000 + 600_000);
+        record_inventory(&db, &inv, 1_800_000_000_000 + 600_000).unwrap();
         assert_eq!(series(&db, "vol.free:C:", 0).unwrap().len(), 1);
     }
 

@@ -30,7 +30,22 @@
 - **Nucleo separato dalla shell.** `cobalto-core` non dipende da Tauri: i test girano ovunque e la stessa logica può
   servire in futuro un agente senza interfaccia (sincronizzazione opzionale).
 - **Un solo comando.** L'interfaccia chiama `cobalto_call(cmd, args)`; l'elenco dei comandi è in `Core::dispatch`
-  (`crates/cobalto-core/src/app.rs`). Meno superficie esposta alla WebView, un solo punto da controllare.
+  (`crates/cobalto-core/src/app.rs`), che smista soltanto: il codice sta in `src/app/*cmds.rs` e i parametri passano da
+  strutture tipizzate (`app/args.rs`). Meno superficie esposta alla WebView, un solo punto da controllare.
+- **Un lavoro lungo alla volta** (`app/jobs.rs`): il posto si prenota prima di creare il punto di ripristino e si libera da solo.
+- **Tempo scaduto = tutto fermo** (`ps.rs`, `winsys.rs`): allo scadere si chiude l'intero albero dei processi (Job Object).
+- **Migrazioni** (`db.rs`): `SCHEMA` è la versione 1 e non si modifica più; ogni cambiamento è una voce in fondo a `MIGRATIONS`,
+  applicata in transazione. Un archivio creato da una versione più nuova viene rifiutato con un messaggio, non toccato.
+- **Registro operazioni** (`oplog.rs`): oltre 5 MB `operazioni.log` diventa `operazioni.vecchio.log` (se ne tiene uno).
+- **Tipi dell'interfaccia generati dal nucleo** (`bindings.rs` → `src/lib/bindings.ts`): un test fallisce se il file non è
+  aggiornato. In `src/lib/types.ts` restano a mano solo le risposte composte con `json!`.
+- **Fuori dalla finestra** (`src-tauri/src/desktop.rs`): icona vicino all'orologio, avvisi di Windows, indicatore in gioco. Cosa
+  dire e quando lo decide il nucleo (`notices.rs`, `Core::background_tick`, chiamato ogni minuto). `overlay_set`,
+  `overlay_status` e `notify_test` rispondono dal guscio; l'evento `cobalto://navigate` { hash } apre una pagina.
+- **Modalità gioco** (`gamemode.rs`): lo stato è salvato a ogni passo; se Cobalto si chiude a metà, all'avvio rimette il piano
+  di alimentazione, ma solo se è ancora quello impostato da lui.
+- **Controllo settimanale** (`autocheck.rs`): sola lettura, un tentativo per orario, mai durante una partita o un lavoro lungo.
+- **Errori dell'interfaccia** (`ErrorBoundary.tsx`): una pagina che si rompe mostra «Riprova» e lascia usabile il resto.
 - **Accesso a Windows tramite script PowerShell di sola lettura**, incorporati nel binario, eseguiti nascosti, con
   parametri passati da variabile d'ambiente (mai concatenati nel comando) e **ogni comando registrato** nel
   registro visibile all'utente. Il trait `Runner` permette di sostituire l'esecuzione con dati finti nei test.
@@ -91,7 +106,9 @@ Ripiego su `%LOCALAPPDATA%\Cobalto` (e report in Documenti) quando l'eseguibile 
 
 - **Un controllo di salute**: aggiungerlo in `health.rs` con `learn_id`, e la voce in `src/learn/content.ts`.
 - **Un'azione dell'Optimizer**: variante in `optimizer.rs` + script `act_*.ps1` con parametri, backup e ripristino, più test.
-- **Un comando**: ramo in `Core::dispatch`, tipo in `src/lib/types.ts`, uso con `useCall`/`useAction`.
+- **Un comando**: ramo in `Core::dispatch`, funzione in `src/app/*cmds.rs`, uso con `useCall`/`useAction`. Se cambia una struttura Rust:
+  `COBALTO_AGGIORNA_TIPI=1 cargo test -p cobalto-core --lib bindings`.
+- **Una modifica al database**: nuova voce in `MIGRATIONS`, mai ritocchi a `SCHEMA`.
 
 ## Pulizia profonda, punto di ripristino, arresti anomali, controlli (19-12-2026)
 
